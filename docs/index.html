@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JB Pickle Finder</title>
+<meta name="claude:search" content="A pickleball game finder for Johor Bahru that lists upcoming open-play sessions with a level label and ranks them by the DUPR ratings of the players who joined. A tournaments view lists Malaysian tournaments by region with dates and prize pools, and a courts view shows a week of free court slots per venue as a colour heat strip. Looks like a sports app with a deep court-blue header and optic-yellow accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0b1220);--card:light-dark(#fff,#121b2e);--ink:light-dark(#0d1526,#e8edf7);--mute:light-dark(#5b6579,#93a0b8);--line:light-dark(#dfe4ee,#243049);--court:#123a8f;--court2:#0c2b6b;--ball:#d7f23c;--hot:#e8452c;--soft:light-dark(#e9eefb,#1a2540)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--court);color:#fff;padding:22px 0 0;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:var(--ball);opacity:.95;
+ background-image:radial-gradient(circle at 30% 30%,#0000 9px,#0000 0),radial-gradient(circle,#123a8f 7px,#0000 8px);background-size:auto,44px 44px}
+header .wrap{position:relative;z-index:1}
+header h1{font-size:clamp(32px,6vw,48px);font-weight:800}
+header p{margin:8px 0 0;color:#cfdaf5;max-width:60ch;font-size:15px}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav a{flex:none;padding:12px 16px;text-decoration:none;font-weight:600;border-radius:10px 10px 0 0;color:#cfdaf5}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+@media(max-width:600px){header::after{width:110px;height:110px;right:-45px;top:-45px}header h1,header p{padding-right:48px}}
+.snap{display:inline-block;margin-top:10px;font-size:13px;background:#0006;padding:4px 10px;border-radius:99px}
+</style>
+<header>
+ <div class="wrap">
+  <h1>JB Pickle Finder</h1>
+  <p>Every Reclub game in Johor Bahru this week, ranked by who has joined. Tournaments across Malaysia by region, and which AFA courts are still free.</p>
+  <span class="snap" id="snap">Loading latest data…</span>
+  <nav><a href="#games" id="t-games">Games</a><a href="#tournaments" id="t-tourn">Tournaments</a><a href="#courts" id="t-courts">Courts</a></nav>
+ </div>
+</header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:9px 14px;min-height:44px;cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--court);border-color:var(--court);color:#fff}
+.chip .n{opacity:.7;font-size:13px;margin-left:4px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.field input,.field select{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:8px 0 4px}
+.summary{color:var(--mute);font-size:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;padding-bottom:40px}
+.g{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.g.fit{border-color:var(--ball);box-shadow:0 0 0 2px var(--ball) inset}
+.g h3{font-size:18px;font-weight:600;font-family:Inter,sans-serif;line-height:1.3;overflow-wrap:anywhere}
+.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.meta b{color:var(--ink);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--soft)}
+.L-nonew{background:#ffe1dc;color:#8a1c0b}.L-inter{background:#dfe8ff;color:#123a8f}.L-begin{background:#e3f7c8;color:#2f5200}.L-all{background:#f1f4c6;color:#4b4f00}.L-train{background:#efe2ff;color:#4b1d8f}.L-tourn{background:#ffeccc;color:#7a4400}.L-social{background:var(--soft);color:var(--mute)}
+.why{font-size:13px;color:var(--mute);font-style:italic;overflow-wrap:anywhere}
+.dupr{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;font-size:14px}
+.big{font:800 28px/1 Archivo,sans-serif}
+.dist{position:relative;height:26px;border-radius:6px;background:linear-gradient(90deg,#e3f7c8,#dfe8ff 50%,#ffe1dc);overflow:hidden}
+.dist i{position:absolute;top:3px;bottom:3px;width:3px;border-radius:2px;background:var(--court2);opacity:.75}
+.dist i.me{background:var(--hot);width:4px;opacity:1}
+.ax{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.fill{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.fill span{display:block;height:100%;background:var(--court)}
+details summary{cursor:pointer;font-size:14px;font-weight:600;min-height:32px}
+.pl{list-style:none;margin:6px 0 0;padding:0;font-size:14px;columns:2;column-gap:16px}
+.pl li{display:flex;justify-content:space-between;gap:8px;break-inside:avoid;padding:2px 0;border-bottom:1px dashed var(--line)}
+.pl .w{color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--court);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+</style>
+<main class="wrap" id="v-games">
+ <div class="bar" id="lv" role="group" aria-label="Level"></div>
+ <div class="bar" id="dy" role="group" aria-label="Day"></div>
+ <div class="controls">
+  <label class="field">Search title, club or venue<input id="q" type="search" placeholder="e.g. Dewani, DPZ, ladies"></label>
+  <label class="field">Sort by<select id="sort">
+   <option value="time">Start time</option>
+   <option value="avgd">Room DUPR, high to low</option>
+   <option value="avga">Room DUPR, low to high</option>
+   <option value="fit">Closest to my DUPR</option>
+   <option value="spots">Most spots left</option>
+   <option value="fee">Cheapest</option>
+   <option value="km">Nearest to JB centre</option>
+  </select></label>
+  <label class="field">My DUPR (optional)<input id="me" type="number" step="0.01" min="1" max="8" placeholder="e.g. 2.85" inputmode="decimal"></label>
+ </div>
+ <div class="summary" id="sum"></div>
+ <div class="grid" id="list"></div>
+</main>
+
+<style>
+#v-tourn{padding-bottom:40px}
+.tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.tc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;gap:14px}
+.cal{flex:none;width:58px;text-align:center;border-radius:10px;background:var(--court);color:#fff;padding:6px 0;align-self:flex-start}
+.cal b{display:block;font:800 24px/1 Archivo,sans-serif}.cal span{font-size:12px;text-transform:uppercase}
+.tc h3{font:600 16px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
+.prize{font:800 18px Archivo,sans-serif;color:var(--court)}
+:root[data-theme=dark] .prize{color:var(--ball)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .prize{color:var(--ball)}}
+.live{background:var(--hot);color:#fff}
+h2.sec{font-size:22px;margin:22px 0 10px}
+</style>
+<main class="wrap" id="v-tourn" hidden>
+ <div class="bar" id="rg" role="group" aria-label="Region"></div>
+ <div class="summary" id="tsum"></div>
+ <div class="tl" id="tlist"></div>
+ <div id="tclub"></div>
+</main>
+
+<style>
+#v-courts{padding-bottom:40px}
+.cg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.cg h3{font-size:17px;font-family:Inter,sans-serif;font-weight:600}
+.cg .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin:10px 0 4px;height:34px}
+.strip span{border-radius:3px;position:relative}
+.strip span:hover::after,.strip span:focus::after{content:attr(data-t);position:absolute;bottom:110%;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:var(--bg);font-size:12px;padding:3px 7px;border-radius:6px;z-index:2}
+.hrs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);font-size:11px;color:var(--mute)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:6px 0 14px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.now{font-size:14px}
+.now b{font:800 22px Archivo,sans-serif}
+</style>
+<main class="wrap" id="v-courts" hidden>
+ <div class="bar" id="cdy" role="group" aria-label="Day"></div>
+ <div class="controls">
+  <label class="field">I want to play at<select id="at"></select></label>
+  <label class="field">For how long<select id="len"><option value="2">1 hour</option><option value="4" selected>2 hours</option><option value="6">3 hours</option></select></label>
+  <label class="field">Courts needed<select id="need"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+ </div>
+ <div class="key"><span><i style="background:#1f9d55"></i>all free</span><span><i style="background:#9bd36b"></i>some free</span><span><i style="background:#e8452c"></i>fully booked</span><span><i style="background:var(--soft)"></i>closed or passed</span><span>Hover a block for the time and count. Outlined window = your chosen time.</span></div>
+ <div id="clist"></div>
+</main>
+
+<style>
+footer{background:var(--court2);color:#cfdaf5;padding:28px 0 40px;font-size:14px}
+footer h2{color:#fff;font-size:22px;margin-bottom:8px}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+footer p{margin:6px 0}
+</style>
+<footer>
+ <div class="wrap cols">
+  <div><h2>How the levels are worked out</h2><p>Every game is shown; the level tag is only a label and an optional filter. Each game's title is read first, then its description. Phrases like "no newbie", "❌ beginner", "intermediate", "2.5+", "all levels", "beginner welcome", "drill" or "tournament" set the tag. The quoted line under the tag shows the words it matched.</p><p>"Room DUPR" is the average doubles DUPR of joined players who have one on their Reclub profile. Players without DUPR are counted but not rated.</p></div>
+  <div><h2>About this data</h2><p id="foot"></p><p>Games and players come from public Reclub pages: every club Reclub lists for JB plus every club their players belong to, keeping games at Malaysian venues within about 35 km of JB centre (Singapore excluded). Tournaments come from SportsSync's public list. Court slots come from each venue's public AFA booking page. It refreshes automatically every 2 hours from 7am to 11pm.</p></div>
+ </div>
+</footer>
+
+<script>
+{
+const boot=D=>{
+const MEETS=D.meets.filter(m=>m.s+m.du*60>Date.now()/1000),AFA=D.afa,TOURN=D.tourn;
+const SNAP=new Date(D.generated*1000);
+const TZ='Asia/Kuala_Lumpur';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dayKey=ts=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts*1000));
+const fmtT=ts=>new Intl.DateTimeFormat('en-MY',{timeZone:TZ,hour:'numeric',minute:'2-digit'}).format(new Date(ts*1000));
+const fmtD=k=>new Intl.DateTimeFormat('en-MY',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}).format(new Date(k+'T00:00:00Z'));
+const snapK=dayKey(Date.now()/1000);
+const dLabel=k=>k===snapK?'Today':(fmtD(k));
+document.getElementById('snap').textContent='Updated '+new Intl.DateTimeFormat('en-MY',{timeZone:TZ,weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(SNAP);
+
+/* level tagging */
+const RULES=[
+ ['nonew','No newbie',/no\s*-?\s*newbie|no\s*beginner|❌\s*(newbie|beginner)|newbie\s*❌|nonewbie|✖️\s*no newbie|strictly\s*❌|no newbies|not for beginners/i],
+ ['tourn','Tournament',/(?<!not a |official )tournament(?!\s*(court|ball))|champion\b|\bcup\b|mix(ed)? double/i],
+ ['train','Training / drill',/drill|training|coach|clinic|academy session/i],
+ ['begin','Beginner friendly',/beginner|newbie|novice|first.?timer|#beginnerfriendly|no experience needed|below 2\.5|< ?2\.5/i],
+ ['inter','Intermediate',/intermediate|\binter\b|2\.5\s*(\+|&\s*above|and above)|competitive|3\.0\+|3\.5\+/i],
+ ['all','All levels',/all\s*levels?|all\s*skill|all level player|open to all|everyone welcome|anyone who loves/i]];
+const LV={nonew:'No newbie',inter:'Intermediate',begin:'Beginner friendly',all:'All levels',train:'Training / drill',tourn:'Tournament',social:'Not stated'};
+function classify(m){
+ for(const src of ['n','k']){const txt=m[src]||'';for(const [id,,re] of RULES){const x=txt.match(re);if(x){
+  if(id==='begin'&&/not suitable for total newbies/i.test(txt)&&src==='k'&&!/beginner/i.test(m.n)) continue;
+  const i=x.index;const snip=txt.slice(Math.max(0,i-30),i+50).replace(/\s+/g,' ').trim();
+  return {lv:id,why:(src==='n'?'Title: ':'Description: ')+'"…'+snip+'…"'};}}}
+ return {lv:'social',why:'No level mentioned in title or description'};
+}
+const band=v=>v==null?'':v<2.5?'beginner room':v<3?'intermediate room':v<3.5?'upper-intermediate room':'advanced room';
+
+/* players */
+const G=MEETS.map(m=>{
+ const ps=(m.p?m.p.split('~'):[]).map(s=>{const [n,st,d,h]=s.split('|');return {n,st:+st,d:d===''?null:+d,h:h==='h'}});
+ const joined=ps.filter(p=>p.st<=1); const rated=joined.filter(p=>p.d!=null).map(p=>p.d).sort((a,b)=>a-b);
+ const avg=rated.length?rated.reduce((a,b)=>a+b,0)/rated.length:null;
+ const med=rated.length?rated[Math.floor((rated.length-1)/2)]:null;
+ const c=classify(m);
+ return {...m,ps,joined:joined.length,wait:ps.filter(p=>p.st===2).length,req:ps.filter(p=>p.st===4).length,rated,avg,med,day:dayKey(m.s),...c,left:Math.max(0,m.cap-joined.length)};
+});
+const days=[...new Set(G.map(g=>g.day))].sort();
+
+const st={lv:'any',day:'any',q:'',sort:'time',me:null};
+try{Object.assign(st,JSON.parse(localStorage.getItem('jbpf2')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('jbpf2',JSON.stringify({sort:st.sort,me:st.me}))}catch(e){}};
+
+const LVORDER=['any','begin','all','inter','nonew','social','train','tourn'];
+function chips(){
+ const base=G;
+ document.getElementById('lv').innerHTML=LVORDER.map(k=>{const n=k==='any'?base.length:base.filter(g=>g.lv===k).length;return `<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${k==='any'?'All games':LV[k]}<span class="n">${n}</span></button>`}).join('');
+ document.getElementById('dy').innerHTML=['any',...days].map(k=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${k==='any'?'Whole week':dLabel(k)}</button>`).join('');
+}
+function render(){
+ chips();
+ const q=st.q.toLowerCase(), me=st.me;
+ let L=G.filter(g=>(st.lv==='any'||g.lv===st.lv)&&(st.day==='any'||g.day===st.day)&&(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q)));
+ const S={time:(a,b)=>a.s-b.s,avgd:(a,b)=>(b.avg??-1)-(a.avg??-1),avga:(a,b)=>(a.avg??99)-(b.avg??99),spots:(a,b)=>b.left-a.left,fee:(a,b)=>(a.f??999)-(b.f??999),km:(a,b)=>a.km-b.km,
+  fit:(a,b)=>(me==null?0:(Math.abs((a.avg??99)-me)-Math.abs((b.avg??99)-me)))};
+ L.sort(S[st.sort]||S.time);
+ const rated=L.filter(g=>g.avg!=null).length;
+ document.getElementById('sum').textContent=`${L.length} game${L.length===1?'':'s'} · ${rated} with a rated room`+(me!=null?` · outlined = room average within 0.3 of your ${me.toFixed(2)}`:'');
+ document.getElementById('list').innerHTML=L.length?L.map(card).join(''):'<div class="empty">No games match. Try another day or level.</div>';
+}
+const lo=1.8,hi=4.6,pos=v=>Math.min(100,Math.max(0,(v-lo)/(hi-lo)*100));
+function card(g){
+ const me=st.me, fit=me!=null&&g.avg!=null&&Math.abs(g.avg-me)<=0.3;
+ const fee=g.f==null?'Fee in notes':(g.cu?esc(g.cu)+' ':'RM')+esc(g.f);
+ const venue=AFA.find(a=>sameVenue(a.n,g.v));
+ const pl=[...g.ps].sort((a,b)=>(b.d??-1)-(a.d??-1));
+ return `<article class="g${fit?' fit':''}">
+ <div class="tags"><span class="tag L-${g.lv}">${LV[g.lv]}</span>${g.avg!=null?`<span class="tag">${band(g.avg)}</span>`:''}${g.g==='M'?'<span class="tag">Men</span>':g.g==='F'?'<span class="tag">Ladies</span>':''}</div>
+ <h3>${esc(g.n)}</h3>
+ <div class="meta"><span><b>${esc(dLabel(g.day))} ${esc(fmtT(g.s))}</b> · ${g.du/60} h</span><span>${esc(g.v)} · ${g.km} km</span><span>${esc(g.cl)}</span><span><b>${fee}</b></span></div>
+ <div class="why">${esc(g.why)}</div>
+ <div><div class="meta" style="justify-content:space-between"><span><b>${g.joined}</b>/${g.cap} joined${g.wait?` · ${g.wait} waitlisted`:''}${g.req?` · ${g.req} requested`:''}</span><span>${g.left?g.left+' spots left':'Full'}</span></div>
+ <div class="fill"><span style="width:${Math.min(100,g.joined/g.cap*100)}%"></span></div></div>
+ ${g.rated.length?`<div class="dupr"><span class="big">${g.avg.toFixed(2)}</span><span>room DUPR (avg of ${g.rated.length} rated of ${g.joined} joined)<br>median ${g.med.toFixed(2)} · range ${g.rated[0].toFixed(2)}–${g.rated.at(-1).toFixed(2)}</span></div>
+ <div><div class="dist" aria-label="DUPR spread of joined players">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%" title="You"></i>`:''}</div><div class="ax"><span>${lo}</span><span>3.2</span><span>${hi}+</span></div></div>`:`<div class="why">No joined player has a DUPR on Reclub yet.</div>`}
+ ${pl.length?`<details><summary>Who's in (${pl.length}), highest DUPR first</summary><ul class="pl">${pl.map(p=>`<li><span>${esc(p.n)}${p.h?' (host)':''}${p.st===2?' <span class="w">· waitlist</span>':p.st===4?' <span class="w">· requested</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul></details>`:''}
+ <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Open on Reclub</a>${venue?`<a class="btn alt" href="#courts" data-venue="${venue.id}" data-day="${g.day}">Courts at this venue</a>`:''}</div>
+</article>`;
+}
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+function sameVenue(a,b){a=norm(a);b=norm(b);const keys=['dewani','dpicklezone','perling','76picklehub','kicks','lotus','gottabounce','picklemadness','nusabestari','juzdink','yolomansion'];return keys.some(k=>a.includes(k)&&b.includes(k));}
+
+/* courts */
+const cdays=[...new Set(AFA.flatMap(a=>Object.keys(a.d)))].filter(k=>k>=snapK).sort();
+const cst={day:cdays[0]||snapK,at:26,len:4,need:2,focus:null};
+const slotMin=t=>{const [hm,ap]=t.split(' ');let [h,m]=hm.split(':').map(Number);if(ap==='PM'&&h!==12)h+=12;if(ap==='AM'&&h===12)h=0;return h*60+m};
+const G0=7*60, NS=34; // 7:00 to 24:00
+const lab=i=>{const m=G0+i*30,h=Math.floor(m/60),mm=m%60;return `${(h%12)||12}:${String(mm).padStart(2,'0')} ${h<12||h===24?'am':'pm'}`};
+document.getElementById('at').innerHTML=Array.from({length:NS},(_,i)=>`<option value="${i}">${lab(i)}</option>`).join('');
+{const n=new Date(),k=Math.ceil((n.getHours()*60+n.getMinutes()-G0)/30);if(cst.day===snapK&&k>cst.at)cst.at=Math.min(k,NS-cst.len);}
+function grid(v,day){const raw=v.d[day];if(!raw)return null;const [t0,s]=raw.split('|');const off=(slotMin(t0)-G0)/30;return Array.from({length:NS},(_,i)=>{const c=s[i-off];return c==null?null:c==='.'?'.':parseInt(c,36)})}
+function cells(v,day){const g=grid(v,day);if(!g)return '';return g.map((x,i)=>{const sel=i>=cst.at&&i<cst.at+cst.len;let bg='var(--soft)',t=lab(i)+': ';if(x===null){t+='closed'}else if(x==='.'){t+='passed'}else{const r=x/v.c;bg=x===0?'#e8452c':r===1?'#1f9d55':'#9bd36b';t+=`${x} of ${v.c} courts free`}
+ return `<span tabindex="0" data-t="${esc(t)}" style="background:${bg};${sel?'outline:2px solid var(--ink);outline-offset:-1px':''}"></span>`}).join('')}
+function crender(){
+ document.getElementById('cdy').innerHTML=cdays.map(k=>`<button class="chip" data-cday="${k}" aria-pressed="${cst.day===k}">${dLabel(k)}</button>`).join('');
+ document.getElementById('at').value=cst.at;
+ const rows=AFA.map(v=>{const g=grid(v,cst.day)||[];const win=g.slice(cst.at,cst.at+cst.len);const ok=win.length===cst.len&&win.every(x=>typeof x==='number'&&x>=cst.need);const minFree=win.length&&win.every(x=>typeof x==='number')?Math.min(...win):null;
+  const games=G.filter(x=>x.day===cst.day&&sameVenue(v.n,x.v)).length;return {v,ok,minFree,games}});
+ rows.sort((a,b)=>(b.v.id===cst.focus)-(a.v.id===cst.focus)||(b.ok-a.ok)||((b.minFree??-1)-(a.minFree??-1)));
+ const okN=rows.filter(r=>r.ok).length;
+ document.getElementById('clist').innerHTML=`<p class="now"><b>${okN}</b> of ${rows.length} venues have ${cst.need}+ courts free from ${lab(cst.at)} for ${cst.len/2} h ${cst.day===snapK?'today':'on '+esc(dLabel(cst.day))}.</p>`+rows.map(({v,ok,minFree,games})=>`<section class="cg"${v.id===cst.focus?' style="border-color:var(--court)"':''}>
+ <div class="row"><h3>${esc(v.n)}</h3><span class="tag ${ok?'L-begin':'L-nonew'}">${minFree==null?'Closed then':ok?`${minFree}+ courts free`:`only ${minFree} free`}</span></div>
+ <div class="meta"><span>${esc(v.area)} · ${v.c} courts on AFA</span>${games?`<span>${games} Reclub game${games>1?'s':''} here that day</span>`:''}</div>
+ <div class="strip">${cells(v,cst.day)}</div><div class="hrs">${Array.from({length:NS},(_,i)=>`<span>${i%4===0?lab(i).replace(':00',''):''}</span>`).join('')}</div>
+ <div class="acts"><a class="btn" href="https://book.afa-sports.com/?auth=${v.id}" target="_blank" rel="noopener">Book on AFA</a></div></section>`).join('');
+}
+/* tournaments */
+const REG=[['all','All Malaysia'],['jb','Johor Bahru'],['bp','Batu Pahat'],['kg','Kluang'],['ml','Melaka'],['kl','KL & Selangor'],['pg','Penang'],['ph','Pahang'],['tr','Terengganu']];
+const tst={rg:'jb'};
+const T=TOURN.map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz,live:a<=snapK&&b>=snapK}));
+const dmy=k=>new Intl.DateTimeFormat('en-MY',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(k+'T00:00:00Z'));
+function trender(){
+ document.getElementById('rg').innerHTML=REG.map(([k,l])=>`<button class="chip" data-rg="${k}" aria-pressed="${tst.rg===k}">${l}<span class="n">${k==='all'?T.length:T.filter(t=>t.rg===k).length}</span></button>`).join('');
+ const L=T.filter(t=>tst.rg==='all'||t.rg===tst.rg).sort((x,y)=>x.a.localeCompare(y.a));
+ const name=REG.find(r=>r[0]===tst.rg)[1];
+ document.getElementById('tsum').textContent=L.length?`${L.length} tournament${L.length>1?'s':''} listed on SportsSync${tst.rg==='all'?' in Malaysia':' in '+name}, soonest first.`:'';
+ document.getElementById('tlist').innerHTML=L.length?L.map(t=>{const d=new Date(t.a+'T00:00:00Z');return `<article class="tc"><div class="cal"><b>${d.getUTCDate()}</b><span>${d.toLocaleString('en',{month:'short',timeZone:'UTC'})}</span></div><div style="display:flex;flex-direction:column;gap:6px;flex:1">
+ <div class="tags">${t.live?'<span class="tag live">On now</span>':''}<span class="tag">${esc(REG.find(r=>r[0]===t.rg)[1])}</span></div>
+ <h3>${esc(t.n)}</h3><div class="meta"><span><b>${esc(t.a===t.b?dmy(t.a):dmy(t.a)+' – '+dmy(t.b))}</b></span><span>${esc(t.v)}</span></div>
+ <div class="prize">${esc(t.pz)} <span style="font:400 13px Inter;color:var(--mute)">prize pool</span></div>
+ <div class="acts"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details &amp; register</a></div></div></article>`}).join(''):`<div class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</div>`;
+ const club=(tst.rg==='jb'||tst.rg==='all')?G.filter(g=>g.lv==='tourn').sort((a,b)=>a.s-b.s):[];
+ document.getElementById('tclub').innerHTML=club.length?`<h2 class="sec">Club tournaments on Reclub in JB this week</h2><div class="grid">${club.map(card).join('')}</div>`:'';
+}
+document.getElementById('foot').textContent=`${G.length} JB games from Reclub, ${G.reduce((a,g)=>a+g.joined,0)} player spots, ${T.length} tournaments from SportsSync, ${AFA.length} AFA venues.`;
+
+/* views */
+function route(){const v=location.hash==='#courts'?'courts':location.hash==='#tournaments'?'tourn':'games';for(const k of ['games','tourn','courts']){document.getElementById('v-'+k).hidden=k!==v;const t=document.getElementById('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}v==='courts'?crender():v==='tourn'?trender():render();}
+addEventListener('hashchange',route);
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-lv],[data-day],[data-cday],[data-venue],[data-rg]');if(!b)return;
+ if(b.dataset.rg){tst.rg=b.dataset.rg;trender();return}
+ if(b.dataset.venue){cst.focus=+b.dataset.venue;cst.day=b.dataset.day;return}
+ if(b.dataset.lv){st.lv=b.dataset.lv;save();render()}
+ else if(b.dataset.day){st.day=b.dataset.day;render()}
+ else if(b.dataset.cday){cst.day=b.dataset.cday;crender()}});
+const q=document.getElementById('q'),so=document.getElementById('sort'),me=document.getElementById('me');
+so.value=st.sort;if(st.me!=null)me.value=st.me;
+q.addEventListener('input',()=>{st.q=q.value;render()});
+so.addEventListener('change',()=>{st.sort=so.value;save();render()});
+me.addEventListener('input',()=>{const v=parseFloat(me.value);st.me=isFinite(v)?v:null;if(st.me!=null&&st.sort==='time'){st.sort='fit';so.value='fit'}save();render()});
+document.getElementById('at').addEventListener('change',e=>{cst.at=+e.target.value;crender()});
+document.getElementById('len').addEventListener('change',e=>{cst.len=+e.target.value;crender()});
+document.getElementById('need').addEventListener('change',e=>{cst.need=+e.target.value;crender()});
+if(!G.some(g=>g.day===st.day))st.day='any';
+route();
+};
+fetch('data.json?v='+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(boot).catch(e=>{document.getElementById('sum').textContent='Could not load the latest data ('+e.message+'). Please refresh.'});
+}
+</script>
+</body>
+</html>
