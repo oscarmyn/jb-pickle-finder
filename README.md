@@ -8,7 +8,7 @@ A website for pickleball players in Johor Bahru:
 
 ## How it updates
 
-`.github/workflows/refresh.yml` runs `collect.py` every 15 minutes from 7am to midnight Malaysia time. Each run picks how much to do:
+`.github/workflows/refresh.yml` starts `scripts/loop.sh`, which runs `collect.py` every 15 minutes for up to about 1h50 and publishes after each update. Scheduled starts twice an hour (7am to midnight Malaysia time) keep a run going, so late or skipped GitHub starts don't leave gaps. Each update picks how much to do:
 
 | Run | When | What it refreshes |
 |---|---|---|
@@ -17,9 +17,8 @@ A website for pickleball players in Johor Bahru:
 | full | once a day from 7am | also every club JB players belong to, and every player's DUPR |
 
 New players' DUPR is looked up as soon as they join; everyone's DUPR is re-checked daily.
-GitHub sometimes starts scheduled runs late at busy times, so "every 15 minutes" can stretch.
 
-The website and the collector's memory (`state/`) are published to the `site` branch, which is replaced on every run so the repository doesn't grow. GitHub Pages serves that branch. If one source fails, the last good data for it is kept.
+The website and the collector's memory (`state/`) are published to the `site` branch, which is replaced on every update so the repository doesn't grow. The page loads its data from that branch, so it shows the newest data whichever branch GitHub Pages serves. If one source fails, the last good data for it is kept.
 
 ## Run it now
 
