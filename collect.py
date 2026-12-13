@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, 'docs')
 STATE = os.path.join(ROOT, 'state')
 CFG = json.load(open(os.path.join(ROOT, 'config.json'), encoding='utf-8'))
-JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync', 'comps')}
+JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync', 'comps', 'goodplay')}
 MYT = datetime.timezone(datetime.timedelta(hours=8))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 JBPickleFinder/1.0'
 
@@ -202,7 +202,7 @@ async def afa(ctx):
             if r.get('err'):
                 print('afa', v['n'], r['err'])
             else:
-                out.append({'id': v['id'], 'n': v['n'], 'area': v['area'], 'c': r['c'], 'd': r['d'], **details.get(v['id'], {})})
+                out.append({'id': v['id'], 'src': 'AFA', 'book': f"https://book.afa-sports.com/?auth={v['id']}", 'n': v['n'], 'area': v['area'], 'c': r['c'], 'd': r['d'], **details.get(v['id'], {})})
         except Exception as e:
             print('afa', v['n'], 'failed:', e)
         finally:
@@ -229,13 +229,64 @@ def pick_mode(runs, now):
     return 'live'
 
 
+def hm(t):
+    hhmm, ap = t.split(' ')
+    h, m = map(int, hhmm.split(':'))
+    return (h % 12 + (12 if ap.upper() == 'PM' else 0)) * 60 + m
+
+
+async def goodplay(ctx):
+    """Free courts per half hour from GoodPlay venues' public booking pages, in the same form as AFA's."""
+    out = []
+    now = datetime.datetime.now(MYT)
+    for v in CFG.get('goodplay_venues', []):
+        rec = {'id': 'gp-' + v['slug'], 'src': 'GoodPlay', 'book': f"https://book.goodplay.my/book/{v['slug']}", 'n': v['n'], 'area': v['area'],
+               'lat': v.get('lat'), 'lng': v.get('lng'), 'am': v.get('am', []), 'in': v.get('in', False), 'out': v.get('out', False), 'air': v.get('air', False), 'd': {}}
+        prices = []
+        page = await ctx.new_page()
+        try:
+            for k in range(CFG['days']):
+                day = (now + datetime.timedelta(days=k)).date()
+                await page.goto(f"https://book.goodplay.my/book/{v['slug']}?date={day.isoformat()}", wait_until='domcontentloaded')
+                r = await page.evaluate(JS['goodplay'])
+                courts = [c for c in r['courts'] if not re.search(r'machine', c['name'], re.I)]
+                if not courts:
+                    continue
+                prices += [s[2] for c in courts for s in c['slots'] if len(s) > 2 and s[2]]
+                times = sorted({s[0] for c in courts for s in c['slots']}, key=lambda t: (hm(t) - 360) % 1440)  # day starts 6am
+                t0 = hm(times[0])
+                n = ((hm(times[-1]) - t0) % 1440) // 30 + 2
+                free = [0] * n
+                for c in courts:
+                    for t, ok, *_ in c['slots']:
+                        i = ((hm(t) - t0) % 1440) // 30
+                        if ok:
+                            free[i] += 1
+                            free[i + 1] += 1
+                cells = []
+                for i, f in enumerate(free):
+                    start = datetime.datetime.combine(day, datetime.time(), MYT) + datetime.timedelta(minutes=t0 + 30 * i)
+                    cells.append('.' if start + datetime.timedelta(minutes=30) <= now else '0123456789abcdefghijklmnopqrstuvwxyz'[min(f, 35)])
+                rec['d'][day.isoformat()] = times[0] + '|' + ''.join(cells)
+                rec['c'] = max(rec.get('c', 0), len(courts))
+                await asyncio.sleep(1)
+        finally:
+            await page.close()
+        if prices:
+            rec['pmin'], rec['pmax'] = min(prices), max(prices)
+        if rec['d']:
+            out.append(rec)
+    print('goodplay: venues', len(out))
+    return out
+
+
 async def main():
     now = int(time.time())
     runs = load(os.path.join(STATE, 'runs.json'), {})
     mode = pick_mode(runs, now)
     do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
-    data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []),
+    data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
             'players': old.get('players', []), 'updated': old.get('updated', {})}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
@@ -270,6 +321,12 @@ async def main():
             data['updated']['afa'] = int(time.time())
         except Exception as e:
             print('afa FAILED:', e)
+        try:
+            gp = await goodplay(ctx)
+        except Exception as e:
+            print('goodplay FAILED:', e)
+            gp = [v for v in data.get('extra', []) if v.get('src') == 'GoodPlay']
+        data['extra'] = gp + CFG.get('listed_venues', [])
         await browser.close()
     data['generated'] = int(time.time())
     today = datetime.datetime.now(MYT).date().isoformat()

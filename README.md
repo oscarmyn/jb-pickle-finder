@@ -4,7 +4,7 @@ A website for pickleball players in Johor Bahru:
 
 - **Games**: every upcoming Reclub game in JB for the next 7 days (Singapore venues excluded), with a level label and the average DUPR of the players who joined.
 - **Tournaments**: Malaysian tournaments from SportsSync, grouped by region (Johor Bahru, Batu Pahat, Kluang, Melaka, KL & Selangor, Penang, Pahang, Terengganu).
-- **Courts**: free AFA court slots for the next 7 days at JB venues, with prices and facilities from each venue's AFA listing.
+- **Courts**: free court slots for the next 7 days at JB venues on AFA and GoodPlay (`goodplay_venues` in `config.json`), with prices and facilities from each venue's listing. Venues whose booking site hides availability behind a human check (Courtsite) are listed with their details and booking link (`listed_venues`).
 - **Players**: JB players ranked by doubles or singles DUPR, as linked on their Reclub profiles.
 - **Reclub comps**: Reclub competitions in Malaysia. Reclub has no public list of upcoming ones, so this shows those linked in JB game posts, those in `competitions.txt`, and any starting in the next day or two (from Reclub's sitemap). Add a competition by pasting its link into `competitions.txt`.
 

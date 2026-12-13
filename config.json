@@ -217,5 +217,40 @@
       "n": "YOLO Mansion",
       "area": "Johor Bahru"
     }
+  ],
+  "goodplay_venues": [
+    {
+      "slug": "91-skudai-pickleball",
+      "n": "91 Pickleball Clubhouse Skudai",
+      "area": "Skudai",
+      "lat": 1.5223933,
+      "lng": 103.67779,
+      "am": [
+        "Shower",
+        "Free Parking"
+      ]
+    }
+  ],
+  "listed_venues": [
+    {
+      "id": "cs-educity",
+      "src": "Courtsite",
+      "n": "EduCity Sports Complex",
+      "area": "Iskandar Puteri",
+      "c": 12,
+      "pmin": 20,
+      "pmax": 45,
+      "lat": 1.439421,
+      "lng": 103.6133168,
+      "am": [
+        "Free Parking",
+        "Shower",
+        "Proshop",
+        "Food",
+        "Surau"
+      ],
+      "book": "https://www.courtsite.my/centre/EduCity%20Sports%20Complex/clzz6fwg80eyr07cd8vit8szg",
+      "note": "Courtsite asks for a quick human check before showing free slots, so live availability isn't shown here. Open, 8am to 1am daily; RM20/h 12pm to 5pm, RM35/h 8am to 12pm, RM45/h 5pm to 1am (Courtsite, checked 14 Dec 2026)."
+    }
   ]
 }

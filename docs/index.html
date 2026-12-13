@@ -305,19 +305,20 @@ function card(g){
 
 /* ---------- courts ---------- */
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-const VKEYS=['dewani','dpicklezone','perling','76picklehub','kicks','lotus','gottabounce','picklemadness','nusabestari','juzdink','yolomansion'];
+const VKEYS=['dewani','dpicklezone','perling','76picklehub','kicks','lotus','gottabounce','picklemadness','nusabestari','juzdink','yolomansion','91pickleballclub','educity'];
 const sameVenue=(a,b)=>{a=norm(a);b=norm(b);return VKEYS.some(k=>a.includes(k)&&b.includes(k))||(a.includes('austinheights')&&b.includes('picklemadness'))};
-const venueOf=n=>(D?.afa||[]).find(a=>sameVenue(a.n,n)||(norm(n).includes('austinheights')&&norm(a.n).includes('picklemadness')));
+const VEN=()=>[...(D?.afa||[]),...(D?.extra||[])];
+const venueOf=n=>VEN().find(a=>sameVenue(a.n,n)||(norm(n).includes('austinheights')&&norm(a.n).includes('picklemadness')));
 const G0=7*60,NS=34;
 const lab=i=>{const m=G0+i*30,h=Math.floor(m/60)%24,mm=m%60;return `${(h%12)||12}${mm?':'+String(mm).padStart(2,'0'):''}${h<12?'am':'pm'}`};
 const slotMin=t=>{const [hm,ap]=t.split(' ');let [h,m]=hm.split(':').map(Number);if(ap==='PM'&&h!==12)h+=12;if(ap==='AM'&&h===12)h=0;return h*60+m};
-function grid(v,day){const raw=v.d[day];if(!raw)return null;const [t0,s]=raw.split('|');const off=(slotMin(t0)-G0)/30;return Array.from({length:NS},(_,i)=>{const c=s[i-off];return c==null?null:c==='.'?'.':parseInt(c,36)})}
+function grid(v,day){const raw=v.d&&v.d[day];if(!raw)return null;const [t0,s]=raw.split('|');const off=(slotMin(t0)-G0)/30;return Array.from({length:NS},(_,i)=>{const c=s[i-off];return c==null?null:c==='.'?'.':parseInt(c,36)})}
 const cst={day:null,at:26,len:4,need:2,focus:null,me:null,...load('jbpf.c',{})};
 cst.focus=null;
 const saveC=()=>keep('jbpf.c',{len:cst.len,need:cst.need});
 const kmTo=(a,b,c,d)=>{const r=x=>x*Math.PI/180,q=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*6371*Math.asin(Math.sqrt(q))};
 function courts(){
- const cdays=[...new Set(D.afa.flatMap(a=>Object.keys(a.d)))].filter(k=>k>=today()).sort();
+ const cdays=[...new Set(VEN().flatMap(a=>Object.keys(a.d||{})))].filter(k=>k>=today()).sort();
  if(!cst.day||!cdays.includes(cst.day))cst.day=cdays[0];
  if(cst.day===today()&&!cst.picked){const n=new Date(),k=Math.ceil((n.getHours()*60+n.getMinutes()-G0)/30);
   if(k>NS-cst.len&&cdays[1]){cst.day=cdays[1];cst.at=26}else if(k>cst.at)cst.at=Math.max(k,0)}
@@ -325,24 +326,24 @@ function courts(){
  $('cdays').innerHTML=cdays.map(k=>`<button class="chip" data-cday="${k}" aria-pressed="${cst.day===k}">${esc(dLabel(k))}</button>`).join('');
  $('at').innerHTML=Array.from({length:NS-1},(_,i)=>`<option value="${i}">${lab(i)}</option>`).join('');$('at').value=cst.at;
  for(const [id,k] of [['len','len'],['need','need']])for(const b of $(id).children)b.setAttribute('aria-pressed',+b.dataset.v===cst[k]);
- const rows=D.afa.map(v=>{const g=grid(v,cst.day)||[];const win=g.slice(cst.at,cst.at+cst.len);const known=win.length===cst.len&&win.every(x=>typeof x==='number');
+ const rows=VEN().map(v=>{const g=grid(v,cst.day)||[];const win=g.slice(cst.at,cst.at+cst.len);const known=win.length===cst.len&&win.every(x=>typeof x==='number');
   const free=known?Math.min(...win):null;const ok=free!=null&&free>=cst.need;
   const km=cst.me&&v.lat?kmTo(cst.me[0],cst.me[1],v.lat,v.lng):null;
   return {v,g,free,ok,km,games:G.filter(x=>x.day===cst.day&&sameVenue(v.n,x.v)).length}});
- rows.sort((a,b)=>(b.v.id===cst.focus)-(a.v.id===cst.focus)||(b.ok-a.ok)||(cst.me?(a.km??99)-(b.km??99):(b.free??-1)-(a.free??-1)));
- const okN=rows.filter(r=>r.ok).length,end=lab(cst.at+cst.len);
- $('cnote').innerHTML=`<b>${okN}</b> of ${rows.length} venues have ${cst.need}+ court${cst.need>1?'s':''} free ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
+ rows.sort((a,b)=>(b.v.id===cst.focus)-(a.v.id===cst.focus)||(b.ok-a.ok)||(!!a.v.note-!!b.v.note)||(cst.me?(a.km??99)-(b.km??99):(b.free??-1)-(a.free??-1)));
+ const okN=rows.filter(r=>r.ok).length,live=rows.filter(r=>!r.v.note).length,end=lab(cst.at+cst.len);
+ $('cnote').innerHTML=`<b>${okN}</b> of ${live} venues have ${cst.need}+ court${cst.need>1?'s':''} free ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
  $('clist').innerHTML=rows.map(({v,g,free,ok,km,games})=>{
-  const status=free==null?`<div class="status no">Closed at that time</div>`:ok?`<div class="status ok">${free} court${free>1?'s':''} free ${lab(cst.at)}–${end}</div>`:free>0?`<div class="status part">Only ${free} free ${lab(cst.at)}–${end}</div>`:`<div class="status no">Fully booked ${lab(cst.at)}–${end}</div>`;
+  const status=v.note?`<div class="sub" style="white-space:normal;margin-top:8px">${esc(v.note)}</div>`:free==null?`<div class="status no">Closed at that time</div>`:ok?`<div class="status ok">${free} court${free>1?'s':''} free ${lab(cst.at)}–${end}</div>`:free>0?`<div class="status part">Only ${free} free ${lab(cst.at)}–${end}</div>`:`<div class="status no">Fully booked ${lab(cst.at)}–${end}</div>`;
   const price=v.pmin!=null?`RM${Math.round(v.pmin)}${v.pmax>v.pmin?'–'+Math.round(v.pmax):''}/h`:'';
   const tags=[v.air?'Aircond':null,v.in&&v.out?'Indoor + outdoor':v.out?'Outdoor':v.in?'Indoor':null,`${v.c} courts`,price||null].filter(Boolean);
   return `<article class="v${ok?' ok':''}"${v.id===cst.focus?' style="border-width:2px"':''}>
   <div class="vh"><div><h3>${esc(v.n)}</h3><div class="sub">${esc(v.area)}${km!=null?` · ${km.toFixed(1)} km away`:''}${games?` · ${games} game${games>1?'s':''} on Reclub`:''}</div></div></div>
   <div class="pills">${tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>
   ${status}
-  <div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' free'}"></span>`).join('')}</div>
-  <div class="hrs"><span>7am</span><span>12pm</span><span>6pm</span><span>12am</span></div>
-  <div class="acts"><a class="btn" href="https://book.afa-sports.com/?auth=${v.id}" target="_blank" rel="noopener">Book on AFA</a>${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
+  ${v.note?'':`<div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' free'}"></span>`).join('')}</div>
+  <div class="hrs"><span>7am</span><span>12pm</span><span>6pm</span><span>12am</span></div>`}
+  <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
  </article>`}).join('');
 }
 
