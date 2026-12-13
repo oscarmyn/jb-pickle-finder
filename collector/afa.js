@@ -10,11 +10,16 @@ async (days) => {
   pk.click();
   for (let i = 0; i < 30 && !document.querySelector('table'); i++) await S(500);
   await S(1500);
+  // The row above "Court no." names each group of courts (e.g. "VIP", "Ball Machine"); ball-machine courts are left out.
+  const skipCols = t => { const trs = [...t.querySelectorAll('tr')]; const hi = trs.findIndex(r => /Court no/i.test(r.innerText)); const skip = new Set();
+    if (hi > 0) { let col = 0; [...trs[hi - 1].children].forEach((c, i) => { const span = c.colSpan || 1; if (i > 0 && /machine/i.test(c.innerText)) for (let k = 0; k < span; k++) skip.add(col + k); if (i > 0) col += span; }); }
+    return skip; };
   const parse = () => { const t = document.querySelector('table'); if (!t) return null; const trs = [...t.querySelectorAll('tr')];
     const hi = trs.findIndex(r => /Court no/i.test(r.innerText)); if (hi < 0) return null;
-    const courts = [...trs[hi].children].slice(1).map(c => c.innerText.trim());
+    const skip = skipCols(t);
+    const courts = [...trs[hi].children].slice(1).map(c => c.innerText.trim()).filter((_, i) => !skip.has(i));
     const rows = trs.slice(hi + 1).map(r => { const c = [...r.children];
-      const s = c.slice(1).map(td => { const x = td.innerText.trim(); return /Available/i.test(x) ? 'A' : /Passed/i.test(x) ? 'P' : 'B'; }).join('');
+      const s = c.slice(1).filter((_, i) => !skip.has(i)).map(td => { const x = td.innerText.trim(); return /Available/i.test(x) ? 'A' : /Passed/i.test(x) ? 'P' : 'B'; }).join('');
       return [c[0].innerText.trim().replace(/ - .*/, ''), /^P+$/.test(s) ? '.' : (s.split('').filter(q => q === 'A').length).toString(36)]; });
     return { courts, rows }; };
   const V = () => document.querySelector('input[class*=DatePicker]').value;

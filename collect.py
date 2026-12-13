@@ -113,7 +113,39 @@ async def sportssync(ctx):
     return out
 
 
+AFA_DIR = 'https://community.afa-sports.com/directory/v1/sports_complex'
+
+
+async def afa_details(ctx):
+    """Venue facts from AFA's public directory (the list playsportstogether.com shows): address, map point, prices, courts, amenities."""
+    page = await ctx.new_page()
+    await page.goto('https://playsportstogether.com/', wait_until='domcontentloaded')
+    rows = await page.evaluate('''async (u) => { const all = []; for (let s = 0; s < 2000; s += 100) {
+        const r = await (await fetch(u + '?start=' + s + '&length=100')).json(); all.push(...r.data); if (r.data.length < 100) break; } return all; }''', AFA_DIR)
+    await page.close()
+    out = {}
+    for v in rows:
+        pb = [f for f in v.get('facilities') or [] if re.search(r'pickle', f.get('name', ''), re.I) and not re.search(r'machine', f.get('name', ''), re.I)]
+        am = [(a.get('amenity') or {}).get('name', '') for a in v.get('amenities') or []]
+        prices = [float(p) for f in pb for p in (f.get('min_price'), f.get('max_price')) if p]
+        names = ' '.join(f['name'] for f in pb).lower()
+        out[v['id']] = {
+            'addr': (v.get('info') or {}).get('address', ''), 'lat': float(v['location_lat']), 'lng': float(v['location_long']),
+            'pmin': min(prices) if prices else None, 'pmax': max(prices) if prices else None,
+            'courts': sum(len(f.get('courts') or []) for f in pb),
+            'air': any('air cond' in a.lower() for a in am),
+            'out': 'outdoor' in names, 'in': 'indoor' in names or any('air cond' in a.lower() for a in am),
+            'am': [a for a in am if a in ('Free Parking', 'Shower', 'Food', 'Proshop', 'Paddle Rental', 'Ball Machine', 'Lounge', 'Surau')],
+        }
+    return out
+
+
 async def afa(ctx):
+    try:
+        details = await afa_details(ctx)
+    except Exception as e:
+        print('afa directory failed:', e)
+        details = {}
     out = []
     for v in CFG['afa_venues']:
         page = await ctx.new_page()
@@ -123,7 +155,7 @@ async def afa(ctx):
             if r.get('err'):
                 print('afa', v['n'], r['err'])
             else:
-                out.append({'id': v['id'], 'n': v['n'], 'area': v['area'], 'c': r['c'], 'd': r['d']})
+                out.append({'id': v['id'], 'n': v['n'], 'area': v['area'], 'c': r['c'], 'd': r['d'], **details.get(v['id'], {})})
         except Exception as e:
             print('afa', v['n'], 'failed:', e)
         finally:
