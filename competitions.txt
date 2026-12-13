@@ -1,0 +1,3 @@
+# Reclub competitions to show on the site, one link per line, e.g.
+# https://reclub.co/c/019f2723-0a40-7392-b919-e39dfd9bff6d
+# Past competitions drop off on their own. Lines starting with # are ignored.

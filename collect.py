@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, 'docs')
 STATE = os.path.join(ROOT, 'state')
 CFG = json.load(open(os.path.join(ROOT, 'config.json'), encoding='utf-8'))
-JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync')}
+JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync', 'comps')}
 MYT = datetime.timezone(datetime.timedelta(hours=8))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 JBPickleFinder/1.0'
 
@@ -54,7 +54,54 @@ async def reclub(ctx, mode, old_meets):
         keep = set(res['clubsWithGames']) | (set(clubs) if mode == 'scan' else set())
         save(os.path.join(STATE, 'clubs.json'), sorted(keep))
     save(os.path.join(STATE, 'dupr_cache.json'), res['duprCache'])
-    return res['meets'], mode
+    # competition links found in game descriptions are checked on the next scan
+    known = load(os.path.join(STATE, 'comps.json'), {})
+    for cid in res.get('compIds', []):
+        known.setdefault(cid, 0)
+    save(os.path.join(STATE, 'comps.json'), known)
+    return res['meets'], mode, res.get('players', [])
+
+
+def merge_players(fresh, now):
+    """Keeps every rated player seen in a JB game in the last 30 days; ratings and this week's game count come from the latest run."""
+    reg = load(os.path.join(STATE, 'players.json'), {})
+    for k in reg:
+        reg[k][7] = 0  # games this week: recounted below
+    for pid, name, un, d, s, dr, sr, games in fresh:
+        reg[str(pid)] = [name, un, d, s, dr, sr, now, games]
+    reg = {k: v for k, v in reg.items() if now - v[6] < 30 * 86400}
+    save(os.path.join(STATE, 'players.json'), reg)
+    rows = [[v[0], v[1], v[2], v[3], v[4], v[5], v[7]] for v in reg.values()]
+    rows.sort(key=lambda x: -(x[2] or 0))
+    return rows
+
+
+async def competitions(ctx):
+    known = load(os.path.join(STATE, 'comps.json'), {})
+    listed = set()
+    try:
+        for line in open(os.path.join(ROOT, 'competitions.txt'), encoding='utf-8'):
+            m = re.search(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', line)
+            if m and not line.lstrip().startswith('#'):
+                listed.add(m.group(0))
+    except FileNotFoundError:
+        pass
+    page = await ctx.new_page()
+    await page.goto('https://reclub.co/', wait_until='domcontentloaded')
+    res = await page.evaluate(JS['comps'], {'ids': sorted(set(known) | listed), 'now': int(time.time())})
+    await page.close()
+    gone = set(res['gone'])
+    keep = {cid: 1 for cid in (set(known) | listed) if cid not in gone}
+    for c in res['comps']:
+        keep[c['id']] = 1  # found via the sitemap: keep following it
+        c['rg'] = region(' '.join(str(c.get(k) or '') for k in ('n', 'v', 'addr', 'loc')))
+    save(os.path.join(STATE, 'comps.json'), keep)
+    out = sorted(res['comps'], key=lambda c: c['s'])
+    print('reclub comps: checked', res['checked'], '| Malaysian pickleball, upcoming:', len(out))
+    return out
+
+
+
 
 
 MONTHS = {m: i for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], 1)}
@@ -188,15 +235,17 @@ async def main():
     mode = pick_mode(runs, now)
     do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
-    data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'updated': old.get('updated', {})}
+    data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []),
+            'players': old.get('players', []), 'updated': old.get('updated', {})}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
         ctx = await browser.new_context(user_agent=UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur', viewport={'width': 1200, 'height': 900})
         ctx.set_default_timeout(60000)
         try:
-            data['meets'], done = await reclub(ctx, mode, data['meets'])
+            data['meets'], done, fresh = await reclub(ctx, mode, data['meets'])
             data['updated']['meets'] = int(time.time())
+            data['players'] = merge_players(fresh, now)
             runs['live'] = now
             if done in ('scan', 'full'):
                 runs['scan'] = now
@@ -210,6 +259,12 @@ async def main():
                 data['updated']['tourn'] = runs['tourn'] = int(time.time())
             except Exception as e:
                 print('tournaments FAILED:', e)
+        if mode != 'live' or not data.get('comps'):
+            try:
+                data['comps'] = await competitions(ctx)
+                data['updated']['comps'] = int(time.time())
+            except Exception as e:
+                print('reclub comps FAILED:', e)
         try:
             data['afa'] = await afa(ctx)
             data['updated']['afa'] = int(time.time())
@@ -219,6 +274,7 @@ async def main():
     data['generated'] = int(time.time())
     today = datetime.datetime.now(MYT).date().isoformat()
     data['tourn'] = [t for t in data['tourn'] if t[3] >= today]
+    data['comps'] = [c for c in data['comps'] if (c.get('e') or c['s']) >= now - 6 * 3600]
     save(os.path.join(DOCS, 'data.json'), data)
     save(os.path.join(STATE, 'runs.json'), runs)
     if not any(data['updated'].get(k, 0) >= now for k in ('meets', 'afa')):
