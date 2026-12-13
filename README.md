@@ -8,21 +8,30 @@ A website for pickleball players in Johor Bahru:
 
 ## How it updates
 
-`.github/workflows/refresh.yml` runs `collect.py` every 2 hours from 7am to 11pm Malaysia time. The script opens each site in a headless browser, reads the public pages, and writes `docs/data.json`. GitHub Pages serves the `docs/` folder as the website.
+`.github/workflows/refresh.yml` runs `collect.py` every 15 minutes from 7am to midnight Malaysia time. Each run picks how much to do:
 
-The 7am run also scans every club that JB players belong to, to find new clubs. Other runs only check clubs already known to have JB games (`state/clubs.json`). DUPR ratings are cached for a day (`state/dupr_cache.json`).
+| Run | When | What it refreshes |
+|---|---|---|
+| live | every 15 minutes | who joined each game, spots left, waitlist, AFA court slots |
+| scan | about every hour | also newly posted games; tournaments every 4 hours |
+| full | once a day from 7am | also every club JB players belong to, and every player's DUPR |
 
-If one source fails (for example a site is down), the last good data for that source is kept.
+New players' DUPR is looked up as soon as they join; everyone's DUPR is re-checked daily.
+GitHub sometimes starts scheduled runs late at busy times, so "every 15 minutes" can stretch.
+
+The website and the collector's memory (`state/`) are published to the `site` branch, which is replaced on every run so the repository doesn't grow. GitHub Pages serves that branch. If one source fails, the last good data for it is kept.
 
 ## Run it now
 
-Actions tab → **Refresh data** → **Run workflow**. Tick "Also scan every club" for a full scan.
+Actions tab → **Refresh data** → **Run workflow**, and pick a mode.
 
 ## Change settings
 
 Edit `config.json`:
 
 - `days`: how many days ahead to show
+- `scan_every_min`: how often to look for new games (minutes)
+- `tournaments_every_hours`: how often to refresh tournaments
 - `max_km`: how far from JB centre a Reclub venue may be
 - `regions`: words used to put a tournament in a region
 - `afa_venues`: AFA venues to read (the id is the number in the venue's `book.afa-sports.com/?auth=` link)

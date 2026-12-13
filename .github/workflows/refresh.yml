@@ -2,14 +2,19 @@ name: Refresh data
 
 on:
   schedule:
-    # Every 2 hours from 7am to 11pm Malaysia time (UTC+8). Times below are UTC.
-    - cron: '17 23,1,3,5,7,9,11,13,15 * * *'
+    # Every 15 minutes from 7am to midnight Malaysia time (UTC+8). Hours below are UTC.
+    # Each run decides how much to collect (see pick_mode in collect.py).
+    - cron: '*/15 23,0-15 * * *'
+  push:
+    branches: [main]
+    paths: ['docs/**', 'collect.py', 'collector/**', 'config.json']
   workflow_dispatch:
     inputs:
-      expand:
-        description: 'Also scan every club JB players belong to (slower)'
-        type: boolean
-        default: false
+      mode:
+        description: 'live = who joined + courts, scan = also new games and tournaments, full = also scan every club'
+        type: choice
+        options: [auto, live, scan, full]
+        default: auto
 
 permissions:
   contents: write
@@ -21,13 +26,33 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+
+      # The published site and the collector's memory live on the "site" branch, replaced on every run.
+      - name: Get last published data
+        uses: actions/checkout@v4
+        with:
+          ref: site
+          path: prev
+        continue-on-error: true
+
+      - name: Restore last data
+        run: |
+          if [ -f prev/data.json ]; then cp prev/data.json docs/data.json; fi
+          if [ -d prev/state ]; then mkdir -p state && cp prev/state/*.json state/; fi
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+
+      - name: Cache browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('requirements.txt') }}
 
       - name: Install browser
         run: |
@@ -36,17 +61,16 @@ jobs:
 
       - name: Collect data
         run: |
-          # The 7am run (23:17 UTC) does the full club scan once a day.
-          if [ "${{ github.event.inputs.expand }}" = "true" ] || [ "$(date -u +%H)" = "23" ]; then
-            python collect.py --expand
-          else
-            python collect.py
-          fi
+          MODE="${{ github.event.inputs.mode }}"
+          if [ -n "$MODE" ] && [ "$MODE" != "auto" ]; then python collect.py --mode=$MODE; else python collect.py; fi
 
-      - name: Save
+      - name: Publish to the site branch
         run: |
+          mkdir out && cp -r docs/. out/ && mkdir -p out/state && cp state/*.json out/state/
+          cd out
+          git init -q -b site
           git config user.name "jb-pickle-finder-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json state/
-          git diff --cached --quiet || git commit -m "Refresh data $(TZ=Asia/Kuala_Lumpur date '+%a %d %b %H:%M')"
-          git push
+          git add -A
+          git commit -qm "Data $(TZ=Asia/Kuala_Lumpur date '+%a %d %b %H:%M')"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" site

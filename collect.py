@@ -1,7 +1,10 @@
 """Collects JB pickleball games (Reclub), tournaments (SportsSync) and court slots (AFA)
-and writes docs/data.json for the website. Run: python collect.py [--expand]
+and writes docs/data.json for the website. Run: python collect.py [--mode=live|scan|full]
 
---expand also scans every club that JB players belong to (slower; run once a day).
+Run every 15 minutes; each run picks how much to do (see pick_mode):
+  live  who joined each listed game, spots left, and AFA courts (every run)
+  scan  also look for newly posted games, and tournaments every few hours
+  full  once a day: every club JB players belong to, and every player's DUPR re-checked
 Each source is collected separately: if one fails, the last good data for it is kept.
 """
 import asyncio, json, os, re, sys, time, datetime
@@ -30,26 +33,28 @@ def save(path, data):
     os.replace(tmp, path)
 
 
-async def reclub(ctx, expand):
+async def reclub(ctx, mode, old_meets):
     clubs = load(os.path.join(STATE, 'clubs.json'), [])
     cache = load(os.path.join(STATE, 'dupr_cache.json'), {})
-    # forget cached ratings older than a week
     now = int(time.time())
-    cache = {k: v for k, v in cache.items() if now - v[1] < 7 * 86400}
+    cache = {k: v for k, v in cache.items() if now - v[1] < 7 * 86400}  # forget ratings older than a week
+    known = [{'c': m['c'], 'cl': m['cl']} for m in old_meets if m['s'] + m['du'] * 60 > now]
+    if not known and mode == 'live':
+        mode = 'scan'
     page = await ctx.new_page()
     await page.goto('https://reclub.co/communities/my/johor/johor-bahru', wait_until='domcontentloaded')
     res = await page.evaluate(JS['reclub'], {
-        'hubs': CFG['reclub_hubs'], 'extraClubs': clubs, 'expand': expand or not clubs,
+        'mode': mode, 'hubs': CFG['reclub_hubs'], 'knownClubs': clubs, 'knownGames': known,
         'days': CFG['days'], 'maxKm': CFG['max_km'], 'center': CFG['center'], 'duprCache': cache, 'now': now})
     await page.close()
-    print('reclub:', '; '.join(res['log']), '; kept', len(res['meets']))
-    if len(res['meets']) < 10:
+    print('reclub:', '; '.join(res['log']))
+    if len(res['meets']) < max(10, len(known) // 2):
         raise RuntimeError('too few Reclub games, keeping previous data')
-    # remember clubs that had JB games so quick runs check them too
-    keep = sorted(set(res['clubsWithGames']) | (set(clubs) if not expand else set()))
-    save(os.path.join(STATE, 'clubs.json'), keep)
+    if mode != 'live':  # remember clubs that had JB games so later scans check them too
+        keep = set(res['clubsWithGames']) | (set(clubs) if mode == 'scan' else set())
+        save(os.path.join(STATE, 'clubs.json'), sorted(keep))
     save(os.path.join(STATE, 'dupr_cache.json'), res['duprCache'])
-    return res['meets']
+    return res['meets'], mode
 
 
 MONTHS = {m: i for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], 1)}
@@ -130,24 +135,61 @@ async def afa(ctx):
     return out
 
 
+def pick_mode(runs, now):
+    """full once a day from 7am, scan if no scan for ~an hour, otherwise a quick live update."""
+    forced = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--mode=')), None)
+    if '--expand' in sys.argv:
+        forced = 'full'
+    if forced:
+        return forced
+    local = datetime.datetime.fromtimestamp(now, MYT)
+    if now - runs.get('full', 0) > 20 * 3600 and local.hour >= 7:
+        return 'full'
+    if now - runs.get('scan', 0) > CFG['scan_every_min'] * 60 - 300:
+        return 'scan'
+    return 'live'
+
+
 async def main():
-    expand = '--expand' in sys.argv
+    now = int(time.time())
+    runs = load(os.path.join(STATE, 'runs.json'), {})
+    mode = pick_mode(runs, now)
+    do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'updated': old.get('updated', {})}
+    print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
         ctx = await browser.new_context(user_agent=UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur', viewport={'width': 1200, 'height': 900})
         ctx.set_default_timeout(60000)
-        for key, job in (('meets', lambda: reclub(ctx, expand)), ('tourn', lambda: sportssync(ctx)), ('afa', lambda: afa(ctx))):
+        try:
+            data['meets'], done = await reclub(ctx, mode, data['meets'])
+            data['updated']['meets'] = int(time.time())
+            runs['live'] = now
+            if done in ('scan', 'full'):
+                runs['scan'] = now
+            if done == 'full':
+                runs['full'] = now
+        except Exception as e:
+            print('reclub FAILED:', e)
+        if do_tourn:
             try:
-                data[key] = await job()
-                data['updated'][key] = int(time.time())
+                data['tourn'] = await sportssync(ctx)
+                data['updated']['tourn'] = runs['tourn'] = int(time.time())
             except Exception as e:
-                print(key, 'FAILED:', e)
+                print('tournaments FAILED:', e)
+        try:
+            data['afa'] = await afa(ctx)
+            data['updated']['afa'] = int(time.time())
+        except Exception as e:
+            print('afa FAILED:', e)
         await browser.close()
     data['generated'] = int(time.time())
+    today = datetime.datetime.now(MYT).date().isoformat()
+    data['tourn'] = [t for t in data['tourn'] if t[3] >= today]
     save(os.path.join(DOCS, 'data.json'), data)
-    if not any(data['updated'].get(k, 0) >= data['generated'] - 3600 for k in ('meets', 'tourn', 'afa')):
+    save(os.path.join(STATE, 'runs.json'), runs)
+    if not any(data['updated'].get(k, 0) >= now for k in ('meets', 'afa')):
         sys.exit('every source failed')
 
 

@@ -1,5 +1,8 @@
 // Runs inside a reclub.co page. Reads Reclub's public page data (_payload.json).
-// opts: {hubs, extraClubs, expand, days, maxKm, center:[lat,lng], duprCache:{userId:[dupr,ts]}, now}
+// opts: {mode: 'live'|'scan'|'full', hubs, knownClubs, knownGames, days, maxKm, center:[lat,lng], duprCache:{userId:[dupr,ts]}, now}
+//  live: re-read only the games already listed (who joined, spots) — fast, for every 15 minutes
+//  scan: also check every known club for newly posted games
+//  full: also scan every club JB players belong to, and re-check every player's DUPR
 async (opts) => {
   const unflat = arr => { const c = new Map(); const S = ['Reactive','ShallowReactive','Ref','ShallowRef','EmptyRef','Set','Map'];
     const h = i => { if (i === -1) return undefined; if (c.has(i)) return c.get(i); const v = arr[i];
@@ -8,54 +11,65 @@ async (opts) => {
         const o = []; c.set(i, o); for (const x of v) o.push(h(x)); return o; }
       const o = {}; c.set(i, o); for (const k in v) o[k] = h(v[k]); return o; };
     return h(0); };
-  const J = async p => { for (let t = 0; t < 3; t++) { try { const r = await fetch(p + '/_payload.json'); if (r.status === 404) return null; if (r.ok) return unflat(await r.json()).data; } catch (e) {} await new Promise(r => setTimeout(r, 1500 * (t + 1))); } return null; };
+  const J = async p => { for (let t = 0; t < 3; t++) { try { const r = await fetch(p + '/_payload.json', { cache: 'no-store' }); if (r.status === 404) return null; if (r.ok) return unflat(await r.json()).data; } catch (e) {} await new Promise(r => setTimeout(r, 1500 * (t + 1))); } return null; };
   const T = v => v === true || v === 'true';
   const pool = async (items, n, fn) => { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const x = items[i++]; try { await fn(x); } catch (e) {} } })); };
   const dist = (a, b, c, d) => { const r = x => x * Math.PI / 180; const q = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(q)); };
-  const now = opts.now, horizon = now + opts.days * 86400, [CLAT, CLNG] = opts.center;
+  const now = opts.now, horizon = now + opts.days * 86400, [CLAT, CLNG] = opts.center, mode = opts.mode;
   const log = [];
+  const inArea = (loc, start) => loc && typeof loc.latitude === 'number' && loc.country !== 'SG' && loc.latitude >= 1.455
+    && dist(CLAT, CLNG, loc.latitude, loc.longitude) <= opts.maxKm && start >= now - 3600 && start <= horizon;
 
-  // 1. clubs from Reclub's JB area pages
-  const clubs = new Set(opts.extraClubs || []);
-  for (const hub of opts.hubs) { const d = await J('/communities/' + hub); const p = d && d['geo-hub-' + hub]?.page; (p?.topClubs || []).filter(c => c.sportId === 36).forEach(c => clubs.add(c.slug)); }
-  log.push('clubs to scan ' + clubs.size);
-
-  const meets = new Map(), meetClub = {}, users = {}, dupr = {}, doneClubs = new Set(), doneMeets = new Set(), donePlayers = new Set(), newClubs = new Set();
+  // codes of games to read, with the club they came from
+  const codes = new Map((opts.knownGames || []).map(g => [g.c, g.cl]));
+  const users = {}, dupr = {}, newClubs = new Set(), doneClubs = new Set();
   const doClubs = slugs => pool(slugs.filter(s => !doneClubs.has(s)), 5, async s => { doneClubs.add(s);
     const x = (await J('/clubs/@' + s))?.['club-@' + s];
-    (x?.activities || []).forEach(a => { const loc = a.venue?.location;
-      if (!loc || typeof loc.latitude !== 'number' || a.sportId !== 36) return;
-      const km = dist(CLAT, CLNG, loc.latitude, loc.longitude);
-      if (km > opts.maxKm || loc.country === 'SG' || loc.latitude < 1.455) return;
-      if (a.startDatetime < now - 3600 || a.startDatetime > horizon || T(a.isCancelled)) return;
-      if (!meets.has(a.referenceCode)) { meets.set(a.referenceCode, { code: a.referenceCode, name: a.name, notes: String(a.notes || ''), start: a.startDatetime, dur: a.duration, cap: a.numPlayers, fee: a.feeAmount, cur: a.feeCurrency, venue: a.venue.name, km: +km.toFixed(1), club: x.club?.name || s, gender: a.gender }); meetClub[a.referenceCode] = s; }
-    }); });
-  const doMeets = () => pool([...meets.keys()].filter(c => !doneMeets.has(c)), 5, async c => { doneMeets.add(c);
-    const d = (await J('/m/' + c))?.['meet-' + c]; if (!d) return; const m = meets.get(c);
-    if (d.meet?.venue?.location?.country === 'SG' || T(d.meet?.isCancelled)) { meets.delete(c); return; }
-    m.players = (d.meet.participants || []).filter(p => p.referenceType === 1).map(p => ({ u: p.referenceId, st: p.status, h: T(p.isHost) }));
-    Object.values(d.usersMap || {}).forEach(u => { if (u && u.userId) users[u.userId] = { n: u.name, un: u.username }; }); });
-  const doPlayers = async () => { const ids = new Set(); meets.forEach(m => (m.players || []).filter(p => [0, 1, 2, 4].includes(p.st)).forEach(p => ids.add(p.u)));
-    const cache = opts.duprCache || {};
-    await pool([...ids].filter(i => !donePlayers.has(i) && users[i]), 4, async id => { donePlayers.add(id);
-      const c = cache[id]; if (c && now - c[1] < 86400 && !opts.expand) { dupr[id] = c[0]; return; }
-      const un = users[id].un; const d = (await J('/players/@' + encodeURIComponent(un)))?.['player-@' + un];
-      const s = (d?.sports || []).find(x => x.sportId === 36); const du = s?.ratings?.dupr;
-      dupr[id] = typeof du?.doubles === 'number' ? du.doubles : null; cache[id] = [dupr[id], now];
-      if (opts.expand) (d?.groups || []).filter(g => g.sportId === 36 && g.slug).forEach(g => newClubs.add(g.slug)); });
-    return cache; };
+    (x?.activities || []).forEach(a => { if (a.sportId === 36 && !T(a.isCancelled) && inArea(a.venue?.location, a.startDatetime) && !codes.has(a.referenceCode)) codes.set(a.referenceCode, x.club?.name || s); }); });
 
-  await doClubs([...clubs]); await doMeets(); let cache = await doPlayers();
-  log.push('round 1 games ' + meets.size);
-  if (opts.expand) { await doClubs([...newClubs]); await doMeets(); cache = await doPlayers(); log.push('after expanding to ' + doneClubs.size + ' clubs: games ' + meets.size); }
+  if (mode !== 'live') {
+    const clubs = new Set(opts.knownClubs || []);
+    for (const hub of opts.hubs) { const d = await J('/communities/' + hub); const p = d && d['geo-hub-' + hub]?.page; (p?.topClubs || []).filter(c => c.sportId === 36).forEach(c => clubs.add(c.slug)); }
+    await doClubs([...clubs]);
+    log.push('clubs checked ' + doneClubs.size);
+  }
+
+  // read each game page: details + who joined
+  const games = new Map(), gameClub = {};
+  const doGames = () => pool([...codes.keys()].filter(c => !games.has(c)), 5, async c => {
+    const d = (await J('/m/' + c))?.['meet-' + c]; const m = d?.meet;
+    if (!m) { games.set(c, null); return; }
+    const loc = m.venue?.location;
+    if (T(m.isCancelled) || m.sportId !== 36 || !inArea(loc, m.startDatetime)) { games.set(c, null); return; }
+    gameClub[c] = d.group?.slug;
+    games.set(c, { code: c, name: m.name, notes: String(m.notes || ''), start: m.startDatetime, dur: m.duration, cap: m.numPlayers, fee: m.feeAmount, cur: m.feeCurrency,
+      venue: m.venue.name, km: +dist(CLAT, CLNG, loc.latitude, loc.longitude).toFixed(1), club: d.group?.name || codes.get(c) || '', gender: m.gender,
+      players: (m.participants || []).filter(p => p.referenceType === 1).map(p => ({ u: p.referenceId, st: p.status, h: T(p.isHost) })) });
+    Object.values(d.usersMap || {}).forEach(u => { if (u && u.userId) users[u.userId] = { n: u.name, un: u.username }; }); });
+
+  // DUPR: cached for a day; live runs only look up players not seen before
+  const cache = opts.duprCache || {};
+  const doPlayers = async () => { const ids = new Set(); games.forEach(m => m && m.players.filter(p => [0, 1, 2, 4].includes(p.st)).forEach(p => ids.add(p.u)));
+    await pool([...ids].filter(i => users[i] && !(i in dupr)), 4, async id => {
+      const c = cache[id];
+      if (c && (mode === 'live' || (mode === 'scan' && now - c[1] < 86400))) { dupr[id] = c[0]; return; }
+      const un = users[id].un; const d = (await J('/players/@' + encodeURIComponent(un)))?.['player-@' + un];
+      if (!d) { dupr[id] = c ? c[0] : null; return; }
+      const s = (d.sports || []).find(x => x.sportId === 36); const du = s?.ratings?.dupr;
+      dupr[id] = typeof du?.doubles === 'number' ? du.doubles : null; cache[id] = [dupr[id], now];
+      if (mode === 'full') (d.groups || []).filter(g => g.sportId === 36 && g.slug).forEach(g => newClubs.add(g.slug)); }); };
+
+  await doGames(); await doPlayers();
+  if (mode === 'full') { await doClubs([...newClubs]); log.push('expanded to ' + doneClubs.size + ' clubs'); await doGames(); await doPlayers(); }
 
   const KW = /newbie|beginner|novice|noob|first.?tim|basic|intermediate|inter\b|advanc|competitive|all level|all skill|everyone|dupr|level|\b[2-5]\.[0-9]\+?|pemula|初学|新手|drill|training|coach|tournament/i;
-  const out = [...meets.values()].filter(m => m.players).sort((a, b) => a.start - b.start).map(m => {
+  const list = [...games.values()].filter(Boolean).sort((a, b) => a.start - b.start);
+  const out = list.map(m => {
     const lines = m.notes.split(/\n+/).map(s => s.trim()).filter(Boolean);
     const kw = lines.filter(l => KW.test(l)).join(' · ') || lines.slice(0, 1).join(' ');
     return { c: m.code, n: m.name, k: kw.slice(0, 180), s: m.start, du: m.dur / 60, cap: m.cap, f: m.fee, cu: m.cur === 'MYR' ? undefined : m.cur,
       v: m.venue.replace(/ - Pickleball Johor Bahru| @ Skudai|, Johor.*$/, '').slice(0, 34), km: m.km, cl: String(m.club).trim().slice(0, 30), g: m.gender || undefined,
       p: m.players.filter(p => [0, 1, 2, 4].includes(p.st)).map(p => `${(users[p.u]?.n || '').slice(0, 14).replace(/[|~]/g, '')}|${p.st}|${dupr[p.u] ?? ''}|${p.h ? 'h' : ''}`).join('~') }; });
-  const clubsWithGames = [...new Set([...meets.keys()].map(c => meetClub[c]))];
-  return { meets: out, clubsWithGames, duprCache: cache, log };
+  log.push(mode + ': games ' + out.length);
+  return { meets: out, clubsWithGames: [...new Set(list.map(m => gameClub[m.code]).filter(Boolean))], duprCache: cache, log };
 }
