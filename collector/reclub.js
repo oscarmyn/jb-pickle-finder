@@ -44,12 +44,16 @@ async (opts) => {
     gameClub[c] = d.group?.slug;
     games.set(c, { code: c, name: m.name, notes: String(m.notes || ''), start: m.startDatetime, dur: m.duration, cap: m.numPlayers, fee: m.feeAmount, cur: m.feeCurrency,
       venue: m.venue.name, km: +dist(CLAT, CLNG, loc.latitude, loc.longitude).toFixed(1), club: d.group?.name || codes.get(c) || '', gender: m.gender,
-      players: (m.participants || []).filter(p => p.referenceType === 1).map(p => ({ u: p.referenceId, st: p.status, h: T(p.isHost) })) });
+      // Reclub participant kinds: 1 and 2 are players with an account; 3 is a +1 guest brought by referenceId.
+      // Status 1 = confirmed (what Reclub counts as Confirmed), 2 = waitlisted, 4 = asked to join; 0 = organiser not playing, others = left/declined.
+      players: (m.participants || []).filter(p => [1, 2, 4].includes(p.status)).map(p => p.referenceType === 3
+        ? { u: null, by: p.referenceId, g: p.externalReference?.name || 'Guest', st: p.status, h: false }
+        : { u: p.referenceId, st: p.status, h: T(p.isHost) }) });
     Object.values(d.usersMap || {}).forEach(u => { if (u && u.userId) users[u.userId] = { n: u.name, un: u.username }; }); });
 
   // DUPR: cached for a day; live runs only look up players not seen before
   const cache = opts.duprCache || {};
-  const doPlayers = async () => { const ids = new Set(); games.forEach(m => m && m.players.filter(p => [0, 1, 2, 4].includes(p.st)).forEach(p => ids.add(p.u)));
+  const doPlayers = async () => { const ids = new Set(); games.forEach(m => m && m.players.forEach(p => { if (p.u) ids.add(p.u); }));
     await pool([...ids].filter(i => users[i] && !(i in dupr)), 4, async id => {
       const c = cache[id];
       if (c && (mode === 'live' || (mode === 'scan' && now - c[1] < 86400))) { dupr[id] = c[0]; return; }
@@ -69,7 +73,8 @@ async (opts) => {
     const kw = lines.filter(l => KW.test(l)).join(' · ') || lines.slice(0, 1).join(' ');
     return { c: m.code, n: m.name, k: kw.slice(0, 180), s: m.start, du: m.dur / 60, cap: m.cap, f: m.fee, cu: m.cur === 'MYR' ? undefined : m.cur,
       v: m.venue.replace(/ - Pickleball Johor Bahru| @ Skudai|, Johor.*$/, '').slice(0, 34), km: m.km, cl: String(m.club).trim().slice(0, 30), g: m.gender || undefined,
-      p: m.players.filter(p => [0, 1, 2, 4].includes(p.st)).map(p => `${(users[p.u]?.n || '').slice(0, 14).replace(/[|~]/g, '')}|${p.st}|${dupr[p.u] ?? ''}|${p.h ? 'h' : ''}`).join('~') }; });
+      p: m.players.map(p => { const nm = p.u ? (users[p.u]?.n || '') : `${String(p.g).slice(0, 12)} (+1 of ${(users[p.by]?.n || '?').slice(0, 10)})`;
+        return `${nm.slice(0, p.u ? 14 : 32).replace(/[|~]/g, '')}|${p.st}|${p.u ? (dupr[p.u] ?? '') : ''}|${p.h ? 'h' : ''}`; }).join('~') }; });
   log.push(mode + ': games ' + out.length);
   return { meets: out, clubsWithGames: [...new Set(list.map(m => gameClub[m.code]).filter(Boolean))], duprCache: cache, log };
 }

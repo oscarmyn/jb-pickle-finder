@@ -231,7 +231,7 @@ function prep(){
  const now=Date.now()/1000;
  G=D.meets.filter(m=>m.s+m.du*60>now).map(m=>{
   const ps=(m.p?m.p.split('~'):[]).map(s=>{const [n,st,d,h]=s.split('|');return {n,st:+st,d:d===''?null:+d,h:h==='h'}});
-  const joined=ps.filter(p=>p.st<=1), rated=joined.filter(p=>p.d!=null).map(p=>p.d).sort((a,b)=>a-b);
+  const joined=ps.filter(p=>p.st===1), rated=joined.filter(p=>p.d!=null).map(p=>p.d).sort((a,b)=>a-b);
   const avg=rated.length?rated.reduce((a,b)=>a+b,0)/rated.length:null;
   return {...m,...classify(m),ps,joined:joined.length,wait:ps.filter(p=>p.st===2).length,req:ps.filter(p=>p.st===4).length,rated,avg,
    med:rated.length?rated[Math.floor((rated.length-1)/2)]:null,day:dayKey(m.s),left:Math.max(0,m.cap-joined.length)};
@@ -264,7 +264,7 @@ function card(g){
  const me=st.me,fit=me!=null&&g.avg!=null&&Math.abs(g.avg-me)<=0.3,open=st.open===g.c;
  const spot=g.left>0?`<span class="pill ${g.left<=2?'p-warn':'p-go'}">${g.left} spot${g.left>1?'s':''} left</span>`:`<span class="pill p-no">Full${g.wait?' · '+g.wait+' waiting':''}</span>`;
  const fee=g.f==null?'See notes':g.f===0?'Free':(g.cu?esc(g.cu)+' ':'RM')+esc(g.f);
- const pl=[...g.ps].sort((a,b)=>(a.st===2||a.st===4)-(b.st===2||b.st===4)||(b.d??-1)-(a.d??-1));
+ const pl=[...g.ps].filter(p=>p.st!==0).sort((a,b)=>(a.st===2||a.st===4)-(b.st===2||b.st===4)||(b.d??-1)-(a.d??-1));
  return `<article class="g${fit?' fit':''}">
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small></div>
@@ -370,8 +370,15 @@ dlg.addEventListener('close',()=>{st.sort=$('sort').value;const v=parseFloat($('
 function tick(){if(D)$('upd').textContent='Updated '+ago(D.updated?.meets||D.generated)}
 setInterval(tick,30000);
 route();
-fetch('data.json?v='+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{D=d;prep();tick();route()})
- .catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data (${esc(e.message)}). Pull down to refresh.</p>`});
+// The newest data is on the repository's "site" branch; data.json beside this page is a fallback.
+const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
+const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+function refresh(){return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
+ if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
+refresh().catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data. Check your connection and reopen the page.</p>`});
+// pick up new data while the page stays open, and when the person comes back to it
+setInterval(()=>refresh().catch(()=>{}),5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh().catch(()=>{})});
 }
 </script>
 </body>
