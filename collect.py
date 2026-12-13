@@ -55,8 +55,14 @@ async def reclub(ctx, expand):
 MONTHS = {m: i for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], 1)}
 
 
+MON = r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
+DATE_LINE = re.compile(rf'{MON} \d{{1,2}}(, \d{{4}})?( - {MON} \d{{1,2}}(, \d{{4}})?)?')
+
+
 def parse_dates(s):
-    toks = re.findall(r'([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?', s)
+    if not DATE_LINE.fullmatch(s.strip()):
+        return None
+    toks = re.findall(MON + r' (\d{1,2})(?:, (\d{4}))?', s)
     if not toks:
         return None
     year = int(next((t[2] for t in reversed(toks) if t[2]), datetime.date.today().year))
