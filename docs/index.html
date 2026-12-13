@@ -47,6 +47,7 @@ button{cursor:pointer}
 .icon-btn .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--no)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 0 2px;margin:0 -14px;padding-inline:14px}
 .chips::-webkit-scrollbar{display:none}
+@media (hover:hover) and (pointer:fine){.chips{flex-wrap:wrap;overflow:visible;margin:0;padding-inline:0}}
 .chip{flex:none;height:38px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500;white-space:nowrap}
 .chip[aria-pressed=true]{background:var(--court);border-color:var(--court);color:#fff}
 .chip small{opacity:.7;margin-left:4px;font-size:12px}
@@ -188,7 +189,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 </style>
 <footer class="wrap" id="about">
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 15 minutes, 7am to midnight; new games about hourly.</p>
- <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. Where a player is from comes from the Reclub regional communities they've joined: anyone in the Johor community counts as Johor-based.</p>
+ <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. Reclub doesn't record where a player lives, only the regional communities they've joined (often several), so the region chips mean "has joined that community".</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
 </footer>
 
@@ -395,10 +396,13 @@ function comps(){
 /* ---------- players ---------- */
 const pst={type:'d',q:'',f:'all',rg:'all',n:100};
 const RNAME={jhr:'Johor',sg:'Singapore',kl:'KL & Selangor',pg:'Penang',pr:'Perak',ml:'Melaka',ns:'Negeri Sembilan',ph:'Pahang',kd:'Kedah',kt:'Kelantan',pl:'Perlis',tr:'Terengganu',sb:'Sabah',sw:'Sarawak',lb:'Labuan',vn:'Vietnam',id:'Indonesia',th:'Thailand',phl:'Philippines'};
-// a player counts as Johor-based if they're in Reclub's Johor community; otherwise as visiting from where their communities are
-const PREG=[['all','Everyone',p=>true],['jhr','Johor-based',p=>(p[7]||[]).includes('jhr')],['sg','From Singapore',p=>!(p[7]||[]).includes('jhr')&&(p[7]||[]).includes('sg')],
- ['kl','From KL & Selangor',p=>!(p[7]||[]).includes('jhr')&&!(p[7]||[]).includes('sg')&&(p[7]||[]).includes('kl')],
- ['else','From elsewhere',p=>{const r=p[7]||[];return r.length&&!r.some(x=>['jhr','sg','kl'].includes(x))}]];
+// Reclub doesn't record a home region, only the regional communities a player has joined (often several),
+// so each chip means "has joined that community", and a player can appear under more than one.
+const has=(p,r)=>(p[7]||[]).includes(r);
+const PREG=[['all','Everyone',p=>true],['jhr','Johor',p=>has(p,'jhr')],['sg','Singapore',p=>has(p,'sg')],['kl','KL & Selangor',p=>has(p,'kl')],
+ ['pg','Penang',p=>has(p,'pg')],['ml','Melaka',p=>has(p,'ml')],['else','Elsewhere',p=>(p[7]||[]).some(x=>!['jhr','sg','kl','pg','ml'].includes(x))],
+ ['nojhr','Not in Johor community',p=>(p[7]||[]).length&&!has(p,'jhr')]];
+
 function players(){
  for(const b of $('ptype').children)b.setAttribute('aria-pressed',b.dataset.v===pst.type);
  const col=pst.type==='d'?2:3,rel=pst.type==='d'?4:5;
@@ -410,9 +414,9 @@ function players(){
  const ranked=P.filter(inReg).filter(p=>pst.f==='all'||(pst.f==='rel'?(p[rel]??0)>=60:p[6]>0)).sort((a,b)=>b[col]-a[col]);
  const q=pst.q.trim().toLowerCase();
  const L=ranked.map((p,i)=>[i+1,p]).filter(([,p])=>!q||p[0].toLowerCase().includes(q));
- $('pnote').textContent=`${ranked.length} ${pst.rg==='all'?'players in JB games':PREG.find(x=>x[0]===pst.rg)[1].replace('From','players from').replace('Johor-based','Johor-based players')} with a ${pst.type==='d'?'doubles':'singles'} DUPR`+(q?` · ${L.length} match "${pst.q.trim()}"`:'');
+ $('pnote').textContent=`${ranked.length} ${pst.rg==='all'?'players in JB games':pst.rg==='nojhr'?'players not in Reclub\'s Johor community':'players in Reclub\'s '+PREG.find(x=>x[0]===pst.rg)[1]+' community'} with a ${pst.type==='d'?'doubles':'singles'} DUPR`+(q?` · ${L.length} match "${pst.q.trim()}"`:'');
  $('plist').innerHTML=L.slice(0,pst.n).map(([i,p])=>`<a class="prow" href="https://reclub.co/players/@${encodeURIComponent(p[1])}" target="_blank" rel="noopener">
-  <span class="rank">${i}</span><span style="min-width:0"><b>${esc(p[0])}</b><span class="sub">${(p[7]||[]).length?esc(p[7].map(x=>RNAME[x]||x).join(' · '))+' · ':''}${p[6]?`${p[6]} game${p[6]>1?'s':''} this week`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
+  <span class="rank">${i}</span><span style="min-width:0"><b>${esc(p[0])}</b><span class="sub">${(p[7]||[]).length?'Communities: '+esc(p[7].map(x=>RNAME[x]||x).join(', '))+' · ':''}${p[6]?`${p[6]} game${p[6]>1?'s':''} this week`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
   <span class="rate">${p[col].toFixed(3)}<small>${pst.type==='d'?(p[3]!=null?'singles '+p[3].toFixed(2):''):(p[2]!=null?'doubles '+p[2].toFixed(2):'')}</small></span></a>`).join('')
   +(L.length>pst.n?`<button class="btn alt more" id="pmore">Show more (${L.length-pst.n} left)</button>`:'')
   +(!L.length?'<p class="empty">No players match.</p>':'');
