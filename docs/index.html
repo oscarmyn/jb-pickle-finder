@@ -147,6 +147,7 @@ button{cursor:pointer}
 .prow{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;text-decoration:none}
 .rank{font:800 15px Archivo,sans-serif;color:var(--mute);text-align:center}
 .prow b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .sub{display:block;white-space:normal;margin-top:2px}
 .rate{font:800 20px Archivo,sans-serif;color:var(--courtink);text-align:right}
 .rate small{display:block;font:500 11px Inter,sans-serif;color:var(--mute)}
 .more{width:100%;margin:12px 0}
@@ -156,7 +157,8 @@ button{cursor:pointer}
  <div class="tools">
   <div class="search"><input id="pq" type="search" placeholder="Search a player" aria-label="Search players"></div>
   <div class="seg topseg" id="ptype"><button data-v="d">Doubles</button><button data-v="s">Singles</button></div>
-  <div class="chips" id="pfil" role="group" aria-label="Filter players"></div>
+  <div class="chips" id="preg" role="group" aria-label="Where players are from"></div>
+  <div class="chips" id="pfil" role="group" aria-label="Filter players" style="padding-top:0"></div>
  </div>
  <p class="cnote" id="pnote"></p>
  <div class="list" id="plist"></div>
@@ -186,7 +188,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 </style>
 <footer class="wrap" id="about">
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 15 minutes, 7am to midnight; new games about hourly.</p>
- <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is.</p>
+ <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. Where a player is from comes from the Reclub regional communities they've joined: anyone in the Johor community counts as Johor-based.</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
 </footer>
 
@@ -391,19 +393,26 @@ function comps(){
 }
 
 /* ---------- players ---------- */
-const pst={type:'d',q:'',f:'all',n:100};
+const pst={type:'d',q:'',f:'all',rg:'all',n:100};
+const RNAME={jhr:'Johor',sg:'Singapore',kl:'KL & Selangor',pg:'Penang',pr:'Perak',ml:'Melaka',ns:'Negeri Sembilan',ph:'Pahang',kd:'Kedah',kt:'Kelantan',pl:'Perlis',tr:'Terengganu',sb:'Sabah',sw:'Sarawak',lb:'Labuan',vn:'Vietnam',id:'Indonesia',th:'Thailand',phl:'Philippines'};
+// a player counts as Johor-based if they're in Reclub's Johor community; otherwise as visiting from where their communities are
+const PREG=[['all','Everyone',p=>true],['jhr','Johor-based',p=>(p[7]||[]).includes('jhr')],['sg','From Singapore',p=>!(p[7]||[]).includes('jhr')&&(p[7]||[]).includes('sg')],
+ ['kl','From KL & Selangor',p=>!(p[7]||[]).includes('jhr')&&!(p[7]||[]).includes('sg')&&(p[7]||[]).includes('kl')],
+ ['else','From elsewhere',p=>{const r=p[7]||[];return r.length&&!r.some(x=>['jhr','sg','kl'].includes(x))}]];
 function players(){
  for(const b of $('ptype').children)b.setAttribute('aria-pressed',b.dataset.v===pst.type);
  const col=pst.type==='d'?2:3,rel=pst.type==='d'?4:5;
+ const inReg=PREG.find(x=>x[0]===pst.rg)[2];
  const P=(D.players||[]).filter(p=>p[col]!=null);
+ $('preg').innerHTML=PREG.map(([k,l,fn])=>`<button class="chip" data-prg="${k}" aria-pressed="${pst.rg===k}">${l}<small>${P.filter(fn).length}</small></button>`).join('');
  const F=[['all','All'],['rel','Reliable 60%+'],['week','Playing this week']];
  $('pfil').innerHTML=F.map(([k,l])=>`<button class="chip" data-pf="${k}" aria-pressed="${pst.f===k}">${l}</button>`).join('');
- const ranked=P.filter(p=>pst.f==='all'||(pst.f==='rel'?(p[rel]??0)>=60:p[6]>0)).sort((a,b)=>b[col]-a[col]);
+ const ranked=P.filter(inReg).filter(p=>pst.f==='all'||(pst.f==='rel'?(p[rel]??0)>=60:p[6]>0)).sort((a,b)=>b[col]-a[col]);
  const q=pst.q.trim().toLowerCase();
  const L=ranked.map((p,i)=>[i+1,p]).filter(([,p])=>!q||p[0].toLowerCase().includes(q));
- $('pnote').textContent=`${ranked.length} JB players with a ${pst.type==='d'?'doubles':'singles'} DUPR`+(q?` · ${L.length} match "${pst.q.trim()}"`:'');
+ $('pnote').textContent=`${ranked.length} ${pst.rg==='all'?'players in JB games':PREG.find(x=>x[0]===pst.rg)[1].replace('From','players from').replace('Johor-based','Johor-based players')} with a ${pst.type==='d'?'doubles':'singles'} DUPR`+(q?` · ${L.length} match "${pst.q.trim()}"`:'');
  $('plist').innerHTML=L.slice(0,pst.n).map(([i,p])=>`<a class="prow" href="https://reclub.co/players/@${encodeURIComponent(p[1])}" target="_blank" rel="noopener">
-  <span class="rank">${i}</span><span style="min-width:0"><b>${esc(p[0])}</b><span class="sub">${p[6]?`${p[6]} game${p[6]>1?'s':''} this week`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
+  <span class="rank">${i}</span><span style="min-width:0"><b>${esc(p[0])}</b><span class="sub">${(p[7]||[]).length?esc(p[7].map(x=>RNAME[x]||x).join(' · '))+' · ':''}${p[6]?`${p[6]} game${p[6]>1?'s':''} this week`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
   <span class="rate">${p[col].toFixed(3)}<small>${pst.type==='d'?(p[3]!=null?'singles '+p[3].toFixed(2):''):(p[2]!=null?'doubles '+p[2].toFixed(2):'')}</small></span></a>`).join('')
   +(L.length>pst.n?`<button class="btn alt more" id="pmore">Show more (${L.length-pst.n} left)</button>`:'')
   +(!L.length?'<p class="empty">No players match.</p>':'');
@@ -415,9 +424,10 @@ function route(){const v=view();for(const k of ['games','courts','players','even
  if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-lv],[data-open],[data-cday],[data-rg],[data-venue],[data-pf],#len button,#need button,#ptype button,#etype button,#pmore');if(!b)return;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-lv],[data-open],[data-cday],[data-rg],[data-venue],[data-pf],[data-prg],#len button,#need button,#ptype button,#etype button,#pmore');if(!b)return;
  if(b.id==='pmore'){pst.n+=200;players();return}
  if(b.dataset.pf){pst.f=b.dataset.pf;pst.n=100;players();return}
+ if(b.dataset.prg){pst.rg=b.dataset.prg;pst.n=100;players();return}
  if(b.parentElement.id==='ptype'){pst.type=b.dataset.v;pst.n=100;players();return}
  if(b.parentElement.id==='etype'){est.type=b.dataset.v;events();return}
  if(b.dataset.venue){cst.focus=+b.dataset.venue;cst.day=b.dataset.vday;return}

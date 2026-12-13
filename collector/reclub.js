@@ -50,7 +50,7 @@ async (opts) => {
       players: (m.participants || []).filter(p => [1, 2, 4].includes(p.status)).map(p => p.referenceType === 3
         ? { u: null, by: p.referenceId, g: p.externalReference?.name || 'Guest', st: p.status, h: false }
         : { u: p.referenceId, st: p.status, h: T(p.isHost) }) });
-    Object.values(d.usersMap || {}).forEach(u => { if (u && u.userId) users[u.userId] = { n: u.name, un: u.username }; }); });
+    Object.values(d.usersMap || {}).forEach(u => { if (u && u.userId) users[u.userId] = { n: u.name, un: u.username, cm: (u.communityIds || []).filter(x => typeof x === 'number') }; }); });
 
   // DUPR from each player's Reclub profile: cache[id] = [doubles, checkedAt, singles, doublesReliability, singlesReliability].
   // Cached for a day; live runs only look up players not seen before.
@@ -78,10 +78,10 @@ async (opts) => {
       v: m.venue.replace(/ - Pickleball Johor Bahru| @ Skudai|, Johor.*$/, '').slice(0, 34), km: m.km, cl: String(m.club).trim().slice(0, 30), g: m.gender || undefined,
       p: m.players.map(p => { const nm = p.u ? (users[p.u]?.n || '') : `${String(p.g).slice(0, 12)} (+1 of ${(users[p.by]?.n || '?').slice(0, 10)})`;
         return `${nm.slice(0, p.u ? 14 : 32).replace(/[|~]/g, '')}|${p.st}|${p.u ? (dupr[p.u] ?? '') : ''}|${p.h ? 'h' : ''}`; }).join('~') }; });
-  // players seen in this week's games who have a DUPR: [userId, name, username, doubles, singles, doublesRel, singlesRel, gamesThisWeek]
+  // players seen in this week's games who have a DUPR: [userId, name, username, doubles, singles, doublesRel, singlesRel, gamesThisWeek, reclubCommunityIds]
   const gamesOf = {}; list.forEach(m => m.players.forEach(p => { if (p.u && p.st === 1) gamesOf[p.u] = (gamesOf[p.u] || 0) + 1; }));
   const players = Object.keys(gamesOf).map(Number).filter(id => users[id] && cache[id] && (cache[id][0] != null || cache[id][2] != null))
-    .map(id => { const c = cache[id]; return [id, users[id].n, users[id].un, c[0], c[2] ?? null, c[3] ?? null, c[4] ?? null, gamesOf[id]]; });
+    .map(id => { const c = cache[id]; return [id, users[id].n, users[id].un, c[0], c[2] ?? null, c[3] ?? null, c[4] ?? null, gamesOf[id], users[id].cm || []]; });
   log.push(mode + ': games ' + out.length + ', rated players ' + players.length);
   return { meets: out, players, compIds: [...compIds], clubsWithGames: [...new Set(list.map(m => gameClub[m.code]).filter(Boolean))], duprCache: cache, log };
 }

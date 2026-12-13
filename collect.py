@@ -67,11 +67,15 @@ def merge_players(fresh, now):
     reg = load(os.path.join(STATE, 'players.json'), {})
     for k in reg:
         reg[k][7] = 0  # games this week: recounted below
-    for pid, name, un, d, s, dr, sr, games in fresh:
-        reg[str(pid)] = [name, un, d, s, dr, sr, now, games]
+    cmap = CFG.get('reclub_communities', {})
+    for pid, name, un, d, s, dr, sr, games, *rest in fresh:
+        # home regions from the Reclub communities the player belongs to, in Reclub's order, without repeats
+        regions = list(dict.fromkeys(cmap[str(c)] for c in (rest[0] if rest else []) if str(c) in cmap))
+        old = reg.get(str(pid))
+        reg[str(pid)] = [name, un, d, s, dr, sr, now, games, regions or (old[8] if old and len(old) > 8 else [])]
     reg = {k: v for k, v in reg.items() if now - v[6] < 30 * 86400}
     save(os.path.join(STATE, 'players.json'), reg)
-    rows = [[v[0], v[1], v[2], v[3], v[4], v[5], v[7]] for v in reg.values()]
+    rows = [[v[0], v[1], v[2], v[3], v[4], v[5], v[7], v[8] if len(v) > 8 else []] for v in reg.values()]
     rows.sort(key=lambda x: -(x[2] or 0))
     return rows
 
