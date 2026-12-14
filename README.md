@@ -53,3 +53,12 @@ The data belongs to Reclub, AFA and SportsSync. Get their permission before usin
 ## Featured events (paid placements)
 
 Edit `docs/featured.json`. Each item pins a SportsSync tournament whose name contains `match` to the top of Events (gold card, "Featured" and "Sponsored" labels, countdown, Share button) and shows a banner on the Games tab until `until` (YYYY-MM-DD). `tagline` is an optional short line shown on the card and banner. Changes go live about a minute after you commit; no data refresh is needed.
+
+## Install and alerts
+
+- The site can be installed to the home screen (`docs/manifest.webmanifest`, `docs/sw.js`, `docs/icons/`). On iPhone it's Share > Add to Home Screen.
+- Alerts: "Tell me when a spot opens" on full games, and "Alert me if N free" on courts. The phone's choices are stored in Supabase
+  (`supabase/setup.sql`, run once in the SQL editor). After every update, `notify.py` checks the waiting alerts against the new data and
+  sends the ones that came true, once each. iPhone needs the Home Screen app (iOS 16.4+).
+- Settings: `SB_URL`, `SB_KEY` (the public anon key) and `VAPID` (public key) at the top of the alerts code in `docs/index.html`;
+  repository secrets `SUPABASE_SERVICE_KEY` and `VAPID_PRIVATE_KEY` for the updater. The bell buttons stay hidden until `SB_KEY` is filled in.

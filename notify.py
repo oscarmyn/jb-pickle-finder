@@ -1,0 +1,119 @@
+"""Sends the alerts people set on the site, after each data update.
+
+For each alert still waiting:
+  game  - fires when the watched Reclub game has a free spot (confirmed players < capacity)
+  court - fires when the venue has `need` courts free for the whole chosen time on that day
+Each alert fires once. Alerts for games that have started, or days that have passed, are removed.
+
+Needs three settings (skips quietly if any is missing):
+  SUPABASE_URL, SUPABASE_SERVICE_KEY (GitHub secret), VAPID_PRIVATE_KEY (GitHub secret)
+"""
+import json, os, sys, time, datetime as dt
+import urllib.request, urllib.error, urllib.parse
+
+URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
+KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
+VAPID = os.environ.get('VAPID_PRIVATE_KEY', '')
+SITE = 'https://oscarmyn.github.io/jb-pickle-finder/'
+MYT = dt.timezone(dt.timedelta(hours=8))
+
+
+def api(method, path, body=None):
+    req = urllib.request.Request(f'{URL}/rest/v1/{path}', method=method,
+                                 data=None if body is None else json.dumps(body).encode(),
+                                 headers={'apikey': KEY, 'Authorization': f'Bearer {KEY}',
+                                          'Content-Type': 'application/json', 'Prefer': 'return=minimal'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        txt = r.read()
+        return json.loads(txt) if txt else None
+
+
+def slot_min(t):  # '08:00 AM' -> minutes after midnight
+    h, m = map(int, t[:5].split(':'))
+    pm = t.strip().upper().endswith('PM')
+    return (h % 12 + (12 if pm else 0)) * 60 + m
+
+
+def free_courts(venue, day, start, end):
+    """Fewest free courts across [start, end) on that day, or None if unknown."""
+    raw = (venue.get('d') or {}).get(day)
+    if not raw:
+        return None
+    t0, s = raw.split('|')
+    t0 = slot_min(t0)
+    worst = None
+    for m in range(start, end, 30):
+        i = (m - t0) // 30
+        if i < 0 or i >= len(s) or s[i] == '.':
+            return None
+        n = int(s[i], 36)
+        worst = n if worst is None else min(worst, n)
+    return worst
+
+
+def hm(m):
+    h, mm = divmod(m % 1440, 60)
+    return f"{h % 12 or 12}{':%02d' % mm if mm else ''}{'am' if h < 12 else 'pm'}"
+
+
+def main():
+    if not (URL and KEY and VAPID):
+        print('alerts: not set up yet, skipping')
+        return
+    from pywebpush import webpush, WebPushException
+
+    data = json.load(open('docs/data.json'))
+    games = {m['c']: m for m in data.get('meets', [])}
+    venues = {str(v['id']): v for v in data.get('afa', []) + data.get('extra', [])}
+    now = time.time()
+    today = dt.datetime.now(MYT).date().isoformat()
+
+    watches = api('GET', 'watches?sent_at=is.null&select=*,push_subs(endpoint,p256dh,auth)&limit=5000') or []
+    sent = gone = dead = 0
+    for w in watches:
+        msg = None
+        if w['kind'] == 'game':
+            g = games.get(w['target'])
+            if not g or g['s'] <= now:
+                api('DELETE', f"watches?id=eq.{w['id']}"); gone += 1; continue
+            joined = sum(1 for p in (g.get('p') or '').split('~') if p.split('|')[1:2] == ['1'])
+            if joined < g['cap']:
+                left = g['cap'] - joined
+                when = dt.datetime.fromtimestamp(g['s'], MYT)
+                msg = {'title': f"{left} spot{'s' if left > 1 else ''} open: {g['n'].strip()[:60]}",
+                       'body': f"{when:%a %-d %b}, {hm(when.hour * 60 + when.minute)} at {g['v']} · {joined} of {g['cap']} joined. Tap to join on Reclub.",
+                       'url': f"https://reclub.co/m/{g['c']}", 'tag': f"g-{g['c']}"}
+        else:
+            v = venues.get(w['target'])
+            day = w['day']
+            starts = dt.datetime.fromisoformat(day).replace(tzinfo=MYT) + dt.timedelta(minutes=w['start_min'])
+            if not v or day < today or starts.timestamp() <= now:
+                api('DELETE', f"watches?id=eq.{w['id']}"); gone += 1; continue
+            n = free_courts(v, day, w['start_min'], w['end_min'])
+            if n is not None and n >= (w['need'] or 1):
+                d = dt.date.fromisoformat(day)
+                msg = {'title': f"Court free: {v['n']}",
+                       'body': f"{n} court{'s' if n > 1 else ''} free {d:%a %-d %b}, {hm(w['start_min'])}–{hm(w['end_min'])}. Tap to book on {v.get('src', 'AFA')}.",
+                       'url': v.get('book') or SITE, 'tag': f"c-{v['id']}-{day}-{w['start_min']}"}
+        if not msg:
+            continue
+        sub = w.get('push_subs') or {}
+        try:
+            webpush({'endpoint': sub['endpoint'], 'keys': {'p256dh': sub['p256dh'], 'auth': sub['auth']}},
+                    json.dumps(msg), vapid_private_key=VAPID, vapid_claims={'sub': SITE.rstrip('/')}, ttl=3600)
+            api('PATCH', f"watches?id=eq.{w['id']}", {'sent_at': dt.datetime.now(dt.timezone.utc).isoformat()})
+            sent += 1
+        except WebPushException as e:
+            code = getattr(e.response, 'status_code', None)
+            if code in (404, 410):  # the phone unsubscribed or the app was removed
+                api('DELETE', f"push_subs?endpoint=eq.{urllib.parse.quote(sub['endpoint'], safe='')}"); dead += 1
+            else:
+                print('alerts: push failed', code, str(e)[:200])
+    print(f'alerts: {len(watches)} waiting, {sent} sent, {gone} expired, {dead} phones gone')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as e:  # alerts must never stop the data updates
+        print('alerts: error', repr(e)[:300], file=sys.stderr)

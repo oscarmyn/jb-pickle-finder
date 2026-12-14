@@ -9,6 +9,7 @@ while :; do
   if [ -n "$FIRST" ] && [ "$FIRST" != "auto" ]; then python collect.py --mode="$FIRST"; else python collect.py; fi
   FIRST=""
   scripts/publish.sh || echo "publish failed"
+  python notify.py   # sends any alerts that are now true (skips if alerts aren't set up)
   HOUR=$(TZ=Asia/Kuala_Lumpur date +%-H)
   if [ "$HOUR" -lt 7 ]; then echo "night: stopping"; break; fi
   NEXT=$(( ( $(date +%s) / 900 + 1 ) * 900 + 120 ))   # 2 minutes past the next quarter hour

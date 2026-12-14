@@ -69,4 +69,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODE: ${{ github.event.inputs.mode }}
           LOOP_SECONDS: '18000'
+          # alerts (notify.py): the project address is public; the two keys are repository secrets
+          SUPABASE_URL: https://nfamgmuuijfgynttiydz.supabase.co
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: scripts/loop.sh

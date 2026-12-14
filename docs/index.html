@@ -6,6 +6,11 @@
 <title>JB Pickle Finder</title>
 <meta name="description" content="Pickleball games, courts, player DUPR ratings, tournaments and Reclub competitions in Johor Bahru, updated every 15 minutes.">
 <meta name="theme-color" content="#123a8f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pickle JB">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -150,6 +155,11 @@ button{cursor:pointer}
 .fban b{color:var(--ball)}.fban .x{font-size:12px;opacity:.85}.fban .go{margin-left:auto;font-weight:700;white-space:nowrap}
 .acts .btn.ghost{background:var(--soft);color:var(--ink);flex:0 0 auto;padding-inline:18px}
 .e.feat .acts .btn{white-space:nowrap}
+.btn.bell{background:var(--soft);color:var(--courtink);flex-basis:100%;order:3}.btn.bell.on{background:var(--gobg);color:var(--go)}
+.inst{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.inst img{width:36px;height:36px;border-radius:9px}.inst b{display:block}.inst .x{margin-left:auto;display:flex;gap:6px}
+.inst button{white-space:nowrap;border:0;border-radius:10px;padding:8px 12px;font-weight:600;background:var(--court);color:#fff}.inst button.no{background:transparent;color:var(--mute)}
+.steps{margin:0 0 14px 18px;line-height:1.6}
 .cal{flex:none;width:54px;border-radius:12px;background:var(--court);color:#fff;text-align:center;padding:6px 0;align-self:flex-start}
 .cal b{display:block;font:800 22px/1 Archivo,sans-serif}.cal span{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .e h3{font:600 15px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
@@ -212,6 +222,12 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <a href="#players" id="t-players"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 22v-5M28 22V7M36 22v-9"/></svg>Players</a>
 </nav>
 
+<dialog id="ios">
+ <h2>Add Pickle JB to your Home Screen</h2>
+ <p class="sub" style="white-space:normal;margin-bottom:10px">It then opens full screen like an app. On iPhone, alerts also need this (iOS 16.4 or newer). It takes 10 seconds:</p>
+ <ol class="steps"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Pickle JB</b> from your Home Screen, then tap the bell again.</li></ol>
+ <button class="btn" style="width:100%" onclick="this.closest('dialog').close()">Got it</button>
+</dialog>
 <dialog id="set">
  <h2>Sort and my level</h2>
  <label class="field">Sort games by<select id="sort">
@@ -285,6 +301,43 @@ function prep(){
 /* ---------- games ---------- */
 const LVCHIPS=[['any','All'],['begin','Beginner OK'],['inter','Intermediate'],['nonew','No newbie'],['train','Training'],['tourn','Tournament']];
 const lvMatch=(g,k)=>k==='any'||g.lv===k||(k==='begin'&&g.lv==='all');
+/* ---------- install + alerts ---------- */
+// Alerts are kept in Supabase. The website key below can only call three functions that add, list or remove
+// the alerts of the phone that's asking; the updater on GitHub checks them every 15 minutes and sends the ones that came true.
+const SB_URL='https://nfamgmuuijfgynttiydz.supabase.co',SB_KEY='',VAPID='BB6Cm3OKSXM2c0EBYbgvklHsv00q5zz9C5gNOoCqP1tcqMvElPPcofLXByl65po9QL5tl0Vt52gt2OViQd69Ncs';
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ALERTS=!!SB_KEY&&'serviceWorker' in navigator&&'PushManager' in window||(!!SB_KEY&&isIOS&&!standalone);
+let SW=null,W=load('jbpf.w',[]),instEvt=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>{SW=r;syncWatches()}).catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(D)route()});
+addEventListener('appinstalled',()=>{instEvt=null;keep('jbpf.inst',1);if(D)route()});
+const rpc=(fn,args)=>fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}).then(r=>r.ok?r.json().catch(()=>null):r.text().then(t=>Promise.reject(new Error(t))));
+const b64=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function pushSub(ask){
+ if(!SW)SW=await navigator.serviceWorker.ready;
+ let sub=await SW.pushManager.getSubscription();
+ if(!sub&&ask){if(await Notification.requestPermission()!=='granted')throw new Error('blocked');sub=await SW.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)})}
+ return sub}
+async function syncWatches(){if(!SB_KEY)return;try{const sub=await pushSub(false);if(!sub){W=[];keep('jbpf.w',W);return}
+ W=(await rpc('watch_list',{ep:sub.endpoint}))||[];keep('jbpf.w',W);if(D)route()}catch(e){}}
+const wKey=w=>[w.kind,w.target,w.day||'',w.start_min??'',w.end_min??''].join('/');
+const watching=w=>W.find(x=>wKey(x)===wKey(w));
+function bell(w,label,onLabel){if(!ALERTS)return'';const on=watching(w);
+ return `<button class="btn bell${on?' on':''}" data-watch='${esc(JSON.stringify(w))}'>${on?'🔔 '+onLabel+' · tap to stop':'🔔 '+label}</button>`}
+async function toggleWatch(btn){
+ const w=JSON.parse(btn.dataset.watch);
+ if(isIOS&&!standalone){$('ios').showModal();return}
+ btn.disabled=true;
+ try{const sub=await pushSub(true);const on=watching(w);
+  if(on){await rpc('watch_remove',{ep:sub.endpoint,wid:on.id});W=W.filter(x=>x!==on)}
+  else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id})}
+  keep('jbpf.w',W);route()}
+ catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
+ const i=e.target.closest('[data-inst]');if(i){const a=i.dataset.inst;if(a==='no'){keep('jbpf.inst',1);route()}else if(instEvt){instEvt.prompt();instEvt.userChoice.then(()=>{instEvt=null;route()})}else $('ios').showModal()}},true);
+function installCard(){if(standalone||load('jbpf.inst',0)||!(instEvt||isIOS))return'';
+ return `<div class="inst"><img src="icons/icon-192.png" alt=""><div><b>Get the app</b><span class="sub">Opens full screen${SB_KEY?', with alerts':''}</span></div><div class="x"><button data-inst="no" class="no">Not now</button><button data-inst="go">${isIOS?'How':'Install'}</button></div></div>`}
 function games(){
  banner();
  const q=st.q.trim().toLowerCase();
@@ -327,7 +380,7 @@ function card(g){
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
   ${pl.length?`<ul class="who">${pl.map(p=>`<li><span>${esc(p.n)}${p.h?' <span class="w">host</span>':''}${p.st===2?' <span class="w">waitlist</span>':p.st===4?' <span class="w">asked to join</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul>`:''}
-  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a>${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
+  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
  </div>`:''}
 </article>`;
 }
@@ -379,7 +432,7 @@ function courts(){
   ${status}
   ${v.note?'':`<div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' free'}"></span>`).join('')}</div>
   <div class="hrs"><span>7am</span><span>12pm</span><span>6pm</span><span>12am</span></div>`}
-  <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
+  <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${!v.note&&!ok&&cst.day>=today()?bell({kind:'court',target:String(v.id),label:v.n,day:cst.day,start_min:G0+cst.at*30,end_min:G0+(cst.at+cst.len)*30,need:cst.need},`Alert me if ${cst.need} free ${lab(cst.at)}–${end}`,'Alert set'):''}${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
  </article>`}).join('');
 }
 
@@ -398,7 +451,7 @@ const featOf=t=>FEAT.find(f=>t.n.toLowerCase().includes(f.match.toLowerCase())&&
 const daysTo=k=>Math.round((new Date(k+'T00:00:00Z')-new Date(today()+'T00:00:00Z'))/864e5);
 const soon=k=>{const n=daysTo(k);return n<=0?'Today':n===1?'Tomorrow':`In ${n} days`};
 function featTourn(){return (D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).filter(t=>t.b>=today()).map(t=>({...t,f:featOf(t)})).filter(t=>t.f)}
-function banner(){const t=featTourn()[0];$('fban').innerHTML=t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:''}
+function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
 function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComponent(t.id)}`,txt=`${t.n}, ${fmtD(t.a)}. ${t.pz?t.pz+' prize pool. ':''}Sign up: ${url}`;
  if(navigator.share)navigator.share({title:t.n,text:txt,url}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
 const featCard=t=>`<article class="e feat">${calBox(t.a)}
