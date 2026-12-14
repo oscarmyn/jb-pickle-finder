@@ -57,8 +57,15 @@ def hm(m):
     return f"{h % 12 or 12}{':%02d' % mm if mm else ''}{'am' if h < 12 else 'pm'}"
 
 
+def status(**kw):  # published with the next update as alerts.json, so it's easy to check alerts are running
+    kw['at'] = int(time.time())
+    json.dump(kw, open('docs/alerts.json', 'w'))
+
+
 def main():
     if not (URL and KEY and VAPID):
+        status(ok=False, note='not set up: missing ' + ', '.join(n for n, v in
+               [('SUPABASE_URL', URL), ('SUPABASE_SERVICE_KEY', KEY), ('VAPID_PRIVATE_KEY', VAPID)] if not v))
         print('alerts: not set up yet, skipping')
         return
     from pywebpush import webpush, WebPushException
@@ -110,6 +117,7 @@ def main():
                 api('DELETE', f"push_subs?endpoint=eq.{urllib.parse.quote(sub['endpoint'], safe='')}"); dead += 1
             else:
                 print('alerts: push failed', code, str(e)[:200])
+    status(ok=True, waiting=len(watches) - sent - gone, sent=sent, expired=gone, phones_gone=dead)
     print(f'alerts: {len(watches)} waiting, {sent} sent, {gone} expired, {dead} phones gone')
 
 
@@ -118,3 +126,7 @@ if __name__ == '__main__':
         main()
     except Exception as e:  # alerts must never stop the data updates
         print('alerts: error', repr(e)[:300], file=sys.stderr)
+        try:
+            status(ok=False, note='error: ' + repr(e)[:200].replace(KEY, '***') if KEY else repr(e)[:200])
+        except Exception:
+            pass
