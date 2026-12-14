@@ -2,7 +2,8 @@ name: Refresh data
 
 on:
   schedule:
-    # A run keeps refreshing every 15 minutes for up to ~1h50 (scripts/loop.sh); these starts just keep one going,
+    # A run keeps refreshing every 15 minutes for up to ~5 hours, then starts the next run itself (scripts/loop.sh).
+    # These timed starts are only a backup (GitHub often skips them) and restart things each morning,
     # 7am to midnight Malaysia time (UTC+8; hours below are UTC). A start while one is running waits its turn.
     - cron: '7,37 23,0-15 * * *'
   push:
@@ -18,15 +19,17 @@ on:
 
 permissions:
   contents: write
+  actions: write   # lets a finished run start the next one
 
 concurrency:
   group: refresh
-  cancel-in-progress: false
+  # new code replaces the running loop straight away; other starts wait their turn
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
 
@@ -63,7 +66,7 @@ jobs:
       - name: Refresh every 15 minutes
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODE: ${{ github.event.inputs.mode }}
-          # a push (new code) does one update and stops, so the schedule's long run isn't held up
-          LOOP_SECONDS: ${{ github.event_name == 'push' && '0' || '6600' }}
+          LOOP_SECONDS: '18000'
         run: scripts/loop.sh
