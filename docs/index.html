@@ -272,6 +272,7 @@ function prep(){
   const ps=(m.p?m.p.split('~'):[]).map(s=>{const [n,st,d,h]=s.split('|');return {n,st:+st,d:d===''?null:+d,h:h==='h'}});
   const joined=ps.filter(p=>p.st===1), rated=joined.filter(p=>p.d!=null).map(p=>p.d).sort((a,b)=>a-b);
   const avg=rated.length?rated.reduce((a,b)=>a+b,0)/rated.length:null;
+  m={...m,cu:undefined}; // all listed games are in Malaysia; Reclub shows their fees in RM
   return {...m,...classify(m),ps,joined:joined.length,wait:ps.filter(p=>p.st===2).length,req:ps.filter(p=>p.st===4).length,rated,avg,
    med:rated.length?rated[Math.floor((rated.length-1)/2)]:null,day:dayKey(m.s),left:Math.max(0,m.cap-joined.length),
    pct:m.cap?joined.length/m.cap:0,ph:m.f>0&&(!m.cu||m.cu==='MYR')&&m.du?m.f/(m.du/60):m.f===0?0:null};

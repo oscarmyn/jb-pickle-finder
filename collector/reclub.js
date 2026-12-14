@@ -74,7 +74,7 @@ async (opts) => {
   const out = list.map(m => {
     const lines = m.notes.split(/\n+/).map(s => s.trim()).filter(Boolean);
     const kw = lines.filter(l => KW.test(l)).join(' · ') || lines.slice(0, 1).join(' ');
-    return { c: m.code, n: m.name, k: kw.slice(0, 180), s: m.start, du: m.dur / 60, cap: m.cap, f: m.fee, cu: m.cur === 'MYR' ? undefined : m.cur,
+    return { c: m.code, n: m.name, k: kw.slice(0, 180), s: m.start, du: m.dur / 60, cap: m.cap, f: m.fee, cu: undefined, // Reclub shows these fees in RM even when its data says another currency; every listed game is in Malaysia
       v: m.venue.replace(/ - Pickleball Johor Bahru| @ Skudai|, Johor.*$/, '').slice(0, 34), km: m.km, cl: String(m.club).trim().slice(0, 30), g: m.gender || undefined,
       p: m.players.map(p => { const nm = p.u ? (users[p.u]?.n || '') : `${String(p.g).slice(0, 12)} (+1 of ${(users[p.by]?.n || '?').slice(0, 10)})`;
         return `${nm.slice(0, p.u ? 14 : 32).replace(/[|~]/g, '')}|${p.st}|${p.u ? (dupr[p.u] ?? '') : ''}|${p.h ? 'h' : ''}`; }).join('~') }; });
