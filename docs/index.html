@@ -304,7 +304,7 @@ const lvMatch=(g,k)=>k==='any'||g.lv===k||(k==='begin'&&g.lv==='all');
 /* ---------- install + alerts ---------- */
 // Alerts are kept in Supabase. The website key below can only call three functions that add, list or remove
 // the alerts of the phone that's asking; the updater on GitHub checks them every 15 minutes and sends the ones that came true.
-const SB_URL='https://nfamgmuuijfgynttiydz.supabase.co',SB_KEY='',VAPID='BB6Cm3OKSXM2c0EBYbgvklHsv00q5zz9C5gNOoCqP1tcqMvElPPcofLXByl65po9QL5tl0Vt52gt2OViQd69Ncs';
+const SB_URL='https://nfamgmuuijfgynttiydz.supabase.co',SB_KEY='sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o',VAPID='BB6Cm3OKSXM2c0EBYbgvklHsv00q5zz9C5gNOoCqP1tcqMvElPPcofLXByl65po9QL5tl0Vt52gt2OViQd69Ncs';
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const ALERTS=!!SB_KEY&&'serviceWorker' in navigator&&'PushManager' in window||(!!SB_KEY&&isIOS&&!standalone);
