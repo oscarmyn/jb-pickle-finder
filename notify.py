@@ -24,9 +24,12 @@ def api(method, path, body=None):
                                  headers={'apikey': KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal',
                                           # old-style keys (JWTs) also go in Authorization; new sb_secret_ keys only in apikey
                                           **({'Authorization': f'Bearer {KEY}'} if KEY.startswith('eyJ') else {})})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        txt = r.read()
-        return json.loads(txt) if txt else None
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            txt = r.read()
+            return json.loads(txt) if txt else None
+    except urllib.error.HTTPError as e:  # say why the database refused
+        raise RuntimeError(f'{method} {path.split("?")[0]}: HTTP {e.code} {e.read()[:200].decode(errors="replace")}') from None
 
 
 def slot_min(t):  # '08:00 AM' -> minutes after midnight

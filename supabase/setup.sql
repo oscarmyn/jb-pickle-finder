@@ -32,6 +32,10 @@ create index if not exists watches_open on watches (sent_at) where sent_at is nu
 alter table push_subs enable row level security;
 alter table watches   enable row level security;
 -- No policies on purpose: nobody gets direct table access through the website key.
+-- The updater (secret / service_role key) needs table access; newer Supabase projects don't grant it by default.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on push_subs, watches to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
 -- Add an alert for this phone. Returns the new alert's id.
 create or replace function watch_add(sub jsonb, w jsonb) returns bigint
