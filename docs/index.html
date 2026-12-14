@@ -64,6 +64,7 @@ button{cursor:pointer}
   <div class="chips" id="days" role="group" aria-label="Day"></div>
   <div class="chips" id="lvls" role="group" aria-label="Level"></div>
  </div>
+ <div id="fban"></div>
  <div id="glist"></div>
 </main>
 
@@ -137,6 +138,14 @@ button{cursor:pointer}
 
 <style>
 .e{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;gap:12px}
+.e.feat{border:2px solid var(--ball);background:linear-gradient(135deg,light-dark(#fbffe6,#1b2a12),var(--card) 60%);box-shadow:0 6px 20px light-dark(#12398f22,#0006)}
+.e.feat .cal{background:var(--ball);color:#0e1626}
+.pill.feat{background:var(--ball);color:#0e1626;font-weight:700}
+.tag-ad{font-size:11px;color:var(--mute);margin-left:auto}
+.fban{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:var(--court);color:#fff;text-decoration:none}
+.fban b{color:var(--ball)}.fban .x{font-size:12px;opacity:.85}.fban .go{margin-left:auto;font-weight:700;white-space:nowrap}
+.acts .btn.ghost{background:var(--soft);color:var(--ink);flex:0 0 auto;padding-inline:18px}
+.e.feat .acts .btn{white-space:nowrap}
 .cal{flex:none;width:54px;border-radius:12px;background:var(--court);color:#fff;text-align:center;padding:6px 0;align-self:flex-start}
 .cal b{display:block;font:800 22px/1 Archivo,sans-serif}.cal span{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .e h3{font:600 15px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
@@ -267,6 +276,7 @@ function prep(){
 const LVCHIPS=[['any','All'],['begin','Beginner OK'],['inter','Intermediate'],['nonew','No newbie'],['train','Training'],['tourn','Tournament']];
 const lvMatch=(g,k)=>k==='any'||g.lv===k||(k==='begin'&&g.lv==='all');
 function games(){
+ banner();
  const q=st.q.trim().toLowerCase();
  const base=G.filter(g=>(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q))&&(!st.spots||g.left>0));
  const inDay=g=>st.day==='all'||(st.day==='next'?true:g.day===st.day);
@@ -366,17 +376,31 @@ function regionChips(items){
  return REG.find(r=>r[0]===est.rg)[1];
 }
 const calBox=k=>{const d=new Date(k+'T00:00:00Z');return `<div class="cal"><b>${d.getUTCDate()}</b><span>${d.toLocaleString('en',{month:'short',timeZone:'UTC'})}</span></div>`};
+// Paid placements from featured.json: pinned to the top of Events, with a banner on Games.
+let FEAT=[];
+const featOf=t=>FEAT.find(f=>t.n.toLowerCase().includes(f.match.toLowerCase())&&today()<=f.until);
+const daysTo=k=>Math.round((new Date(k+'T00:00:00Z')-new Date(today()+'T00:00:00Z'))/864e5);
+const soon=k=>{const n=daysTo(k);return n<=0?'Today':n===1?'Tomorrow':`In ${n} days`};
+function featTourn(){return (D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).filter(t=>t.b>=today()).map(t=>({...t,f:featOf(t)})).filter(t=>t.f)}
+function banner(){const t=featTourn()[0];$('fban').innerHTML=t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:''}
+function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComponent(t.id)}`,txt=`${t.n}, ${fmtD(t.a)}. ${t.pz?t.pz+' prize pool. ':''}Sign up: ${url}`;
+ if(navigator.share)navigator.share({title:t.n,text:txt,url}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+const featCard=t=>`<article class="e feat">${calBox(t.a)}
+  <div style="flex:1"><div class="pills" style="margin:0 0 6px"><span class="pill feat">★ Featured</span><span class="pill p-go">${soon(t.a)}</span>${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}<span class="tag-ad">Sponsored</span></div>
+  <h3>${esc(t.n)}</h3>${t.f.tagline?`<div class="sub" style="white-space:normal;color:var(--ink)">${esc(t.f.tagline)}</div>`:''}<div class="sub" style="white-space:normal">${esc(t.v)}</div>${t.pz?`<div class="prize">${esc(t.pz)} <small>prize pool</small></div>`:''}
+  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button></div></div></article>`;
 function events(){
  for(const b of $('etype').children)b.setAttribute('aria-pressed',b.dataset.v===est.type);
  if(est.type==='c')return comps();
  const T=D.tourn.map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz,live:a<=today()&&b>=today()})).filter(t=>t.b>=today());
  const name=regionChips(T);
- const L=T.filter(t=>est.rg==='all'||t.rg===est.rg).sort((x,y)=>x.a.localeCompare(y.a));
- $('enote').textContent=L.length?`${L.length} tournament${L.length>1?'s':''} on SportsSync${est.rg==='all'?' in Malaysia':' in '+name}, soonest first.`:'';
- $('elist').innerHTML=L.length?L.map(t=>`<article class="e">${calBox(t.a)}
+ const F=featTourn();
+ const L=T.filter(t=>(est.rg==='all'||t.rg===est.rg)&&!featOf(t)).sort((x,y)=>x.a.localeCompare(y.a));
+ $('enote').textContent=L.length+F.length?`${L.length+F.length} tournament${L.length+F.length>1?'s':''} on SportsSync${est.rg==='all'?' in Malaysia':' in '+name}, soonest first.`:'';
+ $('elist').innerHTML=F.map(featCard).join('')+(L.length||!F.length?'':'')+(L.length?L.map(t=>`<article class="e">${calBox(t.a)}
   <div style="flex:1"><div class="pills" style="margin:0 0 6px">${t.live?'<span class="pill live">On now</span>':''}${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
   <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}</div><div class="prize">${esc(t.pz)} <small>prize pool</small></div>
-  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a></div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`;
+  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a></div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
  $('eclub').innerHTML='';
 }
 function comps(){
@@ -434,6 +458,8 @@ function view(){const h=location.hash.replace('#','');return h==='courts'?'court
 function route(){const v=view();for(const k of ['games','courts','players','events']){$('v-'+k).hidden=k!==v;const t=$('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
  if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+document.addEventListener('click',e=>{const f=e.target.closest('[data-feat]');if(f){est.type='t';est.rg='all'}
+ const sh=e.target.closest('[data-share]');if(sh){const t=featTourn().find(x=>x.id===sh.dataset.share);if(t)shareT(t)}});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-lv],[data-open],[data-cday],[data-rg],[data-venue],[data-pf],[data-prg],#len button,#need button,#ptype button,#etype button,#pmore');if(!b)return;
  if(b.id==='pmore'){pst.n+=200;players();return}
@@ -466,7 +492,8 @@ route();
 // The newest data is on the repository's "site" branch; data.json beside this page is a fallback.
 const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
 const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-function refresh(){return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
+function refresh(){get('featured.json').then(j=>{const n=JSON.stringify(j.items||[]);if(n!==JSON.stringify(FEAT)){FEAT=j.items||[];if(D)route()}}).catch(()=>{});
+ return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
 refresh().catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data. Check your connection and reopen the page.</p>`});
 // pick up new data while the page stays open, and when the person comes back to it

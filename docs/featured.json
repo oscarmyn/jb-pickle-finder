@@ -1,0 +1,6 @@
+{
+  "_how": "Paid placements. Each entry pins a SportsSync tournament (matched by name) to the top of Events and adds a banner on Games until the 'until' date. Remove an entry, or let its date pass, to end it.",
+  "items": [
+    {"match": "Hainan Kopi Cup", "until": "2027-01-03", "tagline": "ATP Club, Masai"}
+  ]
+}

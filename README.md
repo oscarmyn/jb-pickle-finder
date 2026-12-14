@@ -49,3 +49,7 @@ python -m http.server -d docs 8000
 ## Note
 
 The data belongs to Reclub, AFA and SportsSync. Get their permission before using it commercially, and check Malaysia's PDPA before showing player names in a paid product.
+
+## Featured events (paid placements)
+
+Edit `docs/featured.json`. Each item pins a SportsSync tournament whose name contains `match` to the top of Events (gold card, "Featured" and "Sponsored" labels, countdown, Share button) and shows a banner on the Games tab until `until` (YYYY-MM-DD). `tagline` is an optional short line shown on the card and banner. Changes go live about a minute after you commit; no data refresh is needed.
