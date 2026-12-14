@@ -320,6 +320,13 @@ const cst={day:null,at:26,len:4,need:2,focus:null,me:null,...load('jbpf.c',{})};
 cst.focus=null;
 const saveC=()=>keep('jbpf.c',{len:cst.len,need:cst.need});
 const kmTo=(a,b,c,d)=>{const r=x=>x*Math.PI/180,q=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*6371*Math.asin(Math.sqrt(q))};
+// Describes the chosen window piece by piece, so a booked stretch shows its real start and end.
+function winText(g,a,len){const parts=[];let allBooked=true;
+ for(let i=a;i<a+len;){let j=i;while(j+1<a+len&&g[j+1]===g[i])j++;
+  if(g[i]===0){let s=i,e=j;while(s>0&&g[s-1]===0)s--;while(e+1<g.length&&g[e+1]===0)e++;parts.push(`Fully booked ${lab(s)}–${lab(e+1)}`)}
+  else{allBooked=false;parts.push(`${g[i]} free ${lab(i)}–${lab(j+1)}`)}
+  i=j+1}
+ return `<div class="status ${allBooked?'no':'part'}">${parts.join(' · ')}</div>`}
 function courts(){
  const cdays=[...new Set(VEN().flatMap(a=>Object.keys(a.d||{})))].filter(k=>k>=today()).sort();
  if(!cst.day||!cdays.includes(cst.day))cst.day=cdays[0];
@@ -337,7 +344,7 @@ function courts(){
  const okN=rows.filter(r=>r.ok).length,live=rows.filter(r=>!r.v.note).length,end=lab(cst.at+cst.len);
  $('cnote').innerHTML=`<b>${okN}</b> of ${live} venues have ${cst.need}+ court${cst.need>1?'s':''} free ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
  $('clist').innerHTML=rows.map(({v,g,free,ok,km,games})=>{
-  const status=v.note?`<div class="sub" style="white-space:normal;margin-top:8px">${esc(v.note)}</div>`:free==null?`<div class="status no">Closed at that time</div>`:ok?`<div class="status ok">${free} court${free>1?'s':''} free ${lab(cst.at)}–${end}</div>`:free>0?`<div class="status part">Only ${free} free ${lab(cst.at)}–${end}</div>`:`<div class="status no">Fully booked ${lab(cst.at)}–${end}</div>`;
+  const status=v.note?`<div class="sub" style="white-space:normal;margin-top:8px">${esc(v.note)}</div>`:free==null?`<div class="status no">Closed at that time</div>`:ok?`<div class="status ok">${free} court${free>1?'s':''} free ${lab(cst.at)}–${end}</div>`:winText(g,cst.at,cst.len);
   const price=v.pmin!=null?`RM${Math.round(v.pmin)}${v.pmax>v.pmin?'–'+Math.round(v.pmax):''}/h`:'';
   const tags=[v.air?'Aircond':null,v.in&&v.out?'Indoor + outdoor':v.out?'Outdoor':v.in?'Indoor':null,`${v.c} courts`,price||null].filter(Boolean);
   return `<article class="v${ok?' ok':''}"${v.id===cst.focus?' style="border-width:2px"':''}>
