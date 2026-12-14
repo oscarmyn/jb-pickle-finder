@@ -21,8 +21,9 @@ MYT = dt.timezone(dt.timedelta(hours=8))
 def api(method, path, body=None):
     req = urllib.request.Request(f'{URL}/rest/v1/{path}', method=method,
                                  data=None if body is None else json.dumps(body).encode(),
-                                 headers={'apikey': KEY, 'Authorization': f'Bearer {KEY}',
-                                          'Content-Type': 'application/json', 'Prefer': 'return=minimal'})
+                                 headers={'apikey': KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal',
+                                          # old-style keys (JWTs) also go in Authorization; new sb_secret_ keys only in apikey
+                                          **({'Authorization': f'Bearer {KEY}'} if KEY.startswith('eyJ') else {})})
     with urllib.request.urlopen(req, timeout=30) as r:
         txt = r.read()
         return json.loads(txt) if txt else None

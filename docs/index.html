@@ -312,7 +312,7 @@ let SW=null,W=load('jbpf.w',[]),instEvt=null;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>{SW=r;syncWatches()}).catch(()=>{});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(D)route()});
 addEventListener('appinstalled',()=>{instEvt=null;keep('jbpf.inst',1);if(D)route()});
-const rpc=(fn,args)=>fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}).then(r=>r.ok?r.json().catch(()=>null):r.text().then(t=>Promise.reject(new Error(t))));
+const rpc=(fn,args)=>fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,...(SB_KEY.startsWith('eyJ')?{Authorization:'Bearer '+SB_KEY}:{}),'Content-Type':'application/json'},body:JSON.stringify(args)}).then(r=>r.ok?r.json().catch(()=>null):r.text().then(t=>Promise.reject(new Error(t))));
 const b64=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
 async function pushSub(ask){
  if(!SW)SW=await navigator.serviceWorker.ready;
