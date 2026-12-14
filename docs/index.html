@@ -78,7 +78,11 @@ button{cursor:pointer}
 .sub{font-size:13px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pill{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--ink);white-space:nowrap}
-.p-go{background:var(--gobg);color:var(--go)}.p-warn{background:var(--warnbg);color:var(--warn)}.p-no{background:var(--nobg);color:var(--no)}
+.p-go{background:var(--gobg);color:var(--go)}
+.fill{position:relative;overflow:hidden}.fill i{position:absolute;inset:0 auto 0 0;background:currentColor;opacity:.14}
+.f0{background:var(--soft);color:var(--mute)}.f1{background:light-dark(#e3ecff,#1a2a52);color:var(--courtink)}.f2{background:var(--gobg);color:var(--go)}.f3{background:var(--warnbg);color:var(--warn)}.f4{background:var(--nobg);color:var(--no)}
+.cost{display:block;margin-top:4px;font:700 13px Inter,sans-serif;letter-spacing:1px;color:var(--go)}.cost s{text-decoration:none;color:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;font-size:12px;color:var(--mute);align-items:center}.p-warn{background:var(--warnbg);color:var(--warn)}.p-no{background:var(--nobg);color:var(--no)}
 .p-lv{background:transparent;border:1px solid var(--line);color:var(--mute)}
 .gd{padding:0 14px 14px;border-top:1px solid var(--line)}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:12px 0}
@@ -215,8 +219,9 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
   <option value="fit">Closest to my DUPR</option>
   <option value="avgd">Room DUPR, high to low</option>
   <option value="avga">Room DUPR, low to high</option>
+  <option value="joined">Most players joined</option>
   <option value="spots">Most spots left</option>
-  <option value="fee">Cheapest</option>
+  <option value="fee">Cheapest per hour</option>
   <option value="km">Nearest to JB centre</option>
  </select></label>
  <label class="field">My DUPR (optional)<input id="me" type="number" step="0.01" min="1" max="8" inputmode="decimal" placeholder="e.g. 2.85"><span class="hint">Games whose room average is within 0.3 of yours get a yellow edge.</span></label>
@@ -259,6 +264,8 @@ let D, G=[], days=[];
 const st={day:'next',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,...load('jbpf.g',{})};
 const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 
+const ftier=g=>g.left===0?4:g.pct>=.75?3:g.pct>=.4?2:g.pct>0?1:0;
+const rm=v=>'RM'+(Math.round(v*10)/10).toString();
 function prep(){
  const now=Date.now()/1000;
  G=D.meets.filter(m=>m.s+m.du*60>now).map(m=>{
@@ -266,8 +273,11 @@ function prep(){
   const joined=ps.filter(p=>p.st===1), rated=joined.filter(p=>p.d!=null).map(p=>p.d).sort((a,b)=>a-b);
   const avg=rated.length?rated.reduce((a,b)=>a+b,0)/rated.length:null;
   return {...m,...classify(m),ps,joined:joined.length,wait:ps.filter(p=>p.st===2).length,req:ps.filter(p=>p.st===4).length,rated,avg,
-   med:rated.length?rated[Math.floor((rated.length-1)/2)]:null,day:dayKey(m.s),left:Math.max(0,m.cap-joined.length)};
+   med:rated.length?rated[Math.floor((rated.length-1)/2)]:null,day:dayKey(m.s),left:Math.max(0,m.cap-joined.length),
+   pct:m.cap?joined.length/m.cap:0,ph:m.f>0&&(!m.cu||m.cu==='MYR')&&m.du?m.f/(m.du/60):m.f===0?0:null};
  });
+ // price per hour bands: $ under RM8, $$ RM8–12, $$$ over RM12 (most JB social games are RM7.5–12/h)
+ for(const g of G)g.tier=g.ph==null?0:g.ph===0?0:g.ph<8?1:g.ph<=12?2:3;
  days=[...new Set(G.map(g=>g.day))].sort();
 }
 
@@ -284,28 +294,34 @@ function games(){
  $('setDot').hidden=!(st.me!=null||st.spots||st.sort!=='time');
  let L=base.filter(g=>inDay(g)&&lvMatch(g,st.lv));
  const me=st.me;
- const S={time:(a,b)=>a.s-b.s,avgd:(a,b)=>(b.avg??-1)-(a.avg??-1),avga:(a,b)=>(a.avg??99)-(b.avg??99),spots:(a,b)=>b.left-a.left,fee:(a,b)=>(a.f??999)-(b.f??999),km:(a,b)=>a.km-b.km,
+ // Default order: soonest first. Games starting in the same hour put open games first, then the fuller ones
+ // (more likely to go ahead, livelier), and full games last. Games already under way go to the end of the day.
+ const nowS=Date.now()/1000,hr=g=>Math.floor(g.s/3600),begun=g=>g.s<=nowS;
+ const S={time:(a,b)=>(a.day<b.day?-1:a.day>b.day?1:0)||begun(a)-begun(b)||hr(a)-hr(b)||(a.left===0)-(b.left===0)||b.pct-a.pct||a.s-b.s,
+  joined:(a,b)=>(a.left===0)-(b.left===0)||b.pct-a.pct||a.s-b.s,avgd:(a,b)=>(b.avg??-1)-(a.avg??-1),avga:(a,b)=>(a.avg??99)-(b.avg??99),spots:(a,b)=>b.left-a.left,fee:(a,b)=>(a.ph??999)-(b.ph??999)||a.s-b.s,km:(a,b)=>a.km-b.km,
   fit:(a,b)=>me==null?a.s-b.s:Math.abs((a.avg??99)-me)-Math.abs((b.avg??99)-me)};
  L.sort(S[st.sort]||S.time);
+ const LEG=`<div class="legend"><span class="pill f1">under 40%</span><span class="pill f2">40–74%</span><span class="pill f3">75%+ filling fast</span><span class="pill f4">full</span><span>· $ under RM8/h, $$ RM8–12/h, $$$ over RM12/h</span></div>`;
  if(!L.length){$('glist').innerHTML='<p class="empty">No games match. Try another day or level.</p>';return}
  if(st.sort==='time'){const by=new Map();for(const g of L){if(!by.has(g.day))by.set(g.day,[]);by.get(g.day).push(g)}
-  $('glist').innerHTML=[...by].map(([k,gs])=>`<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2><div class="list">${gs.map(card).join('')}</div>`).join('')}
- else $('glist').innerHTML=`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
+  $('glist').innerHTML=LEG+[...by].map(([k,gs])=>`<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2><div class="list">${gs.map(card).join('')}</div>`).join('')}
+ else $('glist').innerHTML=LEG+`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
 }
 const lo=1.8,hi=4.6,pos=v=>Math.min(100,Math.max(0,(v-lo)/(hi-lo)*100));
 function card(g){
  const me=st.me,fit=me!=null&&g.avg!=null&&Math.abs(g.avg-me)<=0.3,open=st.open===g.c;
- const spot=g.left>0?`<span class="pill ${g.left<=2?'p-warn':'p-go'}">${g.left} spot${g.left>1?'s':''} left</span>`:`<span class="pill p-no">Full${g.wait?' · '+g.wait+' waiting':''}</span>`;
+ const spot=`<span class="pill fill f${ftier(g)}" title="${g.left} spot${g.left===1?'':'s'} left"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.joined} of ${g.cap} joined${g.left===0?' · Full':''}${g.wait?' · '+g.wait+' waiting':''}</span>`;
+ const cost=g.ph===0?'<span class="cost">Free</span>':g.tier?`<span class="cost" title="${rm(g.ph)} per hour">${'$'.repeat(g.tier)}<s>${'$'.repeat(3-g.tier)}</s></span>`:'';
  const fee=g.f==null?'See notes':g.f===0?'Free':(g.cu?esc(g.cu)+' ':'RM')+esc(g.f);
  const pl=[...g.ps].filter(p=>p.st!==0).sort((a,b)=>(a.st===2||a.st===4)-(b.st===2||b.st===4)||(b.d??-1)-(a.d??-1));
  return `<article class="g${fit?' fit':''}">
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
-  <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small></div>
+  <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
   <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)} · ${esc(g.cl)}</div>
   <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
-  <dl class="facts"><dt>When</dt><dd>${esc(dLabel(g.day))}, ${esc(fmtT(g.s))} for ${g.du/60} h</dd><dt>Where</dt><dd>${esc(g.v)} (${g.km} km from JB centre)</dd><dt>Host club</dt><dd>${esc(g.cl)}</dd><dt>Fee</dt><dd>${fee}${g.cu?' (currency as set by host)':''}</dd><dt>Players</dt><dd>${g.joined} of ${g.cap} joined${g.wait?`, ${g.wait} on waitlist`:''}${g.req?`, ${g.req} asked to join`:''}</dd></dl>
+  <dl class="facts"><dt>When</dt><dd>${esc(dLabel(g.day))}, ${esc(fmtT(g.s))} for ${g.du/60} h</dd><dt>Where</dt><dd>${esc(g.v)} (${g.km} km from JB centre)</dd><dt>Host club</dt><dd>${esc(g.cl)}</dd><dt>Fee</dt><dd>${fee}${g.cu?' (currency as set by host)':''}${g.ph>0?` · ${rm(g.ph)} per hour (${'$'.repeat(g.tier)})`:''}</dd><dt>Players</dt><dd>${g.joined} of ${g.cap} joined${g.wait?`, ${g.wait} on waitlist`:''}${g.req?`, ${g.req} asked to join`:''}</dd></dl>
   <p class="why">${esc(g.why)}</p>
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
