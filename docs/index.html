@@ -167,7 +167,6 @@ button{cursor:pointer}
  <div class="tools">
   <div class="search"><input id="pq" type="search" placeholder="Search a player" aria-label="Search players"></div>
   <div class="seg topseg" id="ptype"><button data-v="d">Doubles</button><button data-v="s">Singles</button></div>
-  <div class="chips" id="preg" role="group" aria-label="Where players are from"></div>
   <div class="chips" id="pfil" role="group" aria-label="Filter players" style="padding-top:0"></div>
  </div>
  <p class="cnote" id="pnote"></p>
@@ -198,15 +197,15 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 </style>
 <footer class="wrap" id="about">
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 15 minutes, 7am to midnight; new games about hourly.</p>
- <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. Reclub doesn't record where a player lives, only the regional communities they've joined (often several), so the region chips mean "has joined that community".</p>
+ <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. The list shows players in Reclub's Johor community; players with no DUPR (NR) are listed while they have a JB game this week.</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
 </footer>
 
 <nav class="tabs" aria-label="Sections">
  <a href="#games" id="t-games"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="28" cy="14" r="9"/><circle cx="25" cy="11" r="1" fill="currentColor"/><circle cx="31" cy="12" r="1" fill="currentColor"/><circle cx="27" cy="17" r="1" fill="currentColor"/></svg>Games</a>
  <a href="#courts" id="t-courts"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="17" y="5" width="22" height="18" rx="2"/><path d="M28 5v18M17 14h22"/></svg>Courts</a>
- <a href="#players" id="t-players"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 22v-5M28 22V7M36 22v-9"/></svg>Players</a>
  <a href="#events" id="t-events"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 5h14v6a7 7 0 0 1-14 0zM21 7h-3a3 3 0 0 0 3 5M35 7h3a3 3 0 0 1-3 5M28 18v4M23 23h10"/></svg>Events</a>
+ <a href="#players" id="t-players"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 22v-5M28 22V7M36 22v-9"/></svg>Players</a>
 </nav>
 
 <dialog id="set">
@@ -437,21 +436,23 @@ const PREG=[['all','Everyone',p=>true],['jhr','Johor',p=>has(p,'jhr')],['sg','Si
 function players(){
  for(const b of $('ptype').children)b.setAttribute('aria-pressed',b.dataset.v===pst.type);
  const col=pst.type==='d'?2:3,rel=pst.type==='d'?4:5;
- const inReg=PREG.find(x=>x[0]===pst.rg)[2];
- const P=(D.players||[]).filter(p=>p[col]!=null);
- $('preg').innerHTML=PREG.map(([k,l,fn])=>`<button class="chip" data-prg="${k}" aria-pressed="${pst.rg===k}">${l}<small>${P.filter(fn).length}</small></button>`).join('');
- const F=[['all','All'],['rel','Reliable 60%+'],['week','Playing this week']];
- $('pfil').innerHTML=F.map(([k,l])=>`<button class="chip" data-pf="${k}" aria-pressed="${pst.f===k}">${l}</button>`).join('');
- const ranked=P.filter(inReg).filter(p=>pst.f==='all'||(pst.f==='rel'?(p[rel]??0)>=60:p[6]>0)).sort((a,b)=>b[col]-a[col]);
+ // Johor only: players in Reclub's Johor community. Players with no DUPR at all appear only while they have a JB game this week.
+ const nr=p=>p[2]==null&&p[3]==null;
+ const P=(D.players||[]).filter(p=>has(p,'jhr')&&(p[col]!=null||(nr(p)&&p[6]>0)));
+ const F=[['all','All'],['rel','Reliable 60%+'],['week','Playing this week'],['nr','Not rated']];
+ $('pfil').innerHTML=F.map(([k,l])=>`<button class="chip" data-pf="${k}" aria-pressed="${pst.f===k}">${l}<small>${P.filter(p=>fil(p,k,col,rel)).length}</small></button>`).join('');
+ const ranked=P.filter(p=>fil(p,pst.f,col,rel)).sort((a,b)=>(b[col]??-1)-(a[col]??-1)||b[6]-a[6]||a[0].localeCompare(b[0]));
  const q=pst.q.trim().toLowerCase();
- const L=ranked.map((p,i)=>[i+1,p]).filter(([,p])=>!q||p[0].toLowerCase().includes(q));
- $('pnote').textContent=`${ranked.length} ${pst.rg==='all'?'players in JB games':pst.rg==='nojhr'?'players not in Reclub\'s Johor community':'players in Reclub\'s '+PREG.find(x=>x[0]===pst.rg)[1]+' community'} with a ${pst.type==='d'?'doubles':'singles'} DUPR`+(q?` · ${L.length} match "${pst.q.trim()}"`:'');
+ const L=ranked.map((p,i)=>[p[col]!=null?i+1:'',p]).filter(([,p])=>!q||p[0].toLowerCase().includes(q));
+ const rN=ranked.filter(p=>p[col]!=null).length,nN=ranked.length-rN;
+ $('pnote').textContent=`Johor players: ${rN} with a ${pst.type==='d'?'doubles':'singles'} DUPR`+(nN?`, ${nN} not rated playing in JB this week`:'')+(q?` · ${L.length} match "${pst.q.trim()}"`:'');
  $('plist').innerHTML=L.slice(0,pst.n).map(([i,p])=>`<a class="prow" href="https://reclub.co/players/@${encodeURIComponent(p[1])}" target="_blank" rel="noopener">
-  <span class="rank">${i}</span><span style="min-width:0"><b>${esc(p[0])}</b><span class="sub">${(p[7]||[]).length?'Communities: '+esc(p[7].map(x=>RNAME[x]||x).join(', '))+' · ':''}${p[6]?`${p[6]} game${p[6]>1?'s':''} this week`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
-  <span class="rate">${p[col].toFixed(3)}<small>${pst.type==='d'?(p[3]!=null?'singles '+p[3].toFixed(2):''):(p[2]!=null?'doubles '+p[2].toFixed(2):'')}</small></span></a>`).join('')
+  <span class="rank">${i}</span><span style="min-width:0"><b>${esc(p[0])}</b><span class="sub">${p[6]?`${p[6]} game${p[6]>1?'s':''} in JB this week`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
+  <span class="rate">${p[col]!=null?p[col].toFixed(3):'NR'}<small>${p[col]==null?'not rated':pst.type==='d'?(p[3]!=null?'singles '+p[3].toFixed(2):''):(p[2]!=null?'doubles '+p[2].toFixed(2):'')}</small></span></a>`).join('')
   +(L.length>pst.n?`<button class="btn alt more" id="pmore">Show more (${L.length-pst.n} left)</button>`:'')
   +(!L.length?'<p class="empty">No players match.</p>':'');
 }
+const fil=(p,k,col,rel)=>k==='all'||(k==='rel'?(p[rel]??0)>=60:k==='week'?p[6]>0:p[col]==null);
 
 /* ---------- views ---------- */
 function view(){const h=location.hash.replace('#','');return h==='courts'?'courts':h==='players'?'players':(h==='events'||h==='tournaments')?'events':'games'}

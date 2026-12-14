@@ -63,7 +63,8 @@ async def reclub(ctx, mode, old_meets):
 
 
 def merge_players(fresh, now):
-    """Keeps every rated player seen in a JB game in the last 30 days; ratings and this week's game count come from the latest run."""
+    """Keeps every player seen in a JB game in the last 30 days; ratings and this week's game count come from the latest run.
+    Players without a DUPR are only listed while they have a JB game this week."""
     reg = load(os.path.join(STATE, 'players.json'), {})
     for k in reg:
         reg[k][7] = 0  # games this week: recounted below
@@ -75,7 +76,8 @@ def merge_players(fresh, now):
         reg[str(pid)] = [name, un, d, s, dr, sr, now, games, regions or (old[8] if old and len(old) > 8 else [])]
     reg = {k: v for k, v in reg.items() if now - v[6] < 30 * 86400}
     save(os.path.join(STATE, 'players.json'), reg)
-    rows = [[v[0], v[1], v[2], v[3], v[4], v[5], v[7], v[8] if len(v) > 8 else []] for v in reg.values()]
+    rows = [[v[0], v[1], v[2], v[3], v[4], v[5], v[7], v[8] if len(v) > 8 else []] for v in reg.values()
+            if v[2] is not None or v[3] is not None or v[7] > 0]
     rows.sort(key=lambda x: -(x[2] or 0))
     return rows
 
