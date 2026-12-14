@@ -336,7 +336,8 @@ async function toggleWatch(btn){
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
  const i=e.target.closest('[data-inst]');if(i){const a=i.dataset.inst;if(a==='no'){keep('jbpf.inst',1);route()}else if(instEvt){instEvt.prompt();instEvt.userChoice.then(()=>{instEvt=null;route()})}else $('ios').showModal()}},true);
-function installCard(){if(standalone||load('jbpf.inst',0)||!(instEvt||isIOS))return'';
+const SHOW_INSTALL=false; // the 'Get the app' card is switched off for now; set true to show it again
+function installCard(){if(!SHOW_INSTALL||standalone||load('jbpf.inst',0)||!(instEvt||isIOS))return'';
  return `<div class="inst"><img src="icons/icon-192.png" alt=""><div><b>Get the app</b><span class="sub">Opens full screen${SB_KEY?', with alerts':''}</span></div><div class="x"><button data-inst="no" class="no">Not now</button><button data-inst="go">${isIOS?'How':'Install'}</button></div></div>`}
 function games(){
  banner();
