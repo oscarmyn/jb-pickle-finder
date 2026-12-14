@@ -43,7 +43,8 @@ async (opts) => {
     if (T(m.isCancelled) || m.sportId !== 36 || !inArea(loc, m.startDatetime)) { games.set(c, null); return; }
     gameClub[c] = d.group?.slug;
     for (const x of String(m.notes || '').matchAll(/reclub\.co\/c\/([0-9a-f-]{36})/g)) compIds.add(x[1]);
-    games.set(c, { code: c, name: m.name, notes: String(m.notes || ''), start: m.startDatetime, dur: m.duration, cap: m.numPlayers, fee: m.feeAmount, cur: m.feeCurrency,
+    games.set(c, { code: c, name: m.name, notes: String(m.notes || ''), start: m.startDatetime, dur: m.duration, cap: m.numPlayers, // Reclub feeType: 2 = paid (feeAmount), 1 = free (any feeAmount left is ignored, Reclub shows 'Free'), 0 = no fee set
+      fee: m.feeType == null || m.feeType === 2 ? m.feeAmount : m.feeType === 1 ? 0 : null, cur: m.feeCurrency,
       venue: m.venue.name, km: +dist(CLAT, CLNG, loc.latitude, loc.longitude).toFixed(1), club: d.group?.name || codes.get(c) || '', gender: m.gender,
       // Reclub participant kinds: 1 and 2 are players with an account; 3 is a +1 guest brought by referenceId.
       // Status 1 = confirmed (what Reclub counts as Confirmed), 2 = waitlisted, 4 = asked to join; 0 = organiser not playing, others = left/declined.
