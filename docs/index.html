@@ -349,10 +349,10 @@ function games(){
  $('setDot').hidden=!(st.me!=null||st.spots||st.sort!=='time');
  let L=base.filter(g=>inDay(g)&&lvMatch(g,st.lv));
  const me=st.me;
- // Default order: soonest first. Games starting in the same hour put open games first, then the fuller ones
- // (more likely to go ahead, livelier), and full games last. Games already under way go to the end of the day.
- const nowS=Date.now()/1000,hr=g=>Math.floor(g.s/3600),begun=g=>g.s<=nowS;
- const S={time:(a,b)=>(a.day<b.day?-1:a.day>b.day?1:0)||begun(a)-begun(b)||hr(a)-hr(b)||(a.left===0)-(b.left===0)||b.pct-a.pct||a.s-b.s,
+ // Default order: strictly by start time. Games starting at exactly the same time put open games first, then the
+ // fuller ones (more likely to go ahead), then full games. Games already under way go to the end of the day.
+ const nowS=Date.now()/1000,begun=g=>g.s<=nowS;
+ const S={time:(a,b)=>(a.day<b.day?-1:a.day>b.day?1:0)||begun(a)-begun(b)||a.s-b.s||(a.left===0)-(b.left===0)||b.pct-a.pct,
   joined:(a,b)=>(a.left===0)-(b.left===0)||b.pct-a.pct||a.s-b.s,avgd:(a,b)=>(b.avg??-1)-(a.avg??-1),avga:(a,b)=>(a.avg??99)-(b.avg??99),spots:(a,b)=>b.left-a.left,fee:(a,b)=>(a.ph??999)-(b.ph??999)||a.s-b.s,km:(a,b)=>a.km-b.km,
   fit:(a,b)=>me==null?a.s-b.s:Math.abs((a.avg??99)-me)-Math.abs((b.avg??99)-me)};
  L.sort(S[st.sort]||S.time);
