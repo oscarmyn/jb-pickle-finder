@@ -69,3 +69,8 @@ Edit `docs/featured.json`. Each item pins a SportsSync tournament whose name con
 The site records visits, tabs opened and taps on Join on Reclub, Book, Directions, events, featured events, shares and alerts.
 Visitors carry a random code that changes every day; no names or IP addresses. Totals: `stats.html`.
 Open the site once with `?notrack` at the end of the address and that phone or browser is never counted (for yourself).
+
+## Club colours
+
+Every host club gets its own colour (worked out from its name, so it never changes): a tag on each game card and a stripe down the card's left edge.
+Tapping a club's tag shows only that club's games. Paid "featured club" highlights go in `clubs` in `docs/featured.json`.

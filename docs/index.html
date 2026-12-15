@@ -74,7 +74,11 @@ button{cursor:pointer}
 </main>
 
 <style>
-.g{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.g{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;border-left:5px solid var(--cc,var(--line))}
+.club{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:light-dark(hsl(var(--ch) 75% 92%),hsl(var(--ch) 35% 22%));color:light-dark(hsl(var(--ch) 65% 27%),hsl(var(--ch) 80% 82%));cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.club:hover{filter:brightness(.96)}
+.g.fclub{box-shadow:0 0 0 2px var(--ball),0 6px 18px light-dark(#12398f1f,#0006)}
+.clubbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:8px 0 0;font-size:14px}.clubbar .club{max-width:100%}.clubbar button{white-space:nowrap;margin-left:auto;border:0;background:var(--soft);color:var(--ink);border-radius:99px;padding:5px 12px;font-weight:600;cursor:pointer}
 .g.fit{box-shadow:inset 4px 0 0 var(--ball)}
 .gh{display:grid;grid-template-columns:72px 1fr;gap:12px;width:100%;text-align:left;background:none;border:0;padding:14px}
 .t{font:800 17px/1.1 Archivo,sans-serif;color:var(--courtink)}
@@ -280,6 +284,11 @@ let D, G=[], days=[];
 const st={day:'next',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,...load('jbpf.g',{})};
 const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 
+// Each host club gets its own colour, worked out from its name so it stays the same everywhere.
+const clubHue=n=>{let h=0;for(const ch of String(n||''))h=(h*31+ch.codePointAt(0))>>>0;return h%360};
+const clubStyle=n=>`--ch:${clubHue(n)};--cc:light-dark(hsl(${clubHue(n)} 70% 55%),hsl(${clubHue(n)} 60% 50%))`;
+let FCLUBS=[]; // paid "featured club" highlights from featured.json
+const featClub=n=>FCLUBS.some(f=>n&&n.toLowerCase().includes(f.match.toLowerCase())&&today()<=f.until);
 const ftier=g=>g.left===0?4:g.pct>=.75?3:g.pct>=.4?2:g.pct>0?1:0;
 const rm=v=>'RM'+(Math.round(v*10)/10).toString();
 function prep(){
@@ -350,7 +359,8 @@ async function toggleWatch(btn){
   else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id});track('alert',w.kind)}
   keep('jbpf.w',W);route()}
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';games();scrollTo(0,0);return}
+ const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
  const i=e.target.closest('[data-inst]');if(i){const a=i.dataset.inst;if(a==='no'){keep('jbpf.inst',1);route()}else if(instEvt){instEvt.prompt();instEvt.userChoice.then(()=>{instEvt=null;route()})}else $('ios').showModal()}},true);
 const SHOW_INSTALL=false; // the 'Get the app' card is switched off for now; set true to show it again
 function installCard(){if(!SHOW_INSTALL||standalone||load('jbpf.inst',0)||!(instEvt||isIOS))return'';
@@ -358,7 +368,8 @@ function installCard(){if(!SHOW_INSTALL||standalone||load('jbpf.inst',0)||!(inst
 function games(){
  banner();
  const q=st.q.trim().toLowerCase();
- const base=G.filter(g=>(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q))&&(!st.spots||g.left>0));
+ const base=G.filter(g=>(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q))&&(!st.spots||g.left>0)&&(!st.club||g.cl===st.club));
+ if(st.club)$('fban').insertAdjacentHTML('beforeend',`<div class="clubbar"><span>Games by</span><span class="club" style="--ch:${clubHue(st.club)}">${esc(st.club)}</span><button data-clubclear>Show all clubs</button></div>`);
  const inDay=g=>st.day==='all'||(st.day==='next'?true:g.day===st.day);
  $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,dLabel(k)])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
  $('lvls').innerHTML=LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
@@ -385,10 +396,10 @@ function card(g){
  const cost=g.ph===0?'<span class="cost">Free</span>':g.tier?`<span class="cost" title="${rm(g.ph)} per hour">${'$'.repeat(g.tier)}<s>${'$'.repeat(3-g.tier)}</s></span>`:'';
  const fee=g.f==null?'See notes':g.f===0?'Free':(g.cu?esc(g.cu)+' ':'RM')+esc(g.f);
  const pl=[...g.ps].filter(p=>p.st!==0).sort((a,b)=>(a.st===2||a.st===4)-(b.st===2||b.st===4)||(b.d??-1)-(a.d??-1));
- return `<article class="g${fit?' fit':''}">
+ return `<article class="g${fit?' fit':''}${featClub(g.cl)?' fclub':''}" style="${clubStyle(g.cl)}">
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
-  <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)} · ${esc(g.cl)}</div>
+  <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${esc(g.cl)}</span></div>
   <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
@@ -581,7 +592,7 @@ route();
 // The newest data is on the repository's "site" branch; data.json beside this page is a fallback.
 const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
 const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-function refresh(){get('featured.json').then(j=>{const n=JSON.stringify(j.items||[]);if(n!==JSON.stringify(FEAT)){FEAT=j.items||[];if(D)route()}}).catch(()=>{});
+function refresh(){get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[]]);if(n!==JSON.stringify([FEAT,FCLUBS])){FEAT=j.items||[];FCLUBS=j.clubs||[];if(D)route()}}).catch(()=>{});
  return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
 refresh().catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data. Check your connection and reopen the page.</p>`});
