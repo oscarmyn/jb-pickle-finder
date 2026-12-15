@@ -136,7 +136,7 @@ button{cursor:pointer}
 </style>
 <main class="wrap" id="v-courts" hidden>
  <section class="ask">
-  <h2>Find a free court</h2>
+  <h2>Find an available court</h2>
   <div class="chips" id="cdays" role="group" aria-label="Day" style="padding-top:0"></div>
   <div class="row">
    <label class="field">Start time<select id="at"></select></label>
@@ -308,8 +308,8 @@ const botOn=()=>BOT&&BOT.number&&(BOT.live||/[?&]bot\b/.test(location.search));
 const waLink=t=>`https://wa.me/${BOT.number}?text=${encodeURIComponent(t)}`;
 const WA_ICON='<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>';
 function botCard(){if(!botOn()||load('jbpf.wa.hide',0))return'';
- const q=[['🏓','Games tonight','games tonight'],['🎾','Free courts 8pm','court free 8pm tonight'],['📍','Games near me','near me'],['☰','More options','menu']];
- return `<div class="wa"><div class="hd"><span class="ic">${WA_ICON}</span><div><b>Ask on WhatsApp</b><div class="sub2">Games, free courts and who's playing, answered in seconds.</div></div></div>
+ const q=[['🏓','Games tonight','games tonight'],['🎾','Courts at 8pm','courts 8pm tonight'],['📍','Games near me','near me'],['☰','More options','menu']];
+ return `<div class="wa"><div class="hd"><span class="ic">${WA_ICON}</span><div><b>Ask on WhatsApp</b><div class="sub2">Games, available courts and who's playing, answered in seconds.</div></div></div>
  <button class="x" data-wahide aria-label="Hide">×</button>
  <div class="qs">${q.map(([i,l,t])=>`<a href="${waLink(t)}" target="_blank" rel="noopener" data-wa>${i} ${l}</a>`).join('')}</div></div>`} // paid "featured club" highlights from featured.json
 const featClub=n=>FCLUBS.some(f=>n&&n.toLowerCase().includes(f.match.toLowerCase())&&today()<=f.until);
@@ -456,7 +456,7 @@ const kmTo=(a,b,c,d)=>{const r=x=>x*Math.PI/180,q=Math.sin(r(c-a)/2)**2+Math.cos
 function winText(g,a,len){const parts=[];let allBooked=true;
  for(let i=a;i<a+len;){let j=i;while(j+1<a+len&&g[j+1]===g[i])j++;
   if(g[i]===0){let s=i,e=j;while(s>0&&g[s-1]===0)s--;while(e+1<g.length&&g[e+1]===0)e++;parts.push(`Fully booked ${lab(s)}–${lab(e+1)}`)}
-  else{allBooked=false;parts.push(`${g[i]} free ${lab(i)}–${lab(j+1)}`)}
+  else{allBooked=false;parts.push(`${g[i]} available ${lab(i)}–${lab(j+1)}`)}
   i=j+1}
  return `<div class="status ${allBooked?'no':'part'}">${parts.join(' · ')}</div>`}
 function courts(){
@@ -474,18 +474,18 @@ function courts(){
   return {v,g,free,ok,km,games:G.filter(x=>x.day===cst.day&&sameVenue(v.n,x.v)).length}});
  rows.sort((a,b)=>(b.v.id===cst.focus)-(a.v.id===cst.focus)||(b.ok-a.ok)||(!!a.v.note-!!b.v.note)||(cst.me?(a.km??99)-(b.km??99):(b.free??-1)-(a.free??-1)));
  const okN=rows.filter(r=>r.ok).length,live=rows.filter(r=>!r.v.note).length,end=lab(cst.at+cst.len);
- $('cnote').innerHTML=(botOn()?`<span class="wa-mini" style="display:block">💬 Faster: WhatsApp <a href="${waLink('court free 8pm tomorrow')}" target="_blank" rel="noopener" data-wa>court free 8pm tomorrow</a> to our bot.</span>`:'')+`<b>${okN}</b> of ${live} venues have ${cst.need}+ court${cst.need>1?'s':''} free ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
+ $('cnote').innerHTML=(botOn()?`<span class="wa-mini" style="display:block">💬 Faster: WhatsApp <a href="${waLink('courts 8pm tomorrow')}" target="_blank" rel="noopener" data-wa>courts 8pm tomorrow</a> to our bot.</span>`:'')+`<b>${okN}</b> of ${live} venues have ${cst.need}+ court${cst.need>1?'s':''} available ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
  $('clist').innerHTML=rows.map(({v,g,free,ok,km,games})=>{
-  const status=v.note?`<div class="sub" style="white-space:normal;margin-top:8px">${esc(v.note)}</div>`:free==null?`<div class="status no">Closed at that time</div>`:ok?`<div class="status ok">${free} court${free>1?'s':''} free ${lab(cst.at)}–${end}</div>`:winText(g,cst.at,cst.len);
+  const status=v.note?`<div class="sub" style="white-space:normal;margin-top:8px">${esc(v.note)}</div>`:free==null?`<div class="status no">Closed at that time</div>`:ok?`<div class="status ok">${free} court${free>1?'s':''} available ${lab(cst.at)}–${end}</div>`:winText(g,cst.at,cst.len);
   const price=v.pmin!=null?`RM${Math.round(v.pmin)}${v.pmax>v.pmin?'–'+Math.round(v.pmax):''}/h`:'';
   const tags=[v.air?'Aircond':null,v.in&&v.out?'Indoor + outdoor':v.out?'Outdoor':v.in?'Indoor':null,`${v.c} courts`,price||null].filter(Boolean);
   return `<article class="v${ok?' ok':''}"${v.id===cst.focus?' style="border-width:2px"':''}>
   <div class="vh"><div><h3>${esc(v.n)}</h3><div class="sub">${esc(v.area)}${km!=null?` · ${km.toFixed(1)} km away`:''}${games?` · ${games} game${games>1?'s':''} on Reclub`:''}</div></div></div>
   <div class="pills">${tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>
   ${status}
-  ${v.note?'':`<div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' free'}"></span>`).join('')}</div>
+  ${v.note?'':`<div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' available'}"></span>`).join('')}</div>
   <div class="hrs"><span>7am</span><span>12pm</span><span>6pm</span><span>12am</span></div>`}
-  <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${!v.note&&!ok&&cst.day>=today()?bell({kind:'court',target:String(v.id),label:v.n,day:cst.day,start_min:G0+cst.at*30,end_min:G0+(cst.at+cst.len)*30,need:cst.need},`Alert me if ${cst.need} free ${lab(cst.at)}–${end}`,'Alert set'):''}${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
+  <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${!v.note&&!ok&&cst.day>=today()?bell({kind:'court',target:String(v.id),label:v.n,day:cst.day,start_min:G0+cst.at*30,end_min:G0+(cst.at+cst.len)*30,need:cst.need},`Alert me if ${cst.need} available ${lab(cst.at)}–${end}`,'Alert set'):''}${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
  </article>`}).join('');
 }
 

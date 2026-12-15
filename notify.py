@@ -88,7 +88,7 @@ def whatsapp_watches(data, now):
         left = g['cap'] - joined
         when = dt.datetime.fromtimestamp(g['s'], MYT)
         body = (f"🎉 A spot opened: *{g['n'].strip()[:60]}*\n{when:%a %-d %b}, {hm(when.hour * 60 + when.minute)} at {g['v']} · "
-                f"{joined}/{g['cap']} joined ({left} free)\nJoin quickly: reclub.co/m/{g['c']}")
+                f"{joined}/{g['cap']} joined ({left} spot{'s' if left > 1 else ''} open)\nJoin quickly: reclub.co/m/{g['c']}")
         to = {'to': w['who']} if w['who'].isdigit() else {'recipient': w['who']}
         req = urllib.request.Request(f"https://graph.facebook.com/v25.0/{w['phone_id']}/messages", method='POST',
                                      data=json.dumps({'messaging_product': 'whatsapp', 'recipient_type': 'individual', **to,
@@ -140,8 +140,8 @@ def main():
             n = free_courts(v, day, w['start_min'], w['end_min'])
             if n is not None and n >= (w['need'] or 1):
                 d = dt.date.fromisoformat(day)
-                msg = {'title': f"Court free: {v['n']}",
-                       'body': f"{n} court{'s' if n > 1 else ''} free {d:%a %-d %b}, {hm(w['start_min'])}–{hm(w['end_min'])}. Tap to book on {v.get('src', 'AFA')}.",
+                msg = {'title': f"Court available: {v['n']}",
+                       'body': f"{n} court{'s' if n > 1 else ''} available {d:%a %-d %b}, {hm(w['start_min'])}–{hm(w['end_min'])}. Tap to book on {v.get('src', 'AFA')}.",
                        'url': v.get('book') or SITE, 'tag': f"c-{v['id']}-{day}-{w['start_min']}"}
         if not msg:
             continue

@@ -132,7 +132,7 @@ Ask in your own words (English, Malay or 中文):
 • *games at Pickle Friends saturday* · *kitchen nightmares this week*
 • *games for dupr 3.2* (games at your level)
 • *who's playing DPZ 8pm* (who joined, with DUPRs)
-• *court free 8pm tomorrow 2 courts*
+• *courts 8pm tomorrow 2 courts* (which venues have courts available)
 • *where is ATP Club* (address, map, prices)
 • *tournaments in Melaka* · *dupr Ali Tan*
 • Send your 📍 location for games and courts near you
@@ -202,11 +202,11 @@ export function answerCourts(q, D, now = Date.now()) {
   ok.sort((a, b) => b[1] - a[1]); later.sort((a, b) => a[1] - b[1]);
   const price = (v) => v.pmin ? ` · RM${v.pmin}${v.pmax && v.pmax !== v.pmin ? '–' + v.pmax : ''}/h` : '';
   const head = `${fmtDay(day)}, ${fmtMin(from)}–${fmtMin(from + len)}${need > 1 ? `, ${need} courts` : ''}${place ? ' · ' + place.label : ''}`;
-  let out = ok.length ? `🎾 *Courts free* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} free${price(v)}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
-    : `No courts free ${head}.`;
-  if (later.length && ok.length < 3) out += `\n\n⏰ *Free a bit later:*\n` + later.slice(0, 5).map(([v, s]) => `• ${v.n}: from ${fmtMin(s)}`).join('\n');
-  if (listed.length) out += `\n\nNo live slots (check their booking page): ` + listed.map((v) => `${v.n} ${(v.book || '').replace(/^https?:\/\//, '').replace(/\/centre\/.*$/, '')}`).join(' · ');
-  return out + `\n\nChange it, e.g. *court 9pm tomorrow 2 hours*. Map: ${SITE}/#courts`;
+  let out = ok.length ? `🎾 *Courts available* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} court${n > 1 ? 's' : ''} available${price(v)}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
+    : `No courts available ${head}.`;
+  if (later.length && ok.length < 3) out += `\n\n⏰ *Available a bit later:*\n` + later.slice(0, 5).map(([v, s]) => `• ${v.n}: from ${fmtMin(s)}`).join('\n');
+  if (listed.length) out += `\n\nAlso check on ${[...new Set(listed.map((v) => v.src || 'their site'))].join(' / ')} (availability not shown here): ` + listed.map((v) => v.n).join(', ');
+  return out + `\n\nChange it, e.g. *courts 9pm tomorrow 2 hours*. Map: ${SITE}/#courts`;
 }
 
 
@@ -316,7 +316,7 @@ export function answerNear(lat, lng, D, now = Date.now()) {
   const C = V.filter((v) => v.d && v.lat).map((v) => ({ v, d: km(lat, lng, v.lat, v.lng), n: freeAt(v, day, from, from + 120) })).filter((x) => x.n != null && x.n > 0).sort((a, b) => a.d - b.d).slice(0, 4);
   return (G.length ? `🏓 *Games near you in the next 12 hours*\n\n` + G.map((g) => `*${fmtMin(minOf(g.s))}* ${g.n.replace(/\s+/g, ' ').trim().slice(0, 55)}\n📍 ${g.v.slice(0, 34)} · ${g.d.toFixed(1)} km · ${feeTxt(g)} · ${g.j}/${g.cap}\nreclub.co/m/${g.c}`).join('\n\n')
     : '🏓 No open games near you in the next 12 hours.') +
-    (C.length ? `\n\n🎾 *Courts free ${day === today ? 'today' : fmtDay(day)} ${fmtMin(from)}–${fmtMin(from + 120)}*\n` + C.map((x) => `• ${x.v.n}: ${x.n} free · ${x.d.toFixed(1)} km\n  ${(x.v.book || '').replace(/^https?:\/\//, '')}`).join('\n') : '');
+    (C.length ? `\n\n🎾 *Courts available ${day === today ? 'today' : fmtDay(day)} ${fmtMin(from)}–${fmtMin(from + 120)}*\n` + C.map((x) => `• ${x.v.n}: ${x.n} available · ${x.d.toFixed(1)} km\n  ${(x.v.book || '').replace(/^https?:\/\//, '')}`).join('\n') : '');
 }
 
 export async function answer(text, D, now = Date.now()) {
@@ -375,17 +375,17 @@ export function menu() {
     action: { button: 'Choose', sections: [
       { title: 'Games', rows: [row('q:games tonight', "Tonight's games"), row('q:games tomorrow', "Tomorrow's games"), row('pick:g', 'Games on another day'),
         row('near', 'Games near me', 'Share your location'), row('ask:level', 'Games at my level', 'Matched by DUPR')] },
-      { title: 'Courts', rows: [row('q:court free tonight', 'Free courts tonight', '8pm to 10pm'), row('q:court free 8pm tomorrow', 'Free courts tomorrow', '8pm to 10pm'), row('pick:c', 'Courts on another day')] },
+      { title: 'Courts', rows: [row('q:courts tonight', 'Courts tonight', 'Available 8pm to 10pm'), row('q:courts 8pm tomorrow', 'Courts tomorrow', 'Available 8pm to 10pm'), row('pick:c', 'Courts on another day')] },
       { title: 'More', rows: [row('q:tournaments', 'Tournaments in JB'), row('q:examples', 'What else can I ask?')] }] } };
 }
 export function dayPicker(kind, now = Date.now()) {
   const t = dayKey(now), rows = [0, 1, 2, 3, 4, 5, 6].map((i) => { const k = addDays(t, i), d = new Date(k + 'T00:00:00Z');
     const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtDay(k); const dm = `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
-    return row(kind === 'c' ? `q:court free 8pm ${dm}` : `q:games ${dm}`, label, i < 2 ? fmtDay(k) : undefined); });
-  return { type: 'list', body: { text: kind === 'c' ? 'Which day? I\'ll show courts free 8pm to 10pm; type a different time if you like, e.g. *court free 6pm sat*.' : 'Which day?' },
+    return row(kind === 'c' ? `q:courts 8pm ${dm}` : `q:games ${dm}`, label, i < 2 ? fmtDay(k) : undefined); });
+  return { type: 'list', body: { text: kind === 'c' ? 'Which day? I\'ll show courts available 8pm to 10pm; type another time if you like, e.g. *courts 6pm sat*.' : 'Which day?' },
     action: { button: 'Pick a day', sections: [{ title: 'Next 7 days', rows }] } };
 }
-const askLocation = () => ({ type: 'location_request_message', body: { text: "📍 Share your location and I'll show the games starting soon and the free courts nearest to you. (I only use it for this answer.)" }, action: { name: 'send_location' } });
+const askLocation = () => ({ type: 'location_request_message', body: { text: "📍 Share your location and I'll show the games starting soon and the courts available nearest to you. (I only use it for this answer.)" }, action: { name: 'send_location' } });
 
 /* ---------- WhatsApp plumbing ---------- */
 async function hmacOk(raw, sig) {
@@ -457,7 +457,7 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
       if (id === 'near') { await sendMsg(m._who, { type: 'interactive', interactive: askLocation() }, m._phone); continue; }
       if (id === 'pick:g' || id === 'pick:c') { await sendMsg(m._who, { type: 'interactive', interactive: dayPicker(id.slice(5)) }, m._phone); continue; }
       if (id === 'ask:level') { await send(m._who, "What's your DUPR? Reply like *dupr 3.2* and I'll find open games where the players are around your level.", m._phone); continue; }
-      if (text == null) { await send(m._who, 'Send me a question like *games tonight* or *court free 8pm tomorrow*, or type *menu* for buttons.', m._phone); continue; }
+      if (text == null) { await send(m._who, 'Send me a question like *games tonight* or *courts 8pm tomorrow*, or type *menu* for buttons.', m._phone); continue; }
       const r = await answer(text, await getData());
       await count(m._who, r.q.kind);
       if (r.menu) await sendMsg(m._who, { type: 'interactive', interactive: menu() }, m._phone);
