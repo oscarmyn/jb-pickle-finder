@@ -213,7 +213,18 @@ async function send(to, body) {
   const r = await fetch(`https://graph.facebook.com/${env('WA_GRAPH_VERSION') || 'v25.0'}/${env('WA_PHONE_ID')}/messages`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + env('WA_TOKEN'), 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: body.slice(0, 4000), preview_url: false } }) });
-  if (!r.ok) console.error('send failed', r.status, (await r.text()).slice(0, 300));
+  if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error('send failed', r.status, t); await note('send-failed-' + r.status + '-' + ((t.match(/"code":\s*(\d+)/) || [])[1] || '')); }
+  else await note('sent');
+}
+
+// Status notes, readable on stats.html and by the maintainer: whether WhatsApp is reaching the bot and whether replies go out.
+// Uses the public website key and the same anonymous counter as the site; contains no phone numbers or message text.
+async function note(tag) {
+  try {
+    await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/track', { method: 'POST',
+      headers: { apikey: 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ k: 'tab', t: 'bot:' + tag, v: 'wabot-' + Math.floor(Date.now() / 30e3) }) });
+  } catch (_) { /* never block replies */ }
 }
 
 async function count(from, kind) {  // anonymous usage count in the stats table: a daily code made from the number, never the number
@@ -234,9 +245,11 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   }
   if (req.method !== 'POST') return new Response('', { status: 405 });
   const raw = await req.text();
-  if (!(await hmacOk(raw, req.headers.get('x-hub-signature-256')))) return new Response('bad signature', { status: 401 });
+  await note('received');
+  if (!(await hmacOk(raw, req.headers.get('x-hub-signature-256')))) { await note('bad-signature'); return new Response('bad signature', { status: 401 }); }
   let body; try { body = JSON.parse(raw); } catch { return new Response('ok'); }
   const msgs = (body.entry || []).flatMap((e) => (e.changes || []).flatMap((c) => c.value?.messages || []));
+  if (!msgs.length) await note('no-message-in-webhook');
   for (const m of msgs) {
     const text = m.type === 'text' ? m.text?.body : m.type === 'button' ? m.button?.text : m.type === 'interactive' ? (m.interactive?.button_reply?.title || m.interactive?.list_reply?.title) : null;
     let reply;
