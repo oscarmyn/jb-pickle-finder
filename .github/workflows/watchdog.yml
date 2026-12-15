@@ -1,0 +1,38 @@
+name: Watchdog
+
+# Every hour from 8am to midnight Malaysia time (hours below are UTC): checks that the site's data is fresh.
+# - More than 45 minutes old and no update running: starts the updater again.
+# - More than 90 minutes old: this check fails on purpose, so GitHub emails the repository owner.
+on:
+  schedule:
+    - cron: '23 0-15 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check data age
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          updated=$(curl -fsSL "https://raw.githubusercontent.com/${REPO}/site/data.json?t=$(date +%s)" | python3 -c "import json,sys; d=json.load(sys.stdin); print(int(d['updated']['meets']))")
+          age=$(( ( $(date +%s) - updated ) / 60 ))
+          echo "Data is ${age} minutes old."
+          running=$(gh run list -R "$REPO" -w refresh.yml --json status -q '[.[] | select(.status=="in_progress" or .status=="queued")] | length')
+          echo "Updater runs in progress or queued: ${running}"
+          if [ "$age" -gt 45 ] && [ "$running" -eq 0 ]; then
+            echo "Starting the updater again."
+            gh workflow run refresh.yml -R "$REPO" --ref main -f mode=auto
+          fi
+          if [ "$age" -gt 90 ]; then
+            echo "::error::The site's data is ${age} minutes old. The updater has been restarted; check the Refresh runs in the Actions tab if this keeps happening."
+            exit 1
+          fi

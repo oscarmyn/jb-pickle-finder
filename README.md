@@ -80,3 +80,8 @@ Tapping a club's tag shows only that club's games. Paid "featured club" highligh
 The bot runs as a Supabase Edge Function (`supabase/functions/whatsapp/index.ts`, deployed as `swift-task`). The site promotes it with a
 card on Games, a line on Courts and a footer link, plus a printable QR poster (`docs/whatsapp.html`). These show only when
 `bot.live` is true in `docs/featured.json`; add `?bot` to the site address to preview them before that.
+
+## Watchdog
+
+`.github/workflows/watchdog.yml` runs hourly from 8am to midnight (Malaysia time). If the data is more than 45 minutes old and no
+update is running, it starts the updater; if the data is more than 90 minutes old it fails, so GitHub emails the repository owner.
