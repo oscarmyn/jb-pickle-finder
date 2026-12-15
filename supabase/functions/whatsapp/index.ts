@@ -51,7 +51,7 @@ const STOP = new Set(('pickle pickleball pickleballs club clubhouse house johor 
   'today tonight tomorrow tmr tmrw esok weekend morning afternoon evening night later now ' +
   'monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun ' +
   'beginner beginners newbie newbies novice intermediate inter advanced training drill coach free cheap any what which where when who ' +
-  'who whos playing play playing joined join dupr rating level my where is address info venue near me tournament tournaments competition comps events watch notify by host hosted hosting organised organized club clubs group hour hours am pm slot slots book booking available spot spots need want find show me can there is are near after from').split(' '));
+  'compare comparison vs versus better which difference or and who whos playing play playing joined join dupr rating level my where is address info venue near me tournament tournaments competition comps events watch notify by host hosted hosting organised organized club clubs group hour hours am pm slot slots book booking available spot spots need want find show me can there is are near after from').split(' '));
 const words = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 2 && !STOP.has(w) && !/^\d{1,2}(am|pm)?$/.test(w) || /^\d{2,3}$/.test(w) && w.length >= 2 && +w > 24);
 
 // Chinese and extra Malay words, turned into the English the rest of the bot understands
@@ -61,7 +61,7 @@ const ZH = [[/今晚|今夜/g, ' tonight '], [/今天|今日/g, ' today '], [/�
   [/(\d{1,2})\s*[点點](半)?/g, (_, h, half, _o, all) => ` at ${h}${half ? ':30' : ''}${/早上|上午|早/.test(all) ? 'am' : 'pm'} `],
   [/早上|上午|早/g, ' morning '], [/下午|中午/g, ' afternoon '], [/晚上|夜/g, ' night '],
   [/场地|球场|場地|球場|订场|場/g, ' court '], [/球局|打球|局|比赛局/g, ' games '], [/新手|初学|初學|菜鸟/g, ' beginner '], [/中级|中級/g, ' intermediate '], [/高手|高级/g, ' advanced '],
-  [/谁|誰/g, ' who '], [/比赛|比賽|锦标赛/g, ' tournament '], [/附近|旁边/g, ' near me '], [/便宜/g, ' cheap '], [/免费|免費/g, ' free '], [/地址|在哪|哪里/g, ' where is '],
+  [/下雨|天气|天氣/g, ' rain '], [/比较|哪个好|哪個好/g, ' compare '], [/谁|誰/g, ' who '], [/比赛|比賽|锦标赛/g, ' tournament '], [/附近|旁边/g, ' near me '], [/便宜/g, ' cheap '], [/免费|免費/g, ' free '], [/地址|在哪|哪里/g, ' where is '],
   [/(\d)\s*个?场/g, ' $1 courts '], [/(\d)\s*小时|(\d)\s*個?小時/g, (_, a, b) => ` ${a || b} hours `],
   [/\bpermainan\b/g, ' games '], [/\bsiapa\b/g, ' who '], [/\bdekat\b/g, ' near '], [/\bkejohanan\b/g, ' tournament ']];
 export const normalise = (text) => ZH.reduce((t, [re, to]) => t.replace(re, to), String(text || ''));
@@ -116,7 +116,7 @@ export function parse(text, now = Date.now()) {
   q.cheap = /cheap|murah|budget|lowest price/.test(t); q.free = /\bfree (game|play|session)|\bfoc\b|percuma/.test(t) && q.kind === 'games';
   q.words = words(t);
   // does the message say what it's about? if not, it's a follow-up to the previous question
-  q.hasKind = /\b(good|worth|recommend|best|suggest|games?|sessions?|social|main|court|courts|slots?|book|booking|gelanggang|who|whos|siapa|tournaments?|events?|comps?|dupr|level|where|address|info|near|nearby|watch)\b/.test(t);
+  q.hasKind = /\b(rain|weather|hujan|good|worth|recommend|best|suggest|games?|sessions?|social|main|court|courts|slots?|book|booking|gelanggang|who|whos|siapa|tournaments?|events?|comps?|dupr|level|where|address|info|near|nearby|watch)\b/.test(t);
   q.nc = !!nc; q.hr = !!hr;
   return q;
 }
@@ -222,7 +222,7 @@ export function answerCourts(q, D, now = Date.now()) {
   ok.sort((a, b) => b[1] - a[1]); later.sort((a, b) => a[1] - b[1]);
   const price = (v) => v.pmin ? ` · RM${v.pmin}${v.pmax && v.pmax !== v.pmin ? '–' + v.pmax : ''}/h` : '';
   const head = `${fmtDay(day)}, ${fmtMin(from)}–${fmtMin(from + len)}${need > 1 ? `, ${need} courts` : ''}${place ? ' · ' + place.label : ''}`;
-  let out = ok.length ? (place ? '' : ok.length >= 5 ? pick(['Good news, lots of courts open! ', 'Plenty of choice 👌 ']) : ok.length <= 2 ? 'Courts are tight ⚡ ' : '') + `🎾 *Courts available* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} court${n > 1 ? 's' : ''} available${price(v)}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
+  let out = ok.length ? (place ? '' : ok.length >= 5 ? pick(['Good news, lots of courts open! ', 'Plenty of choice 👌 ']) : ok.length <= 2 ? 'Courts are tight ⚡ ' : '') + `🎾 *Courts available* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} court${n > 1 ? 's' : ''} available${price(v)}${(() => { const w = wxAt(D, v.lat, v.lng, day, from); return w && w.lvl >= 2 && v.out ? `\n🌧️ ${w.text} forecast${v.in ? ' (outdoor courts)' : ''}` : w && w.lvl >= 2 && v.in ? '\n☔ indoor, rain-proof' : ''; })()}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
     : `No courts available ${head}.`;
   if (later.length && ok.length < 3) out += `\n\n⏰ *Available a bit later:*\n` + later.slice(0, 5).map(([v, s]) => `• ${v.n}: from ${fmtMin(s)}`).join('\n');
   if (listed.length) out += `\n\nAlso check on ${[...new Set(listed.map((v) => v.src || 'their site'))].join(' / ')} (availability not shown here): ` + listed.map((v) => v.n).join(', ');
@@ -307,6 +307,57 @@ export async function answerOpinion(q, D, now = Date.now()) {
   return `*${label}*: ${verdict}\n\n${v.lines.join('\n')}` + (vn ? `\n🏟️ ${[vn.in && vn.out ? 'Indoor + outdoor' : vn.in ? 'Indoor' : vn.out ? 'Outdoor' : '', vn.air ? 'air-con' : '', (vn.am || []).slice(0, 3).join(', ').toLowerCase()].filter(Boolean).join(' · ')}` : '') +
     `\n\n📅 ${games.length} game${games.length > 1 ? 's' : ''} this week` + (open.length ? `. Next one with spots:\n*${fmtDay(dayKey(open[0].s * 1000))} ${fmtMin(minOf(open[0].s))}* ${open[0].n.replace(/\s+/g, ' ').trim().slice(0, 50)} (${playersOf(open[0]).filter((p) => p.st === 1).length}/${open[0].cap})\nreclub.co/m/${open[0].c}` : ', but all are full right now. Reply *watch* + a game code and I\'ll tell you if a spot opens.') +
     (isClub && !rating ? `\n\nPlayed with them? Rate them on ${SITE} (tap the club's name) 🙏` : '');
+}
+
+// "compare Tonton and Kitchen Nightmares", "Tonton vs DPZ", then "which is better?"
+export function clubsIn(q, D, now) {  // distinct clubs or venues named in the message ("Tonton and Kitchen Nightmares"), in order
+  const up = (D.meets || []).filter((m) => m.s + 600 > now / 1000);
+  const names = [...new Set([...up.map((m) => m.cl), ...up.map((m) => m.v), ...venuesOf(D).map((v) => v.n)])].filter(Boolean);
+  const count = (n) => up.filter((m) => m.cl === n || m.v === n).length;
+  const found = [];
+  for (const part of normalise(q.text).toLowerCase().split(/\s*(?:,|&|\band\b|\bor\b|\bvs\.?|\bversus\b|\bwith\b|\bdan\b|\batau\b|和|与|跟|还是)\s*/)) {
+    const hit = matchPlace({ words: words(part) }, names);
+    if (!hit) continue;
+    const best = [...hit].sort((a, b) => count(b) - count(a))[0];   // same name for a club and a venue: the busier one
+    if (best && !found.includes(best)) found.push(best);
+  }
+  return found;
+}
+export async function answerCompare(list, D, now = Date.now()) {
+  const R = await clubRatings(), H = await clubHistory();
+  const up = (D.meets || []).filter((m) => m.s + 600 > now / 1000);
+  const rows = list.slice(0, 3).map((n) => { const games = up.filter((m) => m.cl === n || m.v === n); const isClub = up.some((m) => m.cl === n);
+    return { n, games, r: isClub ? R[n] : null, h: isClub ? H[n] : null, v: games.length ? vibe(games, isClub ? R[n] : null, isClub ? H[n] : null) : null }; }).filter((x) => x.v);
+  if (rows.length < 2) return null;
+  const short = (n) => n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim();
+  const line = (x) => `*${short(x.n)}*\n• ${Math.round(x.v.fill * 100)}% full on average${x.h && x.h.games >= 2 ? ` (${x.h.games} games last month)` : ''}\n• Level: ${x.v.lvl != null ? `DUPR ~${x.v.lvl.toFixed(2)} ` + (x.v.lvl < 2.6 ? '(friendly)' : x.v.lvl < 3.2 ? '(intermediate)' : '(competitive)') : 'not enough DUPRs yet'}\n• Price: ${x.v.ph == null ? 'see notes' : x.v.ph === 0 ? 'free' : `~RM${x.v.ph.toFixed(1)}/h`}\n• ${x.games.length} game${x.games.length > 1 ? 's' : ''} this week${x.r ? `\n• ⭐ ${Number(x.r.avg).toFixed(1)}/5 from ${x.r.n} players` : ''}`;
+  const by = (f, dir = 1) => [...rows].filter((x) => f(x) != null).sort((a, b) => dir * (f(a) - f(b)))[0];
+  const busy = by((x) => x.v.fill, -1), cheap = by((x) => x.v.ph), easy = by((x) => x.v.lvl), hard = by((x) => x.v.lvl, -1), rated = by((x) => x.r ? Number(x.r.avg) : null, -1);
+  const tips = [];
+  if (busy) tips.push(`🔥 Want a buzzing session? *${short(busy.n)}* (busier).`);
+  if (easy && hard && easy !== hard) tips.push(`🙂 Newer or casual player? *${short(easy.n)}* (friendlier level).\n💪 Want a tougher game? *${short(hard.n)}*.`);
+  if (cheap && rows.some((x) => x.v.ph != null && x.v.ph !== cheap.v.ph)) tips.push(`💰 On a budget? *${short(cheap.n)}* (cheaper per hour).`);
+  if (rated) tips.push(`⭐ Best reviewed: *${short(rated.n)}*.`);
+  return pick(["Ooh, good matchup! Here's how they stack up 🥊", "Let's compare 👇", "Both are popular picks. Here's the difference:"]) + '\n\n' + rows.map(line).join('\n\n') +
+    `\n\n*My take:*\n${tips.join('\n')}\n\nHonestly, it depends what you're after. Reply with a name to see their games.`;
+}
+
+/* ---------- weather (MET Malaysia via data.gov.my, CC BY 4.0) ---------- */
+export function wxAt(D, lat, lng, day, min) {
+  const T = D.weather && D.weather.towns; if (!T || lat == null) return null;
+  let best = null, bd = 1e9; for (const [n, t] of Object.entries(T)) { const d = (t.lat - lat) ** 2 + (t.lng - lng) ** 2; if (d < bd) { bd = d; best = [n, t]; } }
+  const f = best && best[1].d[day]; if (!f) return null;
+  const i = min < 12 * 60 ? 0 : min < 19 * 60 ? 1 : 2; return { town: best[0], text: f[i][0], lvl: f[i][1], when: ['morning', 'afternoon', 'night'][i] };
+}
+export function answerWeather(q, D, now = Date.now()) {
+  const T = D.weather && D.weather.towns; if (!T || !T['Johor Bahru']) return "I can't see the weather forecast right now 🙈 Try again later.";
+  const days = q.days || [dayKey(now), addDays(dayKey(now), 1)];
+  const per = (d) => { const f = T['Johor Bahru'].d[d]; return f ? `*${d === dayKey(now) ? 'Today' : fmtDay(d)}*: morning ${f[0][0]}, afternoon ${f[1][0]}, night ${f[2][0]}` : null; };
+  const wet = days.some((d) => (T['Johor Bahru'].d[d] || []).some((x) => x[1] >= 2) || Object.values(T).some((t) => (t.d[d] || []).some((x) => x[1] >= 2)));
+  const indoor = venuesOf(D).filter((v) => v.in && !v.out).map((v) => v.n.split(/[@|(]/)[0].trim()).slice(0, 5);
+  const other = Object.entries(T).filter(([n]) => n !== 'Johor Bahru').map(([n, t]) => { const f = t.d[days[0]]; return f && f.some((x) => x[1] >= 2) ? `${n}: ${f.map((x, i) => x[1] >= 2 ? ['morning', 'afternoon', 'night'][i] + ' ' + x[0] : '').filter(Boolean).join(', ')}` : null; }).filter(Boolean);
+  return `${wet ? '🌧️ Looks a bit wet' : '☀️ Looks dry'} for JB:\n${days.map(per).filter(Boolean).join('\n')}` + (other.length ? `\n\nElsewhere: ${other.join(' · ')}` : '') +
+    (wet && indoor.length ? `\n\n☔ Play it safe indoors: ${indoor.join(', ')}.` : wet ? '' : '\n\nGreat day for outdoor courts too 😎') + `\n\n_Forecast: MET Malaysia_`;
 }
 
 /* ---------- more answers ---------- */
@@ -461,14 +512,15 @@ export function withContext(q, ctx, now = Date.now()) {
   if (!q.days && days) q.days = days;   // the day carries over unless a new one is named
   return q;
 }
-export const contextOf = (q, now = Date.now()) => q.kind === 'mine' ? (q.un ? { kind: 'games', un: q.un, at: now } : null) : ['games', 'courts'].includes(q.kind)
+export const contextOf = (q, now = Date.now()) => q.kind === 'compare' ? { kind: 'games', compare: q.compare, words: [], at: now } : q.kind === 'mine' ? (q.un ? { kind: 'games', un: q.un, at: now } : null) : ['games', 'courts'].includes(q.kind)
   ? { un: q.un, kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.placeHit ? q.words : [], at: now } : null;
 
 export async function answer(text, D, now = Date.now(), ctx = null) {
+  ctx = ctx && now - ctx.at < 30 * 60e3 ? ctx : null;
   const p0 = parse(text, now);
   p0.placeHit = !!matchPlace(p0, [...new Set([...(D.meets || []).flatMap((m) => [m.v, m.cl]), ...venuesOf(D).flatMap((v) => [v.n, v.area || ''])])]);
   const talk = /^\s*(hi|hello|hey|help|menu|start|halo|hai|\?)\W*\s*$/i.test(text) ? null : smallTalk(text, now);
-  const signal = p0.hasKind || p0.days || p0.from != null || p0.level || p0.nc || p0.hr || p0.cheap || p0.placeHit || /reclub\.co\//.test(text) || /^\s*[a-z0-9]{6}\s*$/i.test(text);
+  const signal = (ctx && ctx.compare && /\b(which|better|compare|vs)\b/.test(normalise(text).toLowerCase())) || p0.hasKind || p0.days || p0.from != null || p0.level || p0.nc || p0.hr || p0.cheap || p0.placeHit || /reclub\.co\//.test(text) || /^\s*[a-z0-9]{6}\s*$/i.test(text);
   // chit-chat wins unless the message also asks about games or courts ("thanks, any games tomorrow?")
   const explicit = /\b(games?|courts?|slots?|tournaments?|playing|join|book|booking|sessions?)\b|reclub\.co\//.test(normalise(text).toLowerCase());
   if (talk && (!signal || (talk.strong && !explicit))) return { q: { ...p0, kind: 'chat' }, reply: talk.reply, menu: talk.menu, chat: true };
@@ -488,6 +540,13 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   const mine = t.match(/\bmy games?\b(?:\s+(?:for|of|is)?\s*@?([a-z0-9_.\-]{2,40}))?|\b(?:i am|im|i'm|my reclub is)\s+@([a-z0-9_.\-]{2,40})/);
   if (mine) { const un = (mine[1] || mine[2] || q.un || '').trim(); return { q: { ...q, kind: 'mine', un }, reply: answerMine(un, D, now) }; }
   if (/\bwatch(ing)?\b|\bunwatch\b|notify me|tell me when/.test(t)) return { q: { ...q, kind: 'watch' }, reply: null };
+  if (/\b(rain|raining|hujan|weather|cuaca|storm|ribut|wet)\b|下雨|天气/.test(t) || /下雨|天气/.test(text)) return { q: { ...q, kind: 'weather' }, reply: answerWeather(q, D, now) };
+  const named = clubsIn(q, D, now);
+  const compareWords = /\b(compare|comparison|vs|versus|or|better|difference|differ|banding|mana satu)\b|比较|哪个好/.test(t) || /比较|哪个/.test(text);
+  if (compareWords && (named.length >= 2 || (ctx && ctx.compare && ctx.compare.length >= 2 && named.length === 0))) {
+    const list = named.length >= 2 ? named : ctx.compare, reply = await answerCompare(list, D, now);
+    if (reply) return { q: { ...q, kind: 'compare', compare: list }, reply };
+  }
   if (/\b(good|worth|recommend|recommended|should i|any good|nice to|fun|how is|hows|how's|review|reviews|rating of|bagus|best|which game|what game|suggest)\b/.test(t) && !/\b(dupr|level)\s*[1-7]/.test(t) || /好不好|推荐|好玩/.test(text)) return { q: { ...q, kind: 'opinion' }, reply: await answerOpinion(q, D, now) };
   if (/\b(who|whos|who's|siapa)\b|\bplayers? (in|at|for|joined)\b/.test(t)) return { q: { ...q, kind: 'who' }, reply: answerWho(q, D, now) };
   if (lv && !pn) return { q: { ...q, kind: 'level' }, reply: answerLevel(q, D, now, +(lv[1] || lv[2])) };

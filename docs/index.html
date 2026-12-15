@@ -202,6 +202,8 @@ button{cursor:pointer}
 .tagp{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;margin-left:4px;vertical-align:1px;white-space:nowrap}
 .tagp.th{background:light-dark(#fff3cd,#3a3010);color:light-dark(#7a5a00,#ffd96b)}.tagp.tw{background:var(--warnbg);color:var(--warn)}.tagp.ta{background:light-dark(#e3ecff,#1a2a52);color:var(--courtink)}
 .who li.notin>span:first-child{color:var(--mute)}
+.wx{margin-top:8px;font-size:13px;border-radius:10px;padding:7px 10px;background:light-dark(#eef4ff,#16243f);color:light-dark(#21407a,#b9cdfa)}.wx.bad{background:light-dark(#fff1e6,#3a2512);color:light-dark(#8a4100,#ffc48a)}
+.pill.rain{background:light-dark(#fff1e6,#3a2512);color:light-dark(#8a4100,#ffc48a)}
 .cal{flex:none;width:54px;border-radius:12px;background:var(--court);color:#fff;text-align:center;padding:6px 0;align-self:flex-start}
 .cal b{display:block;font:800 22px/1 Archivo,sans-serif}.cal span{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .e h3{font:600 15px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
@@ -254,6 +256,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 <footer class="wrap" id="about">
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 15 minutes, 7am to midnight; new games about hourly.</p>
  <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. The list shows players in Reclub's Johor community; players with no DUPR (NR) are listed while they have a JB game this week.</p>
+ <p>Weather: forecasts from MET Malaysia via data.gov.my (CC BY 4.0).</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
  <p id="wafoot"></p>
  <p><a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
@@ -511,7 +514,7 @@ function card(g){
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
   <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${isFavC(g.cl)?'<span class="hrt">♥</span> ':''}${esc(g.cl)}</span>${RATE[g.cl]?`<span class="crate">★ ${Number(RATE[g.cl].avg).toFixed(1)}</span>`:''}</div>
-  <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
+  <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${(()=>{const v=venueOf(g.v);if(!v||!v.out||v.in)return'';const n=new Date(g.s*1000+8*3600e3),w=wxAt(v.lat,v.lng,g.day,n.getUTCHours()*60+n.getUTCMinutes());return w&&w.lvl>=2?`<span class="pill rain" title="${esc(w.text)} forecast (MET Malaysia)">🌧️ ${esc(w.text.replace('scattered ','').replace('isolated ',''))}</span>`:''})()}${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
   <dl class="facts"><dt>When</dt><dd>${esc(dLabel(g.day))}, ${esc(fmtT(g.s))} for ${g.du/60} h</dd><dt>Where</dt><dd>${esc(g.v)} (${g.km} km from JB centre)</dd><dt>Host club</dt><dd>${esc(g.cl)}</dd><dt>Fee</dt><dd>${fee}${g.cu?' (currency as set by host)':''}${g.ph>0?` · ${rm(g.ph)} per hour (${'$'.repeat(g.tier)})`:''}</dd><dt>Players</dt><dd>${g.joined} of ${g.cap} joined${g.wait?`, ${g.wait} on waitlist`:''}${g.req?`, ${g.req} asked to join`:''}</dd></dl>
@@ -529,6 +532,14 @@ const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const VKEYS=['dewani','dpicklezone','perling','76picklehub','kicks','lotus','gottabounce','picklemadness','nusabestari','juzdink','yolomansion','91pickleballclub','educity'];
 const sameVenue=(a,b)=>{a=norm(a);b=norm(b);return VKEYS.some(k=>a.includes(k)&&b.includes(k))||(a.includes('austinheights')&&b.includes('picklemadness'))};
 const VEN=()=>[...(D?.afa||[]),...(D?.extra||[])];
+// MET Malaysia forecast (data.weather): nearest town, then morning (before 12), afternoon (12-7pm) or night (after 7pm)
+function wxAt(lat,lng,day,min){const T=D?.weather?.towns;if(!T||lat==null)return null;let best=null,bd=1e9;
+ for(const [n,t] of Object.entries(T)){const d=(t.lat-lat)**2+(t.lng-lng)**2;if(d<bd){bd=d;best=[n,t]}}
+ const f=best&&best[1].d[day];if(!f)return null;const i=min<12*60?0:min<19*60?1:2;return {town:best[0],text:f[i][0],lvl:f[i][1],when:['morning','afternoon','tonight'][i]}}
+function wxNote(v,day,min){const w=wxAt(v.lat,v.lng,day,min);if(!w||w.lvl<1)return'';
+ const when=day===today()?w.when:w.when==='tonight'?'that night':'that '+w.when,cap=w.text[0].toUpperCase()+w.text.slice(1);
+ const msg=v.in&&!v.out?`☔ ${cap} forecast ${when}, but these courts are indoor 👍`:v.out&&!v.in?`🌧️ ${cap} forecast ${when} (MET Malaysia). Outdoor courts, so check before you go.`:v.in&&v.out?`🌧️ ${cap} forecast ${when}. Outdoor courts may be affected; indoor ones are fine.`:`🌧️ ${cap} forecast ${when} around ${w.town}.`;
+ return `<div class="wx${v.in&&!v.out?'':' bad'}">${msg}</div>`}
 const venueOf=n=>VEN().find(a=>sameVenue(a.n,n)||(norm(n).includes('austinheights')&&norm(a.n).includes('picklemadness')));
 const G0=7*60,NS=34;
 const lab=i=>{const m=G0+i*30,h=Math.floor(m/60)%24,mm=m%60;return `${(h%12)||12}${mm?':'+String(mm).padStart(2,'0'):''}${h<12?'am':'pm'}`};
@@ -568,7 +579,7 @@ function courts(){
   return `<article class="v${ok?' ok':''}"${v.id===cst.focus?' style="border-width:2px"':''}>
   <div class="vh" style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><h3>${isFavV(v.id)?'<span class="hrt" style="color:#e0245e">♥</span> ':''}${esc(v.n)}</h3><div class="sub">${esc(v.area)}${km!=null?` · ${km.toFixed(1)} km away`:''}${games?` · ${games} game${games>1?'s':''} on Reclub`:''}</div></div><button class="fav${isFavV(v.id)?' on':''}" data-favv="${esc(String(v.id))}" aria-label="${isFavV(v.id)?'Remove from':'Add to'} my venues">${isFavV(v.id)?'♥':'♡'}</button></div>
   <div class="pills">${tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>
-  ${status}
+  ${status}${wxNote(v,cst.day,G0+cst.at*30)}
   ${v.note?'':`<div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' available'}"></span>`).join('')}</div>
   <div class="hrs"><span>7am</span><span>12pm</span><span>6pm</span><span>12am</span></div>`}
   <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${!v.note&&!ok&&cst.day>=today()?bell({kind:'court',target:String(v.id),label:v.n,day:cst.day,start_min:G0+cst.at*30,end_min:G0+(cst.at+cst.len)*30,need:cst.need},`Alert me if ${cst.need} available ${lab(cst.at)}–${end}`,'Alert set'):''}${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>

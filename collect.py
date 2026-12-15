@@ -340,6 +340,42 @@ def archive_started(prev_meets, now):
     return f'{len(rows)} saved'
 
 
+# MET Malaysia 7-day forecast (data.gov.my, CC BY 4.0): morning / afternoon / night outlook per town.
+WEATHER_TOWNS = {'Johor Bahru': (1.4927, 103.7414), 'Iskandar Puteri': (1.4250, 103.6330), 'Pasir Gudang': (1.4700, 103.9030),
+                 'Skudai': (1.5330, 103.6600), 'Kulai': (1.6560, 103.6030), 'Kota Tinggi': (1.7380, 103.8990), 'Pontian': (1.4860, 103.3900)}
+WEATHER_EN = [('ribut petir', 'thunderstorms'), ('hujan', 'rain'), ('berjerebu', 'haze'), ('berangin', 'windy'), ('tiada', 'no rain')]
+
+
+def weather_text(t):
+    """'Ribut petir di beberapa tempat' -> ('scattered thunderstorms', 3). Levels: 0 dry, 1 isolated, 2 rain, 3 storms."""
+    t = (t or '').lower()
+    if not t or t.startswith('tiada'):
+        return 'no rain', 0
+    what = next((en for ms, en in WEATHER_EN if ms in t), t)
+    where = 'isolated ' if 'satu dua' in t else 'scattered ' if 'beberapa' in t else ''
+    lvl = 3 if what == 'thunderstorms' else 2 if what == 'rain' else 0
+    if what == 'rain' and where:
+        what = 'showers'
+    if where == 'isolated ' and lvl:
+        lvl = max(1, lvl - 1)
+    return where + what, lvl
+
+
+def weather():
+    towns = {}
+    for name, (lat, lng) in WEATHER_TOWNS.items():
+        url = 'https://api.data.gov.my/weather/forecast?' + urllib.parse.urlencode({'contains': f'{name}@location__location_name', 'limit': 20})
+        rows = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'jb-pickle-finder'}), timeout=30).read())
+        days = {}
+        for x in rows:
+            if x.get('location', {}).get('location_name', '').lower() != name.lower():
+                continue
+            days[x['date']] = [list(weather_text(x.get(k))) for k in ('morning_forecast', 'afternoon_forecast', 'night_forecast')]
+        if days:
+            towns[name] = {'lat': lat, 'lng': lng, 'd': days}
+    return {'src': 'MET Malaysia (data.gov.my, CC BY 4.0)', 'towns': towns}
+
+
 async def main():
     now = int(time.time())
     runs = load(os.path.join(STATE, 'runs.json'), {})
@@ -347,7 +383,7 @@ async def main():
     do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
-            'players': old.get('players', []), 'updated': old.get('updated', {})}
+            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather')}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -383,6 +419,13 @@ async def main():
             data['updated']['afa'] = int(time.time())
         except Exception as e:
             print('afa FAILED:', e)
+        if not data.get('weather') or time.time() - data['updated'].get('weather', 0) > 3 * 3600:  # forecast changes a few times a day
+            try:
+                data['weather'] = weather()
+                data['updated']['weather'] = int(time.time())
+                print('weather:', len(data['weather']['towns']), 'towns')
+            except Exception as e:
+                print('weather FAILED:', e)
         try:
             gp = await goodplay(ctx)
         except Exception as e:
