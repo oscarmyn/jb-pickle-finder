@@ -160,7 +160,8 @@ export function answerGames(q, D, now = Date.now()) {
   if (place) G = G.filter((g) => place.has(g.v) || place.has(g.cl));
   if (q.free) G = G.filter((g) => g.f === 0);
   const open = G.filter((g) => g.left > 0), full = G.length - open.length;
-  open.sort((a, b) => (q.cheap ? ((a.f ?? 99) / (a.du || 120)) - ((b.f ?? 99) / (b.du || 120)) : 0) || a.s - b.s);
+  // busiest games first (most players joined), day by day; 'cheap' sorts by price per hour instead
+  open.sort((a, b) => (q.cheap ? ((a.f ?? 99) / (a.du || 120)) - ((b.f ?? 99) / (b.du || 120)) : (dayKey(a.s * 1000) < dayKey(b.s * 1000) ? -1 : dayKey(a.s * 1000) > dayKey(b.s * 1000) ? 1 : b.j - a.j)) || a.s - b.s);
   const lvTxt = { begin: 'beginner-friendly ', inter: 'intermediate ', strong: 'no-newbie ', train: 'training ', tourn: 'tournament-style ' }[q.level] || '';
   const when = (days.length > 2 ? `${fmtDay(days[0])} – ${fmtDay(days[days.length - 1])}` : days.map(fmtDay).join(' & ')) + (q.from != null ? `, from ${fmtMin(q.from)}` : '');
   const where = place ? ` · ${place.label}` : '';
@@ -171,7 +172,7 @@ export function answerGames(q, D, now = Date.now()) {
   const fee = (g) => g.f == null ? 'see notes' : g.f === 0 ? 'Free' : 'RM' + g.f;
   const lines = open.slice(0, 8).map((g) =>
     `*${days.length > 1 ? fmtDay(dayKey(g.s * 1000)).slice(0, 3) + ' ' : ''}${fmtMin(g.min)}* ${g.n.replace(/\s+/g, ' ').trim().slice(0, 60)}\n📍 ${g.v.slice(0, 40)} · ${fee(g)} · ${g.j}/${g.cap} joined${g.left <= 2 ? ' ⚡' : ''}\nreclub.co/m/${g.c}`);
-  return `🏓 *${open.length} ${lvTxt}game${open.length > 1 ? 's' : ''} with spots* · ${when}${where}\n\n${lines.join('\n\n')}` +
+  return `🏓 *${open.length} ${lvTxt}game${open.length > 1 ? 's' : ''} with spots* · ${when}${where}\n${q.cheap ? '_cheapest per hour first_' : '_busiest first_'}\n\n${lines.join('\n\n')}` +
     (open.length > 8 ? `\n\n…and ${open.length - 8} more at ${SITE}` : `\n\nMore: ${SITE}`);
 }
 
