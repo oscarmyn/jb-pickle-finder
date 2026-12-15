@@ -164,6 +164,13 @@ button{cursor:pointer}
 .inst img{width:36px;height:36px;border-radius:9px}.inst b{display:block}.inst .x{margin-left:auto;display:flex;gap:6px}
 .inst button{white-space:nowrap;border:0;border-radius:10px;padding:8px 12px;font-weight:600;background:var(--court);color:#fff}.inst button.no{background:transparent;color:var(--mute)}
 .steps{margin:0 0 14px 18px;line-height:1.6}
+.wa{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin:10px 0 4px;padding:12px 14px;border-radius:16px;background:light-dark(#e7f8ee,#11291c);border:1px solid light-dark(#bfe9cf,#1f4a31)}
+.wa .ic{flex:none;width:40px;height:40px;border-radius:12px;background:#25d366;display:grid;place-items:center}
+.wa b{display:block;font-size:15px}.wa .ex{font-size:13px;color:var(--mute);margin-top:2px}.wa .ex i{font-style:normal;white-space:nowrap;background:var(--card);border-radius:6px;padding:0 5px;color:var(--ink)}
+.wa>div:nth-child(2){flex:1;min-width:0}.wa .go{flex-basis:100%;display:flex;align-items:center;gap:8px}
+.wa .go a{flex:1;text-align:center;background:#1a8f4c;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:8px 12px;font-size:14px;white-space:nowrap}
+.wa .go button{border:0;background:none;color:var(--mute);font-size:12px;cursor:pointer;padding:2px}
+.wa-mini{font-size:13px;color:var(--mute);margin:2px 0 8px}.wa-mini a{color:#1a8f4c;font-weight:600}
 .cal{flex:none;width:54px;border-radius:12px;background:var(--court);color:#fff;text-align:center;padding:6px 0;align-self:flex-start}
 .cal b{display:block;font:800 22px/1 Archivo,sans-serif}.cal span{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .e h3{font:600 15px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
@@ -217,6 +224,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 15 minutes, 7am to midnight; new games about hourly.</p>
  <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. The list shows players in Reclub's Johor community; players with no DUPR (NR) are listed while they have a JB game this week.</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
+ <p id="wafoot"></p>
  <p><a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
 </footer>
 
@@ -288,7 +296,15 @@ const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 // Each host club gets its own colour, worked out from its name so it stays the same everywhere.
 const clubHue=n=>{let h=0;for(const ch of String(n||''))h=(h*31+ch.codePointAt(0))>>>0;return h%360};
 const clubStyle=n=>`--ch:${clubHue(n)};--cc:light-dark(hsl(${clubHue(n)} 70% 55%),hsl(${clubHue(n)} 60% 50%))`;
-let FCLUBS=[]; // paid "featured club" highlights from featured.json
+let FCLUBS=[];
+// WhatsApp bot promotion (featured.json "bot"): shown when live, or with ?bot in the address for a preview
+let BOT=null;
+const botOn=()=>BOT&&BOT.number&&(BOT.live||/[?&]bot\b/.test(location.search));
+const waLink=t=>`https://wa.me/${BOT.number}?text=${encodeURIComponent(t)}`;
+const WA_ICON='<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>';
+function botCard(){if(!botOn()||load('jbpf.wa.hide',0))return'';
+ return `<div class="wa"><span class="ic">${WA_ICON}</span><div><b>Ask our WhatsApp bot</b><div class="ex">Type <i>games tonight</i>, <i>beginner games tomorrow</i> or <i>court free 8pm</i> and get the answer in seconds.</div></div>
+ <div class="go"><a href="${waLink('games tonight')}" target="_blank" rel="noopener" data-wa>Chat on WhatsApp</a><button data-wahide>Hide</button></div></div>`} // paid "featured club" highlights from featured.json
 const featClub=n=>FCLUBS.some(f=>n&&n.toLowerCase().includes(f.match.toLowerCase())&&today()<=f.until);
 const ftier=g=>g.left===0?4:g.pct>=.75?3:g.pct>=.4?2:g.pct>0?1:0;
 const rm=v=>'RM'+(Math.round(v*10)/10).toString();
@@ -360,7 +376,8 @@ async function toggleWatch(btn){
   else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id});track('alert',w.kind)}
   keep('jbpf.w',W);route()}
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
-document.addEventListener('click',e=>{const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';games();scrollTo(0,0);return}
+document.addEventListener('click',e=>{if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
+ const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';games();scrollTo(0,0);return}
  const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
  const i=e.target.closest('[data-inst]');if(i){const a=i.dataset.inst;if(a==='no'){keep('jbpf.inst',1);route()}else if(instEvt){instEvt.prompt();instEvt.userChoice.then(()=>{instEvt=null;route()})}else $('ios').showModal()}},true);
 const SHOW_INSTALL=false; // the 'Get the app' card is switched off for now; set true to show it again
@@ -450,7 +467,7 @@ function courts(){
   return {v,g,free,ok,km,games:G.filter(x=>x.day===cst.day&&sameVenue(v.n,x.v)).length}});
  rows.sort((a,b)=>(b.v.id===cst.focus)-(a.v.id===cst.focus)||(b.ok-a.ok)||(!!a.v.note-!!b.v.note)||(cst.me?(a.km??99)-(b.km??99):(b.free??-1)-(a.free??-1)));
  const okN=rows.filter(r=>r.ok).length,live=rows.filter(r=>!r.v.note).length,end=lab(cst.at+cst.len);
- $('cnote').innerHTML=`<b>${okN}</b> of ${live} venues have ${cst.need}+ court${cst.need>1?'s':''} free ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
+ $('cnote').innerHTML=(botOn()?`<span class="wa-mini" style="display:block">💬 Faster: WhatsApp <a href="${waLink('court free 8pm tomorrow')}" target="_blank" rel="noopener" data-wa>court free 8pm tomorrow</a> to our bot.</span>`:'')+`<b>${okN}</b> of ${live} venues have ${cst.need}+ court${cst.need>1?'s':''} free ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
  $('clist').innerHTML=rows.map(({v,g,free,ok,km,games})=>{
   const status=v.note?`<div class="sub" style="white-space:normal;margin-top:8px">${esc(v.note)}</div>`:free==null?`<div class="status no">Closed at that time</div>`:ok?`<div class="status ok">${free} court${free>1?'s':''} free ${lab(cst.at)}–${end}</div>`:winText(g,cst.at,cst.len);
   const price=v.pmin!=null?`RM${Math.round(v.pmin)}${v.pmax>v.pmin?'–'+Math.round(v.pmax):''}/h`:'';
@@ -480,7 +497,7 @@ const featOf=t=>FEAT.find(f=>t.n.toLowerCase().includes(f.match.toLowerCase())&&
 const daysTo=k=>Math.round((new Date(k+'T00:00:00Z')-new Date(today()+'T00:00:00Z'))/864e5);
 const soon=k=>{const n=daysTo(k);return n<=0?'Today':n===1?'Tomorrow':`In ${n} days`};
 function featTourn(){return (D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).filter(t=>t.b>=today()).map(t=>({...t,f:featOf(t)})).filter(t=>t.f)}
-function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
+function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+botCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
 function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComponent(t.id)}`,txt=`${t.n}, ${fmtD(t.a)}. ${t.pz?t.pz+' prize pool. ':''}Sign up: ${url}`;
  if(navigator.share)navigator.share({title:t.n,text:txt,url}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
 const featCard=t=>`<article class="e feat">${calBox(t.a)}
@@ -555,7 +572,8 @@ const fil=(p,k,col,rel)=>k==='all'||(k==='rel'?(p[rel]??0)>=60:k==='week'?p[6]>0
 
 /* ---------- views ---------- */
 function view(){const h=location.hash.replace('#','');return h==='courts'?'courts':h==='players'?'players':(h==='events'||h==='tournaments')?'events':'games'}
-function route(){const v=view();if(v!==lastTab){lastTab=v;track('tab',v)}for(const k of ['games','courts','players','events']){$('v-'+k).hidden=k!==v;const t=$('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
+function route(){if(BOT){const f=$('wafoot');if(f)f.innerHTML=botOn()?`💬 Ask on WhatsApp: <a href="${waLink('help')}" target="_blank" rel="noopener" data-wa>+${BOT.number.replace(/^1(\d{3})(\d{3})(\d{4})$/,'1 $1-$2-$3')}</a> · <a href="whatsapp.html">QR code poster</a>`:''}
+ const v=view();if(v!==lastTab){lastTab=v;track('tab',v)}for(const k of ['games','courts','players','events']){$('v-'+k).hidden=k!==v;const t=$('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
  if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-feat]');if(f){est.type='t';est.rg='all'}
@@ -593,7 +611,7 @@ route();
 // The newest data is on the repository's "site" branch; data.json beside this page is a fallback.
 const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
 const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-function refresh(){get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[]]);if(n!==JSON.stringify([FEAT,FCLUBS])){FEAT=j.items||[];FCLUBS=j.clubs||[];if(D)route()}}).catch(()=>{});
+function refresh(){get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[],j.bot||null]);if(n!==JSON.stringify([FEAT,FCLUBS,BOT])){FEAT=j.items||[];FCLUBS=j.clubs||[];BOT=j.bot||null;if(D)route()}}).catch(()=>{});
  return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
 refresh().catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data. Check your connection and reopen the page.</p>`});

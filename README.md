@@ -74,3 +74,9 @@ Open the site once with `?notrack` at the end of the address and that phone or b
 
 Every host club gets its own colour (worked out from its name, so it never changes): a tag on each game card and a stripe down the card's left edge.
 Tapping a club's tag shows only that club's games. Paid "featured club" highlights go in `clubs` in `docs/featured.json`.
+
+## WhatsApp bot
+
+The bot runs as a Supabase Edge Function (`supabase/functions/whatsapp/index.ts`, deployed as `swift-task`). The site promotes it with a
+card on Games, a line on Courts and a footer link, plus a printable QR poster (`docs/whatsapp.html`). These show only when
+`bot.live` is true in `docs/featured.json`; add `?bot` to the site address to preview them before that.
