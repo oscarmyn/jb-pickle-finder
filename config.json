@@ -1,279 +1,299 @@
 {
-  "days": 7,
-  "max_km": 35,
-  "center": [
-    1.4927,
-    103.7414
+ "days": 7,
+ "max_km": 35,
+ "center": [
+  1.4927,
+  103.7414
+ ],
+ "scan_every_min": 60,
+ "tournaments_every_hours": 4,
+ "reclub_hubs": [
+  "my/johor/johor-bahru",
+  "my/johor/iskandar-puteri",
+  "my/johor/masai",
+  "my/johor/gelang-patah",
+  "my/johor/skudai",
+  "my/johor/kulai"
+ ],
+ "regions": [
+  [
+   "bp",
+   [
+    "batu pahat"
+   ]
   ],
-  "scan_every_min": 60,
-  "tournaments_every_hours": 4,
-  "reclub_hubs": [
-    "my/johor/johor-bahru",
-    "my/johor/iskandar-puteri",
-    "my/johor/masai",
-    "my/johor/gelang-patah",
-    "my/johor/skudai",
-    "my/johor/kulai"
+  [
+   "kg",
+   [
+    "kluang",
+    "empire pickle"
+   ]
   ],
-  "regions": [
-    [
-      "bp",
-      [
-        "batu pahat"
-      ]
-    ],
-    [
-      "kg",
-      [
-        "kluang",
-        "empire pickle"
-      ]
-    ],
-    [
-      "ml",
-      [
-        "melaka",
-        "malacca"
-      ]
-    ],
-    [
-      "jo",
-      [
-        "muar",
-        "segamat",
-        "pontian",
-        "mersing",
-        "kluang district",
-        "tangkak",
-        "yong peng"
-      ]
-    ],
-    [
-      "jb",
-      [
-        "johor bahru",
-        "johor",
-        "masai",
-        "kulai",
-        "skudai",
-        "iskandar",
-        "permas",
-        "tebrau",
-        "gelang patah",
-        "nusajaya",
-        "kota tinggi",
-        "dewani",
-        "atp club",
-        "hawk shark",
-        "55 gatheround"
-      ]
-    ],
-    [
-      "pg",
-      [
-        "penang",
-        "pulau pinang",
-        "gurney",
-        "george town",
-        "bukit mertajam",
-        "pickle by the sea",
-        "butterworth",
-        "seberang perai",
-        "bukit jambul",
-        "bayan lepas",
-        "penang",
-        "pulau pinang"
-      ]
-    ],
-    [
-      "ph",
-      [
-        "pahang",
-        "kuantan",
-        "mentakab",
-        "temerloh"
-      ]
-    ],
-    [
-      "tr",
-      [
-        "terengganu"
-      ]
-    ],
-    [
-      "pr",
-      [
-        "perak",
-        "ipoh",
-        "taiping",
-        "teluk intan",
-        "manjung"
-      ]
-    ],
-    [
-      "ns",
-      [
-        "negeri sembilan",
-        "seremban",
-        "nilai",
-        "port dickson"
-      ]
-    ],
-    [
-      "kl",
-      [
-        "kuala lumpur",
-        "selangor",
-        "subang",
-        "petaling",
-        "shah alam",
-        "klang",
-        "kepong",
-        "ampang",
-        "balakong",
-        "kinrara",
-        "setia alam",
-        "damansara",
-        "usj",
-        "puchong",
-        "cheras",
-        "kajang",
-        "cyberjaya",
-        "putrajaya",
-        "empire city",
-        "hextar",
-        "midah",
-        "tomaz",
-        "9pickle",
-        "monsterball",
-        " pj",
-        "pj ",
-        "seri kembangan",
-        "sri kembangan",
-        "majlis bandaraya subang",
-        "kota damansara",
-        "sentul",
-        "bangsar",
-        "mont kiara",
-        "rawang",
-        "semenyih",
-        "bangi"
-      ]
-    ]
+  [
+   "ml",
+   [
+    "melaka",
+    "malacca"
+   ]
   ],
-  "afa_venues": [
-    {
-      "id": 290,
-      "n": "D Pickle Zone Johor Bahru",
-      "area": "Permas Jaya / Masai"
-    },
-    {
-      "id": 485,
-      "n": "Perling Pickleball",
-      "area": "Taman Perling"
-    },
-    {
-      "id": 462,
-      "n": "Play! at Dewani",
-      "area": "Kawasan Perindustrian Dewani"
-    },
-    {
-      "id": 395,
-      "n": "76 Pickle Hub",
-      "area": "Permas Jaya"
-    },
-    {
-      "id": 371,
-      "n": "KICKS - The Pickle Exchange",
-      "area": "Taman Gembira"
-    },
-    {
-      "id": 288,
-      "n": "Pickle Friends @ Lotus's Plentong",
-      "area": "Masai"
-    },
-    {
-      "id": 310,
-      "n": "Gotta' Bounce Sports & Social Club",
-      "area": "Tampoi"
-    },
-    {
-      "id": 438,
-      "n": "Pickle Madness",
-      "area": "Johor Bahru"
-    },
-    {
-      "id": 401,
-      "n": "Pickle Connection Nusa Bestari",
-      "area": "Nusa Bestari"
-    },
-    {
-      "id": 258,
-      "n": "Juzdink Pickleball",
-      "area": "Johor Bahru"
-    },
-    {
-      "id": 390,
-      "n": "YOLO Mansion",
-      "area": "Johor Bahru"
-    }
+  [
+   "jo",
+   [
+    "muar",
+    "segamat",
+    "pontian",
+    "mersing",
+    "kluang district",
+    "tangkak",
+    "yong peng"
+   ]
   ],
-  "goodplay_venues": [
-    {
-      "slug": "91-skudai-pickleball",
-      "n": "91 Pickleball Clubhouse Skudai",
-      "area": "Skudai",
-      "lat": 1.5223933,
-      "lng": 103.67779,
-      "am": [
-        "Shower",
-        "Free Parking"
-      ]
-    }
+  [
+   "jb",
+   [
+    "johor bahru",
+    "johor",
+    "masai",
+    "kulai",
+    "skudai",
+    "iskandar",
+    "permas",
+    "tebrau",
+    "gelang patah",
+    "nusajaya",
+    "kota tinggi",
+    "dewani",
+    "atp club",
+    "hawk shark",
+    "55 gatheround"
+   ]
   ],
-  "listed_venues": [
-    {
-      "id": "cs-educity",
-      "src": "Courtsite",
-      "n": "EduCity Sports Complex",
-      "area": "Iskandar Puteri",
-      "c": 12,
-      "pmin": 20,
-      "pmax": 45,
-      "lat": 1.439421,
-      "lng": 103.6133168,
-      "am": [
-        "Free Parking",
-        "Shower",
-        "Proshop",
-        "Food",
-        "Surau"
-      ],
-      "book": "https://www.courtsite.my/centre/EduCity%20Sports%20Complex/clzz6fwg80eyr07cd8vit8szg",
-      "note": "Courtsite asks for a quick human check before showing free slots, so live availability isn't shown here. Open, 8am to 1am daily; RM20/h 12pm to 5pm, RM35/h 8am to 12pm, RM45/h 5pm to 1am (Courtsite, checked 14 Dec 2026)."
-    }
+  [
+   "pg",
+   [
+    "penang",
+    "pulau pinang",
+    "gurney",
+    "george town",
+    "bukit mertajam",
+    "pickle by the sea",
+    "butterworth",
+    "seberang perai",
+    "bukit jambul",
+    "bayan lepas",
+    "penang",
+    "pulau pinang"
+   ]
   ],
-  "reclub_communities": {
-    "352": "jhr",
-    "265": "sg",
-    "248": "kl",
-    "375": "kl",
-    "572": "kl",
-    "350": "pg",
-    "362": "pr",
-    "371": "ml",
-    "372": "ns",
-    "373": "ph",
-    "369": "kd",
-    "370": "kt",
-    "374": "pl",
-    "376": "tr",
-    "377": "sb",
-    "378": "sw",
-    "379": "lb",
-    "1": "vn",
-    "238": "id",
-    "278": "th",
-    "300": "phl"
+  [
+   "ph",
+   [
+    "pahang",
+    "kuantan",
+    "mentakab",
+    "temerloh"
+   ]
+  ],
+  [
+   "tr",
+   [
+    "terengganu"
+   ]
+  ],
+  [
+   "pr",
+   [
+    "perak",
+    "ipoh",
+    "taiping",
+    "teluk intan",
+    "manjung"
+   ]
+  ],
+  [
+   "ns",
+   [
+    "negeri sembilan",
+    "seremban",
+    "nilai",
+    "port dickson"
+   ]
+  ],
+  [
+   "kl",
+   [
+    "kuala lumpur",
+    "selangor",
+    "subang",
+    "petaling",
+    "shah alam",
+    "klang",
+    "kepong",
+    "ampang",
+    "balakong",
+    "kinrara",
+    "setia alam",
+    "damansara",
+    "usj",
+    "puchong",
+    "cheras",
+    "kajang",
+    "cyberjaya",
+    "putrajaya",
+    "empire city",
+    "hextar",
+    "midah",
+    "tomaz",
+    "9pickle",
+    "monsterball",
+    " pj",
+    "pj ",
+    "seri kembangan",
+    "sri kembangan",
+    "majlis bandaraya subang",
+    "kota damansara",
+    "sentul",
+    "bangsar",
+    "mont kiara",
+    "rawang",
+    "semenyih",
+    "bangi"
+   ]
+  ]
+ ],
+ "afa_venues": [
+  {
+   "id": 290,
+   "n": "D Pickle Zone Johor Bahru",
+   "area": "Permas Jaya / Masai"
+  },
+  {
+   "id": 485,
+   "n": "Perling Pickleball",
+   "area": "Taman Perling"
+  },
+  {
+   "id": 462,
+   "n": "Play! at Dewani",
+   "area": "Kawasan Perindustrian Dewani"
+  },
+  {
+   "id": 395,
+   "n": "76 Pickle Hub",
+   "area": "Permas Jaya"
+  },
+  {
+   "id": 371,
+   "n": "KICKS - The Pickle Exchange",
+   "area": "Taman Gembira"
+  },
+  {
+   "id": 288,
+   "n": "Pickle Friends @ Lotus's Plentong",
+   "area": "Masai"
+  },
+  {
+   "id": 310,
+   "n": "Gotta' Bounce Sports & Social Club",
+   "area": "Tampoi"
+  },
+  {
+   "id": 438,
+   "n": "Pickle Madness",
+   "area": "Johor Bahru"
+  },
+  {
+   "id": 401,
+   "n": "Pickle Connection Nusa Bestari",
+   "area": "Nusa Bestari"
+  },
+  {
+   "id": 258,
+   "n": "Juzdink Pickleball",
+   "area": "Johor Bahru"
+  },
+  {
+   "id": 390,
+   "n": "YOLO Mansion",
+   "area": "Johor Bahru"
   }
+ ],
+ "goodplay_venues": [
+  {
+   "slug": "91-skudai-pickleball",
+   "n": "91 Pickleball Clubhouse Skudai",
+   "area": "Skudai",
+   "lat": 1.5223933,
+   "lng": 103.67779,
+   "am": [
+    "Shower",
+    "Free Parking"
+   ]
+  }
+ ],
+ "listed_venues": [
+  {
+   "id": "cs-educity",
+   "src": "Courtsite",
+   "n": "EduCity Sports Complex",
+   "area": "Iskandar Puteri",
+   "c": 12,
+   "pmin": 20,
+   "pmax": 45,
+   "lat": 1.439421,
+   "lng": 103.6133168,
+   "am": [
+    "Free Parking",
+    "Shower",
+    "Proshop",
+    "Food",
+    "Surau"
+   ],
+   "book": "https://www.courtsite.my/centre/EduCity%20Sports%20Complex/clzz6fwg80eyr07cd8vit8szg",
+   "note": "Courtsite asks for a quick human check before showing free slots, so live availability isn't shown here. Open, 8am to 1am daily; RM20/h 12pm to 5pm, RM35/h 8am to 12pm, RM45/h 5pm to 1am (Courtsite, checked 14 Dec 2026)."
+  },
+  {
+   "id": "cs-atp",
+   "src": "Courtsite",
+   "n": "ATP Club",
+   "area": "Masai",
+   "c": 12,
+   "pmin": 28,
+   "pmax": 80,
+   "lat": 1.5014819,
+   "lng": 103.84422,
+   "am": [
+    "Free Parking",
+    "Shower",
+    "Proshop",
+    "Food",
+    "Surau"
+   ],
+   "book": "https://www.courtsite.my/centre/ATP%20Club/cmbj4bwrq010t07d89mgxnnzo",
+   "note": "Courtsite asks for a quick human check before showing free slots, so live availability isn't shown here. 12 indoor courts, open 8am to 1am daily. Premium courts RM40/h weekdays 8am to 7pm, RM60/h weekday evenings and weekends; weekend happy hour RM28/h 8 to 11am and 3 to 6pm; tournament court RM50 to 70/h, show court RM60 to 80/h (atp-club.com, checked 15 Dec 2026). Walk-ins accepted."
+  }
+ ],
+ "reclub_communities": {
+  "352": "jhr",
+  "265": "sg",
+  "248": "kl",
+  "375": "kl",
+  "572": "kl",
+  "350": "pg",
+  "362": "pr",
+  "371": "ml",
+  "372": "ns",
+  "373": "ph",
+  "369": "kd",
+  "370": "kt",
+  "374": "pl",
+  "376": "tr",
+  "377": "sb",
+  "378": "sw",
+  "379": "lb",
+  "1": "vn",
+  "238": "id",
+  "278": "th",
+  "300": "phl"
+ }
 }
