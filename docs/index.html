@@ -341,13 +341,15 @@ const clubHue=n=>{let h=0;for(const ch of String(n||''))h=(h*31+ch.codePointAt(0
 const clubStyle=n=>`--ch:${clubHue(n)};--cc:light-dark(hsl(${clubHue(n)} 70% 55%),hsl(${clubHue(n)} 60% 50%))`;
 let FCLUBS=[];
 // Club ratings (checked reviews only) and the latest reviews per club, from Supabase
-let RATE={},REVS={};
+let RATE={},REVS={},HIST={};
 const RTAGS=['Well organised','Beginner friendly','Starts on time','Good value','Fun crowd','Competitive'];
-function loadRatings(){if(!SB_KEY)return;rpc('club_ratings',{}).then(L=>{RATE=Object.fromEntries((L||[]).map(x=>[x.club,x]));if(D)route()}).catch(()=>{})}
+function loadRatings(){if(!SB_KEY)return;rpc('club_ratings',{}).then(L=>{RATE=Object.fromEntries((L||[]).map(x=>[x.club,x]));if(D)route()}).catch(()=>{});
+ rpc('club_history',{days:30}).then(L=>{HIST=Object.fromEntries((L||[]).map(x=>[x.club,x]));if(D&&st.club)route()}).catch(()=>{})}
 function loadReviews(c){if(!SB_KEY||REVS[c])return;REVS[c]='…';rpc('club_reviews',{c}).then(L=>{REVS[c]=L||[];if(st.club===c)games()}).catch(()=>{REVS[c]=[]})}
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 function clubPanel(c){loadReviews(c);const R=RATE[c],V=Array.isArray(REVS[c])?REVS[c]:[];
  return `<div class="clubp"><div class="ctop"><span class="club" style="--ch:${clubHue(c)}">${esc(c)}</span>${R?`<span class="rt">★ ${Number(R.avg).toFixed(1)} <small>(${R.n} review${R.n>1?'s':''})</small></span>`:'<span class="rt"><small>No reviews yet</small></span>'}</div>
+ ${HIST[c]&&HIST[c].games>0?`<div class="sub" style="white-space:normal;margin-top:6px">📊 Last 30 days: <b>${HIST[c].games}</b> game${HIST[c].games>1?'s':''} · about <b>${Math.round(HIST[c].avg_joined)}</b> players each${HIST[c].avg_fill!=null?` · usually ${Math.round(HIST[c].avg_fill*100)}% full`:''}${HIST[c].avg_dupr!=null?` · middle DUPR ~${Number(HIST[c].avg_dupr).toFixed(1)}`:''}</div>`:''}
  ${R&&R.tags&&R.tags.length?`<div class="tg">${R.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
  <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubclear>Show all clubs</button></div>
  ${V.length?`<div class="rv">${V.slice(0,3).map(x=>`<p><span class="st">${starTxt(x.stars)}</span> ${x.comment?esc(x.comment):''} ${x.tags&&x.tags.length?`<small>· ${esc(x.tags.join(', '))}</small>`:''}<br><small>@${esc(x.username)}</small></p>`).join('')}</div>`:''}</div>`}

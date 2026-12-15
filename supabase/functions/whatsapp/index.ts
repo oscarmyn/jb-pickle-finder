@@ -255,7 +255,13 @@ const UNSURE = () => pick(["Hmm, I'm not sure what you mean 🤔", "Sorry, I did
   "\n\nI can help with:\n• *games tonight* / *beginner games tomorrow*\n• *courts 8pm tomorrow*\n• *who's playing DPZ 8pm*\n• *tournaments*\n\nOr type *menu* for buttons.";
 
 /* ---------- opinions: "is Tonton good to play?", "which game should I join tonight?" ---------- */
-let RATINGS = { at: 0, map: {} };
+let RATINGS = { at: 0, map: {} }, HISTORY = { at: 0, map: {} };
+async function clubHistory() {  // club totals for the last 30 days from game_history (public numbers)
+  if (Date.now() - HISTORY.at < 30 * 60e3) return HISTORY.map;
+  try { const r = await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/club_history', { method: 'POST', headers: { apikey: 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o', 'Content-Type': 'application/json' }, body: '{"days":30}' });
+    HISTORY = { at: Date.now(), map: r.ok ? Object.fromEntries((await r.json()).map((x) => [x.club, x])) : {} }; } catch (_) { HISTORY = { at: Date.now(), map: {} }; }
+  return HISTORY.map;
+}
 async function clubRatings() {  // checked club reviews (public numbers, read with the website's public key)
   if (Date.now() - RATINGS.at < 10 * 60e3) return RATINGS.map;
   try { const r = await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/club_ratings', { method: 'POST', headers: { apikey: 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o', 'Content-Type': 'application/json' }, body: '{}' });
@@ -264,12 +270,14 @@ async function clubRatings() {  // checked club reviews (public numbers, read wi
 }
 const perHour = (m) => m.f > 0 && m.du ? m.f / (m.du / 60) : m.f === 0 ? 0 : null;
 const mid = (v) => { v = v.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
-function vibe(games, rating) {
-  const fill = games.reduce((a, m) => a + playersOf(m).filter((p) => p.st === 1).length / (m.cap || 1), 0) / games.length;
+function vibe(games, rating, hist) {
+  // past turnout (last 30 days) when there's enough of it, otherwise how full the upcoming games are now
+  const fill = hist && hist.games >= 3 && hist.avg_fill != null ? Number(hist.avg_fill) : games.reduce((a, m) => a + playersOf(m).filter((p) => p.st === 1).length / (m.cap || 1), 0) / games.length;
   const lvl = mid(games.map(ratedMid)), ph = mid(games.map(perHour)), lines = [];
   lines.push(fill >= 0.8 ? `🔥 *Very popular*: their games are usually ${Math.round(fill * 100)}% full, so join early.` : fill >= 0.5 ? `👍 *Good turnout*: games are usually about ${Math.round(fill * 100)}% full, so there'll be people to play with.` : `🌱 *Usually has space*: games are about ${Math.round(fill * 100)}% full, so easy to get in.`);
   if (lvl != null) lines.push(lvl < 2.6 ? `🙂 *Friendly level*: middle DUPR about ${lvl.toFixed(2)}, good for newer players.` : lvl < 3.2 ? `💪 *Intermediate crowd*: middle DUPR about ${lvl.toFixed(2)}.` : `🔥 *Competitive*: middle DUPR about ${lvl.toFixed(2)}, bring your A game.`);
   if (ph != null) lines.push(ph === 0 ? '💸 *Free to join*.' : ph < 8 ? `💰 *Great value*: about RM${ph.toFixed(1)}/h (JB social games are usually RM8–12/h).` : ph <= 12 ? `💰 *Normal JB price*: about RM${ph.toFixed(1)}/h.` : `💰 *On the pricier side*: about RM${ph.toFixed(1)}/h, often coaching or premium courts.`);
+  if (hist && hist.games >= 2) lines.push(`📊 *Last 30 days*: ${hist.games} games, about ${Math.round(hist.avg_joined)} players each.`);
   if (rating) lines.push(`⭐ *Rated ${Number(rating.avg).toFixed(1)}/5* by ${rating.n} player${rating.n > 1 ? 's' : ''}${rating.tags && rating.tags.length ? ` (${rating.tags.slice(0, 2).join(', ').toLowerCase()})` : ''}.`);
   return { fill, lvl, ph, lines };
 }
@@ -290,9 +298,10 @@ export async function answerOpinion(q, D, now = Date.now()) {
   }
   const names = [...place], isClub = up.some((m) => names.includes(m.cl));
   const games = up.filter((m) => names.includes(m.cl) || names.includes(m.v) || (!isClub && venueFor(D, m.v) && names.includes(venueFor(D, m.v).n)));
-  const label = names[0], rating = isClub ? R[label] : null;
+  const H = await clubHistory();
+  const label = names[0], rating = isClub ? R[label] : null, hist = isClub ? H[label] : null;
   if (!games.length) return `I don't see any upcoming games by *${label}* this week, so I can't judge yet 🤔 ${rating ? `Players rate them ${Number(rating.avg).toFixed(1)}/5 though.` : ''}`;
-  const v = vibe(games, rating), open = games.filter((m) => playersOf(m).filter((p) => p.st === 1).length < m.cap && m.s > now / 1000).sort((a, b) => a.s - b.s);
+  const v = vibe(games, rating, hist), open = games.filter((m) => playersOf(m).filter((p) => p.st === 1).length < m.cap && m.s > now / 1000).sort((a, b) => a.s - b.s);
   const verdict = v.fill >= 0.7 && (!rating || rating.avg >= 3.5) ? pick(["Sounds like a good one to me! 😄", "Looks like a solid choice 👌", "I'd give it a go! 🏓"]) : v.fill < 0.35 ? pick(["It's on the quieter side, but that means easy to get a spot 😉", "Not the busiest, but a relaxed option 🙂"]) : pick(['Looks decent! 👍', 'Should be a fun session 😄']);
   const vn = !isClub ? venuesOf(D).find((x) => x.n === label) : null;
   return `*${label}*: ${verdict}\n\n${v.lines.join('\n')}` + (vn ? `\n🏟️ ${[vn.in && vn.out ? 'Indoor + outdoor' : vn.in ? 'Indoor' : vn.out ? 'Outdoor' : '', vn.air ? 'air-con' : '', (vn.am || []).slice(0, 3).join(', ').toLowerCase()].filter(Boolean).join(' · ')}` : '') +

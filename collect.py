@@ -8,6 +8,7 @@ Run every 15 minutes; each run picks how much to do (see pick_mode):
 Each source is collected separately: if one fails, the last good data for it is kept.
 """
 import asyncio, json, os, re, sys, time, datetime
+import urllib.request, urllib.parse, urllib.error
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -294,6 +295,51 @@ async def goodplay(ctx):
     return out
 
 
+def archive_started(prev_meets, now):
+    """Saves each game that has started since the last update to Supabase (game_history), using the last line-up seen
+    before it began. Needs SUPABASE_URL and SUPABASE_SERVICE_KEY; skips quietly without them or the table."""
+    url, key = os.environ.get('SUPABASE_URL', '').rstrip('/'), os.environ.get('SUPABASE_SERVICE_KEY', '')
+    if not (url and key):
+        return 'not set up'
+    done_path = os.path.join(STATE, 'archived.json')
+    done = load(done_path, {})
+    rows = []
+    for m in prev_meets:
+        if m['s'] > now or m['c'] in done:
+            continue
+        ps = []
+        for x in (m.get('p') or '').split('~'):
+            if not x:
+                continue
+            f = (x.split('|') + ['', '', '', '', ''])[:5]
+            name = 'Guest' if f[0].startswith('undefined') else f[0]
+            ps.append({'n': name, 'u': f[4] or None, 'd': float(f[2]) if f[2] else None, 'st': int(f[1] or 0)})
+        conf = [p for p in ps if p['st'] == 1]
+        ds = sorted(p['d'] for p in conf if p['d'] is not None)
+        rows.append({'code': m['c'], 'club': m.get('cl') or None, 'venue': m.get('v'), 'title': m.get('n', '')[:200],
+                     'starts_at': datetime.datetime.fromtimestamp(m['s'], datetime.timezone.utc).isoformat(), 'minutes': m.get('du'),
+                     'cap': m.get('cap'), 'fee': m.get('f'), 'joined': len(conf), 'waiting': len(ps) - len(conf),
+                     'dupr_mid': ds[(len(ds) - 1) // 2] if len(ds) >= 2 else None, 'players': ps})
+    if not rows:
+        return '0 new'
+    hdr = {'apikey': key, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal',
+           **({'Authorization': 'Bearer ' + key} if key.startswith('eyJ') else {})}
+    try:
+        req = urllib.request.Request(f'{url}/rest/v1/game_history?on_conflict=code', method='POST', data=json.dumps(rows).encode(), headers=hdr)
+        urllib.request.urlopen(req, timeout=60).read()
+        if now % 86400 < 1800:  # once a day: drop rows older than 12 months
+            old = datetime.datetime.fromtimestamp(now - 365 * 86400, datetime.timezone.utc).isoformat()
+            urllib.request.urlopen(urllib.request.Request(f'{url}/rest/v1/game_history?starts_at=lt.{urllib.parse.quote(old)}', method='DELETE', headers=hdr), timeout=60).read()
+    except urllib.error.HTTPError as e:
+        return f'failed {e.code} {e.read()[:120]!r}'
+    except Exception as e:
+        return f'failed {e!r}'[:150]
+    for x in rows:
+        done[x['code']] = now
+    save(done_path, {c: t for c, t in done.items() if now - t < 14 * 86400})
+    return f'{len(rows)} saved'
+
+
 async def main():
     now = int(time.time())
     runs = load(os.path.join(STATE, 'runs.json'), {})
@@ -308,7 +354,9 @@ async def main():
         ctx = await browser.new_context(user_agent=UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur', viewport={'width': 1200, 'height': 900})
         ctx.set_default_timeout(60000)
         try:
+            prev_meets = data['meets']
             data['meets'], done, fresh = await reclub(ctx, mode, data['meets'])
+            print('history:', archive_started(prev_meets, now))
             data['updated']['meets'] = int(time.time())
             data['players'] = merge_players(fresh, now)
             runs['live'] = now
