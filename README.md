@@ -62,3 +62,10 @@ Edit `docs/featured.json`. Each item pins a SportsSync tournament whose name con
   sends the ones that came true, once each. iPhone needs the Home Screen app (iOS 16.4+).
 - Settings: `SB_URL`, `SB_KEY` (the public anon key) and `VAPID` (public key) at the top of the alerts code in `docs/index.html`;
   repository secrets `SUPABASE_SERVICE_KEY` and `VAPID_PRIVATE_KEY` for the updater. The bell buttons stay hidden until `SB_KEY` is filled in.
+
+## Visitor and click counts
+
+`supabase/stats.sql` (run once in the SQL editor) adds an anonymous `events` table with `track` and `stats` functions.
+The site records visits, tabs opened and taps on Join on Reclub, Book, Directions, events, featured events, shares and alerts.
+Visitors carry a random code that changes every day; no names or IP addresses. Totals: `stats.html`.
+Add `?notrack` to the site address to browse without being counted (useful for yourself).
