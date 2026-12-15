@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-15 16:35';
+const VERSION = '2026-12-15 16:40';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -345,7 +345,7 @@ export async function answerCompare(list, D, now = Date.now()) {
     return { n, games, r: isClub ? R[n] : null, h: isClub ? H[n] : null, v: games.length ? vibe(games, isClub ? R[n] : null, isClub ? H[n] : null) : null }; }).filter((x) => x.v);
   if (rows.length < 2) return null;
   const short = (n) => n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim();
-  const line = (x) => `*${short(x.n)}*\n${x.v.fill != null ? `• 👥 ${Math.round(Number(x.h.avg_joined))} players per game on average\n• ${Math.round(x.v.fill * 100)}% full on average (last ${x.h.games} finished games)\n` : ''}• Level: ${x.v.lvl != null ? (x.v.lvl < 2.6 ? 'friendly' : x.v.lvl < 3.2 ? 'intermediate' : 'competitive') + `, avg DUPR ${x.v.lvl.toFixed(2)}` : 'not enough DUPRs yet'}\n• Price: ${x.v.ph == null ? 'see notes' : x.v.ph === 0 ? 'free' : `~RM${x.v.ph.toFixed(1)}/h`}\n• ${x.games.length} game${x.games.length > 1 ? 's' : ''} this week, ${x.v.total} players joined so far${x.r ? `\n• ⭐ ${Number(x.r.avg).toFixed(1)}/5 from ${x.r.n} players` : ''}`;
+  const line = (x) => `*${short(x.n)}*\n${x.v.fill != null ? `• 👥 ${Math.round(Number(x.h.avg_joined))} players per game on average (last ${x.h.games} finished games)\n• ${Math.round(x.v.fill * 100)}% full on average\n` : ''}• Level: ${x.v.lvl != null ? (x.v.lvl < 2.6 ? 'friendly' : x.v.lvl < 3.2 ? 'intermediate' : 'competitive') + `, avg DUPR ${x.v.lvl.toFixed(2)}` : 'not enough DUPRs yet'}\n• Price: ${x.v.ph == null ? 'see notes' : x.v.ph === 0 ? 'free' : `~RM${x.v.ph.toFixed(1)}/h`}\n• ${x.games.length} game${x.games.length > 1 ? 's' : ''} this week${x.r ? `\n• ⭐ ${Number(x.r.avg).toFixed(1)}/5 from ${x.r.n} players` : ''}`;
   const by = (f, dir = 1) => [...rows].filter((x) => f(x) != null).sort((a, b) => dir * (f(a) - f(b)))[0];
   const busy = by((x) => x.v.fill, -1), cheap = by((x) => x.v.ph), easy = by((x) => x.v.lvl), hard = by((x) => x.v.lvl, -1), rated = by((x) => x.r ? Number(x.r.avg) : null, -1);
   const tips = [];
