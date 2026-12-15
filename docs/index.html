@@ -282,10 +282,9 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  </form>
 </dialog>
 <dialog id="gimg">
- <h2>Share this game</h2>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Share this game</h2><button type="button" aria-label="Close" onclick="this.closest('dialog').close()" style="border:0;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer">×</button></div>
  <img id="gimgI" alt="Game card image" style="display:block;width:100%;max-width:360px;margin:0 auto 14px;border-radius:14px;box-shadow:0 4px 18px #0003">
- <button class="btn" style="width:100%;margin-bottom:8px" id="gimgS">Share image</button>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" id="gimgT">Send as text</button><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" id="gimgL">Copy link</button><a class="btn" style="flex:1;background:var(--soft);color:var(--ink);text-align:center" id="gimgD" download="jb-pickle-game.png">Save</a><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Close</button></div>
+ <button class="btn" style="width:100%" id="gimgS">Share</button><a id="gimgD" hidden download="jb-pickle-game.png"></a>
 </dialog>
 <dialog id="ios">
  <h2>Add Pickle JB to your Home Screen</h2>
@@ -403,9 +402,8 @@ async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canva
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
- const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent=can?'Share image':'Download image';D.style.display=can?'':'none';document.getElementById('gimgT').onclick=()=>shareGame(g.c);
- const L=document.getElementById('gimgL'),link=`https://reclub.co/m/${g.c}`;L.textContent='Copy link';L.onclick=async()=>{try{await navigator.clipboard.writeText(link);L.textContent='Copied ✓'}catch(_){prompt('Reclub link',link)}};
- S.onclick=()=>{if(can)navigator.share({files:[file],text:`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`}).catch(()=>{});else D.click()}}
+ const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent='Share';const link=`https://reclub.co/m/${g.c}`;
+ S.onclick=()=>{const text=`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`;if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
 // "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
 function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today()))return'';
  const now=Date.now()/1000,L=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.left>0&&g.lv!=='train').sort((a,b)=>b.joined-a.joined).slice(0,4);
