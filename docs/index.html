@@ -189,6 +189,16 @@ button{cursor:pointer}
 .fav{flex:none;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--mute);padding:4px;border-radius:8px}.fav.on{color:#e0245e}
 .club .hrt{color:#e0245e}
 .chip.mine[aria-pressed=true]{background:#e0245e;border-color:#e0245e}
+.clubp{margin:8px 0 4px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.clubp .ctop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.clubp .rt{font-size:14px;font-weight:700}.clubp .rt small{color:var(--mute);font-weight:500}
+.clubp .tg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.clubp .tg span{font-size:12px;background:var(--soft);border-radius:99px;padding:2px 9px}
+.clubp .bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.clubp .bt button{border:0;background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;cursor:pointer}
+.clubp .bt .btn.bell{flex-basis:auto;order:0;padding:8px 12px;font-size:13px}
+.clubp .rv{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}.clubp .rv p{margin:6px 0}.clubp .rv .st{color:#f5a623;letter-spacing:1px}.clubp .rv small{color:var(--mute)}
+.crate{color:#b97800;font-weight:700;margin-left:6px;font-size:12px}
+#rate form{display:grid;gap:12px}#rate label{font-size:13px;font-weight:600}#rate input,#rate textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.stars{display:flex;gap:4px}.stars button{border:0;background:none;font-size:30px;line-height:1;color:var(--line);cursor:pointer;padding:0}.stars button.on{color:#f5a623}
+.rtags{display:flex;flex-wrap:wrap;gap:6px}.rtags button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 11px;font-size:13px;cursor:pointer}.rtags button[aria-pressed=true]{background:var(--court);border-color:var(--court);color:#fff}
 .cal{flex:none;width:54px;border-radius:12px;background:var(--court);color:#fff;text-align:center;padding:6px 0;align-self:flex-start}
 .cal b{display:block;font:800 22px/1 Archivo,sans-serif}.cal span{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .e h3{font:600 15px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
@@ -253,6 +263,18 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <a href="#players" id="t-players"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 22v-5M28 22V7M36 22v-9"/></svg>Players</a>
 </nav>
 
+<dialog id="rate">
+ <h2 id="rateT">Rate this club</h2>
+ <form id="rateF">
+  <div><label>How was it?</label><div class="stars" id="rateS"></div></div>
+  <div><label>What stood out? (pick any)</label><div class="rtags" id="rateG"></div></div>
+  <div><label for="rateC">Comment (optional)</label><textarea id="rateC" rows="3" maxlength="400" placeholder="e.g. Well run, friendly crowd, starts on time"></textarea></div>
+  <div><label for="rateU">Your Reclub username</label><input id="rateU" autocomplete="username" placeholder="the part after reclub.co/players/@" required maxlength="40">
+   <p class="sub" style="white-space:normal;margin:6px 0 0">Only players who joined this club's games on Reclub in the last 30 days can review. Your review shows once we've checked that, usually within 15 minutes. One review per player; sending again updates it.</p></div>
+  <p class="sub" id="rateM" style="white-space:normal;margin:0"></p>
+  <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Cancel</button><button class="btn" style="flex:2" id="rateB">Send review</button></div>
+ </form>
+</dialog>
 <dialog id="ios">
  <h2>Add Pickle JB to your Home Screen</h2>
  <p class="sub" style="white-space:normal;margin-bottom:10px">It then opens full screen like an app. On iPhone, alerts also need this (iOS 16.4 or newer). It takes 10 seconds:</p>
@@ -315,6 +337,21 @@ const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 const clubHue=n=>{let h=0;for(const ch of String(n||''))h=(h*31+ch.codePointAt(0))>>>0;return h%360};
 const clubStyle=n=>`--ch:${clubHue(n)};--cc:light-dark(hsl(${clubHue(n)} 70% 55%),hsl(${clubHue(n)} 60% 50%))`;
 let FCLUBS=[];
+// Club ratings (checked reviews only) and the latest reviews per club, from Supabase
+let RATE={},REVS={};
+const RTAGS=['Well organised','Beginner friendly','Starts on time','Good value','Fun crowd','Competitive'];
+function loadRatings(){if(!SB_KEY)return;rpc('club_ratings',{}).then(L=>{RATE=Object.fromEntries((L||[]).map(x=>[x.club,x]));if(D)route()}).catch(()=>{})}
+function loadReviews(c){if(!SB_KEY||REVS[c])return;REVS[c]='…';rpc('club_reviews',{c}).then(L=>{REVS[c]=L||[];if(st.club===c)games()}).catch(()=>{REVS[c]=[]})}
+const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+function clubPanel(c){loadReviews(c);const R=RATE[c],V=Array.isArray(REVS[c])?REVS[c]:[];
+ return `<div class="clubp"><div class="ctop"><span class="club" style="--ch:${clubHue(c)}">${esc(c)}</span>${R?`<span class="rt">★ ${Number(R.avg).toFixed(1)} <small>(${R.n} review${R.n>1?'s':''})</small></span>`:'<span class="rt"><small>No reviews yet</small></span>'}</div>
+ ${R&&R.tags&&R.tags.length?`<div class="tg">${R.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
+ <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubclear>Show all clubs</button></div>
+ ${V.length?`<div class="rv">${V.slice(0,3).map(x=>`<p><span class="st">${starTxt(x.stars)}</span> ${x.comment?esc(x.comment):''} ${x.tags&&x.tags.length?`<small>· ${esc(x.tags.join(', '))}</small>`:''}<br><small>@${esc(x.username)}</small></p>`).join('')}</div>`:''}</div>`}
+let RATING={club:null,stars:0,tags:[]};
+function openRate(c){RATING={club:c,stars:0,tags:[]};$('rateT').textContent='Rate '+c;$('rateU').value=load('jbpf.un','');$('rateC').value='';$('rateM').textContent='';drawRate();$('rate').showModal()}
+function drawRate(){$('rateS').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-rs="${n}" class="${n<=RATING.stars?'on':''}" aria-label="${n} star${n>1?'s':''}">★</button>`).join('');
+ $('rateG').innerHTML=RTAGS.map(t=>`<button type="button" data-rt="${esc(t)}" aria-pressed="${RATING.tags.includes(t)}">${esc(t)}</button>`).join('')}
 // Favourite clubs and venues, kept on this phone only
 let FAV=load('jbpf.fav',{c:[],v:[]});
 const isFavC=n=>FAV.c.includes(n),isFavV=id=>FAV.v.includes(String(id));
@@ -377,6 +414,14 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)
  else if(/google\.[a-z.]+\/maps|maps\.app|waze\.com/.test(h))track('directions',a.closest('article')?.querySelector('h3')?.textContent?.trim());
  else if(/afa-sports|goodplay\.my|courtsite\.my/.test(h))track('book',a.closest('article')?.querySelector('h3')?.textContent?.trim()||h)},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-share]'))track('share',e.target.closest('[data-share]').dataset.share)},true);
+$('rateF').addEventListener('submit',async e=>{e.preventDefault();const u=$('rateU').value.trim().replace(/^@/,'');
+ if(!RATING.stars){$('rateM').textContent='Tap the stars to give a rating.';return}
+ if(!/^[A-Za-z0-9_.\- ]{2,40}$/.test(u)){$('rateM').textContent='Enter your Reclub username (letters, numbers, dots, dashes).';return}
+ $('rateB').disabled=true;$('rateM').textContent='Sending…';
+ try{await rpc('review_add',{p_club:RATING.club,p_username:u,p_stars:RATING.stars,p_tags:RATING.tags,p_comment:$('rateC').value});keep('jbpf.un',u);track('tab','review');
+  $('rateM').textContent=`Thanks! Your review shows once we've confirmed @${u} played with ${RATING.club} on Reclub, usually within 15 minutes.`;setTimeout(()=>$('rate').close(),3500)}
+ catch(err){$('rateM').textContent='Could not send it. Check the username and your connection, then try again.'}
+ $('rateB').disabled=false});
 let lastTab=null;
 /* ---------- install + alerts ---------- */
 // Alerts are kept in Supabase. The website key below can only call three functions that add, list or remove
@@ -411,7 +456,10 @@ async function toggleWatch(btn){
   else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id});track('alert',w.kind)}
   keep('jbpf.w',W);route()}
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
-document.addEventListener('click',e=>{const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
+document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');if(ra){e.preventDefault();openRate(ra.dataset.rate);return}
+ const rs=e.target.closest('[data-rs]');if(rs){RATING.stars=+rs.dataset.rs;drawRate();return}
+ const rt=e.target.closest('[data-rt]');if(rt){const t=rt.dataset.rt,i=RATING.tags.indexOf(t);i>=0?RATING.tags.splice(i,1):RATING.tags.length<4&&RATING.tags.push(t);drawRate();return}
+ const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
  const mc=e.target.closest('[data-mine]');if(mc){e.preventDefault();st.mine=!st.mine;games();return}
  const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareGame(sh.dataset.gshare);return}
  const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
@@ -427,7 +475,7 @@ function games(){
  const q=st.q.trim().toLowerCase();
  if(!FAV.c.length)st.mine=false;
  const base=G.filter(g=>(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q))&&(!st.spots||g.left>0)&&(!st.club||g.cl===st.club)&&(!st.mine||isFavC(g.cl)));
- if(st.club)$('fban').insertAdjacentHTML('beforeend',`<div class="clubbar"><span>Games by</span><span class="club" style="--ch:${clubHue(st.club)}">${esc(st.club)}</span><button data-favc="${esc(st.club)}">${isFavC(st.club)?'♥ In my clubs':'♡ Add to my clubs'}</button><button data-clubclear>Show all clubs</button></div>`);
+ if(st.club)$('fban').insertAdjacentHTML('beforeend',clubPanel(st.club));
  const inDay=g=>st.day==='all'||(st.day==='next'?true:g.day===st.day);
  $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,dLabel(k)])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
  $('lvls').innerHTML=(FAV.c.length?`<button class="chip mine" data-mine aria-pressed="${!!st.mine}">♥ My clubs<small>${G.filter(g=>isFavC(g.cl)&&inDay(g)).length}</small></button>`:'')+LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
@@ -457,7 +505,7 @@ function card(g){
  return `<article class="g${fit?' fit':''}${featClub(g.cl)?' fclub':''}" style="${clubStyle(g.cl)}">
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
-  <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${isFavC(g.cl)?'<span class="hrt">♥</span> ':''}${esc(g.cl)}</span></div>
+  <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${isFavC(g.cl)?'<span class="hrt">♥</span> ':''}${esc(g.cl)}</span>${RATE[g.cl]?`<span class="crate">★ ${Number(RATE[g.cl].avg).toFixed(1)}</span>`:''}</div>
   <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
@@ -655,7 +703,7 @@ route();
 // The newest data is on the repository's "site" branch; data.json beside this page is a fallback.
 const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
 const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-function refresh(){get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[],j.bot||null]);if(n!==JSON.stringify([FEAT,FCLUBS,BOT])){FEAT=j.items||[];FCLUBS=j.clubs||[];BOT=j.bot||null;if(D)route()}}).catch(()=>{});
+function refresh(){loadRatings();get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[],j.bot||null]);if(n!==JSON.stringify([FEAT,FCLUBS,BOT])){FEAT=j.items||[];FCLUBS=j.clubs||[];BOT=j.bot||null;if(D)route()}}).catch(()=>{});
  return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
 refresh().catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data. Check your connection and reopen the page.</p>`});
