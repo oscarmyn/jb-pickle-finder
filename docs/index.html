@@ -284,7 +284,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 <dialog id="gimg">
  <h2>Share this game</h2>
  <img id="gimgI" alt="Game card image" style="display:block;width:100%;max-width:360px;margin:0 auto 14px;border-radius:14px;box-shadow:0 4px 18px #0003">
- <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Close</button><a class="btn" style="flex:1;background:var(--soft);color:var(--ink);text-align:center" id="gimgD" download="jb-pickle-game.png">Save</a><button class="btn" style="flex:2" id="gimgS">Share image</button></div>
+ <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Close</button><a class="btn" style="flex:1;background:var(--soft);color:var(--ink);text-align:center" id="gimgD" download="jb-pickle-game.png">Save</a><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" id="gimgL">Copy link</button><button class="btn" style="flex:2" id="gimgS">Share image</button></div>
 </dialog>
 <dialog id="ios">
  <h2>Add Pickle JB to your Home Screen</h2>
@@ -394,7 +394,7 @@ async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canva
  y+=18;x.fillStyle='#c9d6f5';x.font=F(500,38);for(const l of wrapText(x,'📍 '+g.v,W-144,2)){x.fillText(l,72,y);y+=50}
  y+=40;const pct=g.cap?Math.min(1,g.joined/g.cap):0;x.fillStyle='#ffffff22';x.beginPath();x.roundRect(72,y,W-144,34,17);x.fill();x.fillStyle=pct>=1?'#ff8a7a':'#d7f23c';x.beginPath();x.roundRect(72,y,Math.max(34,(W-144)*pct),34,17);x.fill();
  y+=86;x.fillStyle='#fff';x.font=F(800,48,'Archivo');x.fillText(`${g.joined}/${g.cap} joined`,72,y);x.textAlign='right';x.fillStyle=g.left?'#d7f23c':'#ff8a7a';x.fillText(g.left?`${g.left} spot${g.left>1?'s':''} left`:'Full · waitlist',W-72,y);x.textAlign='left';
- y+=40;let px=72;x.font=F(600,34);for(const t of [g.f==null?'Fee in notes':g.f===0?'Free':'RM'+g.f,g.lv==='social'?null:LV[g.lv],g.avg!=null?'DUPR '+g.avg.toFixed(2):null].filter(Boolean)){const w=x.measureText(t).width+44;if(px+w>W-72)break;x.fillStyle='#ffffff1f';x.beginPath();x.roundRect(px,y,w,60,30);x.fill();x.fillStyle='#fff';x.fillText(t,px+22,y+42);px+=w+14}
+ y+=40;let px=72;x.font=F(600,34);for(const t of [g.f==null?'Fee in notes':g.f===0?'Free':'RM'+g.f,g.lv==='social'?null:LV[g.lv],g.avg!=null?'Avg DUPR '+g.avg.toFixed(2):null].filter(Boolean)){const w=x.measureText(t).width+44;if(px+w>W-72)break;x.fillStyle='#ffffff1f';x.beginPath();x.roundRect(px,y,w,60,30);x.fill();x.fillStyle='#fff';x.fillText(t,px+22,y+42);px+=w+14}
  const qr=await loadQR(),QS=250,qy=H-QS-110;x.fillStyle='#fff';x.beginPath();x.roundRect(72,qy,QS,QS,22);x.fill();
  if(qr){const q=qr(0,'M');q.addData('https://reclub.co/m/'+g.c);q.make();const n=q.getModuleCount(),cs=(QS-36)/n;x.fillStyle='#0b1f52';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(72+18+c*cs,qy+18+r*cs,cs+.5,cs+.5)}
  x.fillStyle='#fff';x.font=F(800,46,'Archivo');x.fillText(qr?'Scan to join':'Join on Reclub',72+QS+40,qy+100);x.fillStyle='#d7f23c';x.font=F(600,38);x.fillText('reclub.co/m/'+g.c,72+QS+40,qy+160);
@@ -403,7 +403,8 @@ async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canva
 async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
  const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent=can?'Share image':'Download';D.style.display=can?'':'none';
- S.onclick=()=>{if(can)navigator.share({files:[file],text:`🏓 Join: https://reclub.co/m/${g.c}`}).catch(()=>{});else D.click()}}
+ const L=document.getElementById('gimgL'),link=`https://reclub.co/m/${g.c}`;L.textContent='Copy link';L.onclick=async()=>{try{await navigator.clipboard.writeText(link);L.textContent='Copied ✓'}catch(_){prompt('Reclub link',link)}};
+ S.onclick=()=>{if(can)navigator.share({files:[file],text:`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`}).catch(()=>{});else D.click()}}
 // "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
 function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today()))return'';
  const now=Date.now()/1000,L=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.left>0&&g.lv!=='train').sort((a,b)=>b.joined-a.joined).slice(0,4);
