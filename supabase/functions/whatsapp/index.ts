@@ -51,7 +51,7 @@ const STOP = new Set(('pickle pickleball pickleballs club clubhouse house johor 
   'today tonight tomorrow tmr tmrw esok weekend morning afternoon evening night later now ' +
   'monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun ' +
   'beginner beginners newbie newbies novice intermediate inter advanced training drill coach free cheap any what which where when who ' +
-  'hour hours am pm slot slots book booking available spot spots need want find show me can there is are near after from').split(' '));
+  'by host hosted hosting organised organized club clubs group hour hours am pm slot slots book booking available spot spots need want find show me can there is are near after from').split(' '));
 const words = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 2 && !STOP.has(w) && !/^\d{1,2}(am|pm)?$/.test(w) || /^\d{2,3}$/.test(w) && w.length >= 2 && +w > 24);
 
 export function parse(text, now = Date.now()) {
@@ -63,6 +63,7 @@ export function parse(text, now = Date.now()) {
   const today = dayKey(now);
   if (/\b(tmr|tmrw|tomorrow|tomoro|esok|besok)\b/.test(t)) q.days = [addDays(today, 1)];
   else if (/\b(today|tonight|now|hari ini|malam ini|later)\b/.test(t)) q.days = [today];
+  else if (/\b(this|next|coming) week\b|\bthe week\b|\bminggu ini\b/.test(t)) { const start = /\bnext week\b/.test(t) ? addDays(today, (8 - myt(now).getUTCDay()) % 7 || 7) : today; q.days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(start, i)); }
   else if (/\bweekend\b/.test(t)) { const w = myt(now).getUTCDay(); const sat = addDays(today, (6 - w + 7) % 7); q.days = w === 0 ? [today] : [sat, addDays(sat, 1)]; }
   else {
     const dm = t.match(/\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day|nesday|sday|urday)?\b/);
@@ -77,9 +78,9 @@ export function parse(text, now = Date.now()) {
   // time
   const tm = t.match(/\b(?:after|from|lepas|at|@)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/) || t.match(/\b(?:after|from|lepas|at|@)\s*(\d{1,2})(?:[:.](\d{2}))?\b(?!\s*(?:court|h|hr|hour|jam|pax|people|player))/);
   if (tm && +tm[1] >= 1 && +tm[1] <= 12) { const ap = tm[3] || 'pm'; const h = (+tm[1] % 12) + (ap === 'pm' ? 12 : 0); q.from = h * 60 + (+tm[2] || 0); }  // no am/pm: evening (people play after work)
-  else if (/\bmorning|pagi\b/.test(t)) { q.from = 7 * 60; q.to = 12 * 60; }
-  else if (/\bafternoon|petang|lunch\b/.test(t)) { q.from = 12 * 60; q.to = 17 * 60; }
-  else if (/\bevening|night|tonight|malam\b/.test(t)) { q.from = 17 * 60; }
+  else if (/\b(morning|pagi)\b/.test(t)) { q.from = 7 * 60; q.to = 12 * 60; }
+  else if (/\b(afternoon|petang|lunch)\b/.test(t)) { q.from = 12 * 60; q.to = 17 * 60; }
+  else if (/\b(evening|night|tonight|malam)\b/.test(t)) { q.from = 17 * 60; q.night = true; }
   // level
   if (/no ?newbie|advanced|advance|pro\b|3\.5|4\.0/.test(t)) q.level = 'strong';
   else if (/beginner|newbie|new player|novice|first time|baru/.test(t)) q.level = 'begin';
@@ -103,7 +104,9 @@ function matchPlace(q, names) {
   const freq = {}; for (const n of names) for (const w of toks(n)) freq[w] = (freq[w] || 0) + 1;
   const used = q.words.filter((w) => freq[w] && freq[w] <= Math.max(3, names.length / 6));
   if (!used.length) return null;
-  const hit = new Set(names.filter((n) => toks(n).some((w) => used.includes(w))));
+  const score = (n) => toks(n).filter((w) => used.includes(w)).length;
+  const best = Math.max(...names.map(score));            // "kitchen nightmares" picks Kitchen Nightmares, not every "Kitchen" club
+  const hit = new Set(names.filter((n) => score(n) === best));
   hit.label = used.map((w) => w.length <= 4 && !/^\d+$/.test(w) && ini0(names, w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)).join(' ');
   function ini0(ns, w) { return ns.some((n) => ini(n)[0] === w); }
   return hit;
@@ -125,11 +128,12 @@ function joinedOf(m) { return (m.p || '').split('~').filter((p) => p.split('|')[
 
 export function answerGames(q, D, now = Date.now()) {
   const nowS = now / 1000;
-  const days = q.days || [dayKey(now)];
+  const place = matchPlace(q, [...new Set((D.meets || []).flatMap((m) => [m.v, m.cl]))]);
+  const days = q.days || (place ? [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(dayKey(now), i)) : [dayKey(now)]);  // a club or venue with no day: the coming week
   let G = (D.meets || []).filter((m) => m.s + 60 > nowS && days.includes(dayKey(m.s * 1000)))
     .map((m) => { const j = joinedOf(m); return { ...m, j, left: Math.max(0, m.cap - j), lv: levelOf(m), min: minOf(m.s) }; });
   // if nothing asked for a day and today has little left, include tomorrow
-  if (!q.days && G.filter((g) => g.left > 0).length < 3) {
+  if (!q.days && !place && G.filter((g) => g.left > 0).length < 3) {
     const tm = addDays(dayKey(now), 1); days.push(tm);
     G = G.concat((D.meets || []).filter((m) => dayKey(m.s * 1000) === tm).map((m) => { const j = joinedOf(m); return { ...m, j, left: Math.max(0, m.cap - j), lv: levelOf(m), min: minOf(m.s) }; }));
   }
@@ -137,13 +141,12 @@ export function answerGames(q, D, now = Date.now()) {
   const lvOk = { begin: ['begin', 'all', 'social'], inter: ['inter', 'all', 'social', 'nonew'], strong: ['nonew', 'inter'], train: ['train'], tourn: ['tourn'] }[q.level];
   if (lvOk) G = G.filter((g) => lvOk.includes(g.lv));
   else G = G.filter((g) => g.lv !== 'train' || /train|drill|coach/.test(q.text));
-  const place = matchPlace(q, [...new Set(G.flatMap((g) => [g.v, g.cl]))]);
   if (place) G = G.filter((g) => place.has(g.v) || place.has(g.cl));
   if (q.free) G = G.filter((g) => g.f === 0);
   const open = G.filter((g) => g.left > 0), full = G.length - open.length;
   open.sort((a, b) => (q.cheap ? ((a.f ?? 99) / (a.du || 120)) - ((b.f ?? 99) / (b.du || 120)) : 0) || a.s - b.s);
   const lvTxt = { begin: 'beginner-friendly ', inter: 'intermediate ', strong: 'no-newbie ', train: 'training ', tourn: 'tournament-style ' }[q.level] || '';
-  const when = days.map(fmtDay).join(' & ') + (q.from != null ? `, from ${fmtMin(q.from)}` : '');
+  const when = (days.length > 2 ? `${fmtDay(days[0])} – ${fmtDay(days[days.length - 1])}` : days.map(fmtDay).join(' & ')) + (q.from != null ? `, from ${fmtMin(q.from)}` : '');
   const where = place ? ` · ${place.label}` : '';
   if (!open.length) {
     return `No ${lvTxt}games with spots ${when}${where}.` + (full ? ` (${full} full game${full > 1 ? 's' : ''} found; you can join their waitlist on Reclub.)` : '') +
@@ -165,7 +168,7 @@ function freeAt(v, day, start, end) {
 
 export function answerCourts(q, D, now = Date.now()) {
   const day = (q.days || [dayKey(now)])[0], isToday = day === dayKey(now);
-  let from = q.from;
+  let from = q.night ? 20 * 60 : q.from;   // "court tonight" means a usual evening slot, not 5pm
   if (from == null) { const m = myt(now); from = isToday ? Math.max(8 * 60, Math.ceil((m.getUTCHours() * 60 + m.getUTCMinutes()) / 30) * 30) : 20 * 60; }
   from = Math.round(from / 30) * 30;
   const len = Math.round(q.hours * 2) * 30, need = q.need;
