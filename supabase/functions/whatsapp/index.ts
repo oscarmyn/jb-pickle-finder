@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-15 16:00';
+const VERSION = '2026-12-15 16:10';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -624,21 +624,22 @@ export function faq(text) {
   if (/paddle/.test(t)) return "For starting out, a mid-weight (7.6–8.2 oz) polymer-core paddle with a 16mm core is forgiving and comfy 👌 Many JB players start with something around RM150–400. Try friends' paddles at a social game before buying!";
   return null;
 }
+let AI_ERR = '';
 export async function askAI(text, D, now = Date.now()) {
   const key = env('GEMINI_API_KEY'); if (!key) return null;
-  const model = env('GEMINI_MODEL') || 'gemini-flash-latest';
+  const model = env('GEMINI_MODEL') || 'gemini-flash-lite-latest';   // the fast, free one
   try {
-    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 9000);
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: ac.signal,
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM + '\n\nDATA:\n' + aiDigest(D, now) }] },
         contents: [{ role: 'user', parts: [{ text: String(text).slice(0, 500) }] }],
         generationConfig: { temperature: 0.7, maxOutputTokens: 400, thinkingConfig: { thinkingBudget: 0 } } }) });
     clearTimeout(to);
-    if (!r.ok) { console.error('gemini', r.status, (await r.text()).slice(0, 200)); return null; }
+    if (!r.ok) { AI_ERR = `error ${r.status}: ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`; console.error('gemini', AI_ERR); return null; }
     const j = await r.json(), out = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
     return out ? out.replace(/^#+\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '*$1*').slice(0, 1500) : null;
-  } catch (e) { console.error('gemini', String(e)); return null; }
+  } catch (e) { AI_ERR = String(e).slice(0, 120); console.error('gemini', AI_ERR); return null; }
 }
 
 /* ---------- "watch" a full game ---------- */
@@ -750,10 +751,9 @@ async function count(from, kind) {  // anonymous usage count in the stats table:
 if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   const u = new URL(req.url);
   if (req.method === 'GET' && u.searchParams.has('check')) {  // health check: version and whether Gemini answers (no secrets shown)
-    let gemini = 'no key';
-    if (env('GEMINI_API_KEY')) { try { const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env('GEMINI_MODEL') || 'gemini-flash-latest'}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, body: JSON.stringify({ contents: [{ parts: [{ text: 'Say OK' }] }], generationConfig: { maxOutputTokens: 5 } }) });
-      gemini = r.ok ? 'ok' : `error ${r.status}: ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`; } catch (e) { gemini = 'error ' + String(e).slice(0, 100); } }
-    return new Response(JSON.stringify({ version: VERSION, gemini }), { headers: { 'Content-Type': 'application/json' } });
+    let gemini = 'no key', ms = null;
+    if (env('GEMINI_API_KEY')) { const t = Date.now(); const out = await askAI('can i volley in the kitchen? one line', await getData(), Date.now()); ms = Date.now() - t; gemini = out ? 'ok: ' + out.slice(0, 120) : AI_ERR || 'no answer'; }
+    return new Response(JSON.stringify({ version: VERSION, gemini, ms, model: env('GEMINI_MODEL') || 'gemini-flash-lite-latest' }), { headers: { 'Content-Type': 'application/json' } });
   }
   if (req.method === 'GET') {  // Meta checks the webhook address once when you save it
     const ok = u.searchParams.get('hub.mode') === 'subscribe' && u.searchParams.get('hub.verify_token') === env('WA_VERIFY_TOKEN') && env('WA_VERIFY_TOKEN');
@@ -771,7 +771,8 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
     return { ...m, _phone: c.value?.metadata?.phone_number_id, _who: who };
   })));
   if (!msgs.length) await note('no-message-in-webhook');
-  for (const m of msgs) {
+  // Reply in the background and tell Meta "ok" straight away, so a slow answer (Gemini) never makes Meta resend the message
+  const work = (async () => { for (const m of msgs) {
     if (!m._who) continue;
     const id = m.type === 'interactive' ? (m.interactive?.button_reply?.id || m.interactive?.list_reply?.id || '') : '';
     let text = m.type === 'text' ? m.text?.body : m.type === 'button' ? m.button?.text : id.startsWith('q:') ? id.slice(2) : null;
@@ -793,6 +794,8 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
       else if (r.q.kind === 'watch') await send(m._who, await watch(m._who, m._phone, r.q.text, await getData()), m._phone);
       else await send(m._who, r.reply, m._phone);
     } catch (e) { console.error(e); await note('error'); await send(m._who, `Sorry, I couldn't read the latest games just now. Try again in a minute, or see ${SITE}`, m._phone); }
-  }
+  } })();
+  const ER = globalThis.EdgeRuntime;
+  if (ER && ER.waitUntil) ER.waitUntil(work); else await work;
   return new Response('ok');
 });
