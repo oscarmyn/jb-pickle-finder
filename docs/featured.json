@@ -12,6 +12,6 @@
   "_how_bot": "WhatsApp bot. Set live to true once Meta has approved the number; until then the bot card only shows with ?bot at the end of the site address.",
   "bot": {
     "number": "15559111712",
-    "live": false
+    "live": true
   }
 }
