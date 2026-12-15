@@ -111,7 +111,7 @@ async function render(D){
   <div class="btns"><button class="btn" id="copy">Copy text</button><a class="btn alt" id="wa" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a></div></div>
  <div class="card"><h2>Picture</h2><img id="img" alt="This week in JB pickleball summary image"><div class="btns"><button class="btn" id="share" hidden>Share image</button><a class="btn alt" id="dl" download="jb-pickleball-this-week.png">Save image</a></div></div>
  <div class="card"><h2>🔥 Busiest games</h2><ol>${w.busiest.map(li).join('')}</ol></div>
- <div class="card"><h2>👑 Most active clubs</h2><ol>${w.topClubs.map(c=>`<li>${esc(c.n)}<small>${c.games} game${c.games>1?'s':''} · ${c.j} players joined · ${Math.round(c.j/c.cap*100)}% full on average</small></li>`).join('')}</ol></div>
+ <div class="card"><h2>👑 Most active clubs</h2><ol>${w.topClubs.map(c=>`<li>${esc(c.n)}<small>${c.games} game${c.games>1?'s':''} · ${c.j} players joined</small></li>`).join('')}</ol></div>
  ${w.beginners.length?`<div class="card"><h2>🌱 Beginner-friendly</h2><ol>${w.beginners.map(li).join('')}</ol></div>`:''}
  ${w.comps.length?`<div class="card"><h2>🏆 Coming up in Johor</h2><ol>${w.comps.map(c=>`<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.n)}</a><small>${esc(fmtDay(c.day||dayKey(c.s)))} · ${esc(c.v||'')}</small></li>`).join('')}</ol></div>`:''}
  <p class="mute">Games from Reclub (training sessions left out). Weather forecast: MET Malaysia (data.gov.my, CC BY 4.0).</p>`;

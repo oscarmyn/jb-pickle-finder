@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-15 16:10';
+const VERSION = '2026-12-15 16:20';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -280,15 +280,18 @@ async function clubRatings() {  // checked club reviews (public numbers, read wi
 const perHour = (m) => m.f > 0 && m.du ? m.f / (m.du / 60) : m.f === 0 ? 0 : null;
 const mid = (v) => { v = v.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
 function vibe(games, rating, hist) {
-  // past turnout (last 30 days) when there's enough of it, otherwise how full the upcoming games are now
-  const fill = hist && hist.games >= 3 && hist.avg_fill != null ? Number(hist.avg_fill) : games.reduce((a, m) => a + playersOf(m).filter((p) => p.st === 1).length / (m.cap || 1), 0) / games.length;
-  const lvl = mid(games.map(ratedMid)), ph = mid(games.map(perHour)), lines = [];
-  lines.push(fill >= 0.8 ? `🔥 *Very popular*: their games are usually ${Math.round(fill * 100)}% full, so join early.` : fill >= 0.5 ? `👍 *Good turnout*: games are usually about ${Math.round(fill * 100)}% full, so there'll be people to play with.` : `🌱 *Usually has space*: games are about ${Math.round(fill * 100)}% full, so easy to get in.`);
-  if (lvl != null) lines.push(lvl < 2.6 ? `🙂 *Friendly level*: middle DUPR about ${lvl.toFixed(2)}, good for newer players.` : lvl < 3.2 ? `💪 *Intermediate crowd*: middle DUPR about ${lvl.toFixed(2)}.` : `🔥 *Competitive*: middle DUPR about ${lvl.toFixed(2)}, bring your A game.`);
+  // Turnout only from FINISHED games (game_history, last 30 days): a game still filling up says nothing yet
+  const fill = hist && hist.games >= 2 && hist.avg_fill != null ? Number(hist.avg_fill) : null;
+  const ds = games.flatMap((m) => playersOf(m).filter((p) => p.st === 1 && p.d != null).map((p) => p.d));
+  const lvl = ds.length >= 3 ? ds.reduce((a, b) => a + b, 0) / ds.length : null, nRated = ds.length;
+  const ph = mid(games.map(perHour)), lines = [];
+  lines.push(fill == null ? `📊 *Turnout*: not enough finished games tracked yet to say (I only count games that have already been played).`
+    : fill >= 0.8 ? `🔥 *Very popular*: their last ${hist.games} games were ${Math.round(fill * 100)}% full on average, so join early.` : fill >= 0.5 ? `👍 *Good turnout*: their last ${hist.games} games were about ${Math.round(fill * 100)}% full.` : `🌱 *Usually has space*: their last ${hist.games} games were about ${Math.round(fill * 100)}% full, so easy to get in.`);
+  if (lvl != null) lines.push(lvl < 2.6 ? `🙂 *Friendly level*: average DUPR ${lvl.toFixed(2)} (${nRated} rated players), good for newer players.` : lvl < 3.2 ? `💪 *Intermediate crowd*: average DUPR ${lvl.toFixed(2)} (${nRated} rated players).` : `🔥 *Competitive*: average DUPR ${lvl.toFixed(2)} (${nRated} rated players), bring your A game.`);
   if (ph != null) lines.push(ph === 0 ? '💸 *Free to join*.' : ph < 8 ? `💰 *Great value*: about RM${ph.toFixed(1)}/h (JB social games are usually RM8–12/h).` : ph <= 12 ? `💰 *Normal JB price*: about RM${ph.toFixed(1)}/h.` : `💰 *On the pricier side*: about RM${ph.toFixed(1)}/h, often coaching or premium courts.`);
   if (hist && hist.games >= 2) lines.push(`📊 *Last 30 days*: ${hist.games} games, about ${Math.round(hist.avg_joined)} players each.`);
   if (rating) lines.push(`⭐ *Rated ${Number(rating.avg).toFixed(1)}/5* by ${rating.n} player${rating.n > 1 ? 's' : ''}${rating.tags && rating.tags.length ? ` (${rating.tags.slice(0, 2).join(', ').toLowerCase()})` : ''}.`);
-  return { fill, lvl, ph, lines };
+  return { fill, lvl, nRated, ph, lines };
 }
 export async function answerOpinion(q, D, now = Date.now()) {
   const up = (D.meets || []).filter((m) => m.s + 600 > now / 1000);
@@ -314,7 +317,7 @@ export async function answerOpinion(q, D, now = Date.now()) {
   const label = names[0], rating = isClub ? R[label] : null, hist = isClub ? H[label] : null;
   if (!games.length) return `I don't see any upcoming games by *${label}* this week, so I can't judge yet 🤔 ${rating ? `Players rate them ${Number(rating.avg).toFixed(1)}/5 though.` : ''}`;
   const v = vibe(games, rating, hist), open = games.filter((m) => playersOf(m).filter((p) => p.st === 1).length < m.cap && m.s > now / 1000).sort((a, b) => a.s - b.s);
-  const verdict = v.fill >= 0.7 && (!rating || rating.avg >= 3.5) ? pick(["Sounds like a good one to me! 😄", "Looks like a solid choice 👌", "I'd give it a go! 🏓"]) : v.fill < 0.35 ? pick(["It's on the quieter side, but that means easy to get a spot 😉", "Not the busiest, but a relaxed option 🙂"]) : pick(['Looks decent! 👍', 'Should be a fun session 😄']);
+  const verdict = v.fill == null ? pick(['Looks decent! 👍', 'Should be a fun session 😄', 'Worth a try! 🏓']) : v.fill >= 0.7 && (!rating || rating.avg >= 3.5) ? pick(["Sounds like a good one to me! 😄", "Looks like a solid choice 👌", "I'd give it a go! 🏓"]) : v.fill < 0.35 ? pick(["It's on the quieter side, but that means easy to get a spot 😉", "Not the busiest, but a relaxed option 🙂"]) : pick(['Looks decent! 👍', 'Should be a fun session 😄']);
   const vn = !isClub ? venuesOf(D).find((x) => x.n === label) : null;
   return `*${short(label)}*: ${verdict}\n\n${v.lines.join('\n')}` + (vn ? `\n🏟️ ${[vn.in && vn.out ? 'Indoor + outdoor' : vn.in ? 'Indoor' : vn.out ? 'Outdoor' : '', vn.air ? 'air-con' : '', (vn.am || []).slice(0, 3).join(', ').toLowerCase()].filter(Boolean).join(' · ')}` : '') +
     `\n\n📅 ${games.length} game${games.length > 1 ? 's' : ''} this week` + (open.length ? `. Next one with spots:\n*${fmtDay(dayKey(open[0].s * 1000))} ${fmtMin(minOf(open[0].s))}* ${open[0].n.replace(/\s+/g, ' ').trim().slice(0, 50)} (${playersOf(open[0]).filter((p) => p.st === 1).length}/${open[0].cap})\nreclub.co/m/${open[0].c}` : ', but all are full right now. Reply *watch* + a game code and I\'ll tell you if a spot opens.') +
@@ -342,15 +345,15 @@ export async function answerCompare(list, D, now = Date.now()) {
     return { n, games, r: isClub ? R[n] : null, h: isClub ? H[n] : null, v: games.length ? vibe(games, isClub ? R[n] : null, isClub ? H[n] : null) : null }; }).filter((x) => x.v);
   if (rows.length < 2) return null;
   const short = (n) => n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim();
-  const line = (x) => `*${short(x.n)}*\n• ${Math.round(x.v.fill * 100)}% full on average${x.h && x.h.games >= 2 ? ` (${x.h.games} games last month)` : ''}\n• Level: ${x.v.lvl != null ? `DUPR ~${x.v.lvl.toFixed(2)} ` + (x.v.lvl < 2.6 ? '(friendly)' : x.v.lvl < 3.2 ? '(intermediate)' : '(competitive)') : 'not enough DUPRs yet'}\n• Price: ${x.v.ph == null ? 'see notes' : x.v.ph === 0 ? 'free' : `~RM${x.v.ph.toFixed(1)}/h`}\n• ${x.games.length} game${x.games.length > 1 ? 's' : ''} this week${x.r ? `\n• ⭐ ${Number(x.r.avg).toFixed(1)}/5 from ${x.r.n} players` : ''}`;
+  const line = (x) => `*${short(x.n)}*\n• ${x.v.fill != null ? `${Math.round(x.v.fill * 100)}% full on average (last ${x.h.games} finished games)` : 'Turnout: not enough finished games tracked yet'}\n• Level: ${x.v.lvl != null ? (x.v.lvl < 2.6 ? 'friendly' : x.v.lvl < 3.2 ? 'intermediate' : 'competitive') + `, avg DUPR ${x.v.lvl.toFixed(2)} (${x.v.nRated} rated players)` : 'not enough DUPRs yet'}\n• Price: ${x.v.ph == null ? 'see notes' : x.v.ph === 0 ? 'free' : `~RM${x.v.ph.toFixed(1)}/h`}\n• ${x.games.length} game${x.games.length > 1 ? 's' : ''} this week${x.r ? `\n• ⭐ ${Number(x.r.avg).toFixed(1)}/5 from ${x.r.n} players` : ''}`;
   const by = (f, dir = 1) => [...rows].filter((x) => f(x) != null).sort((a, b) => dir * (f(a) - f(b)))[0];
   const busy = by((x) => x.v.fill, -1), cheap = by((x) => x.v.ph), easy = by((x) => x.v.lvl), hard = by((x) => x.v.lvl, -1), rated = by((x) => x.r ? Number(x.r.avg) : null, -1);
   const tips = [];
-  if (busy) tips.push(`🔥 Want a buzzing session? *${short(busy.n)}* (busier).`);
-  if (easy && hard && easy !== hard) tips.push(`🙂 Newer or casual player? *${short(easy.n)}* (friendlier level).\n💪 Want a tougher game? *${short(hard.n)}*.`);
+  if (busy && rows.filter((x) => x.v.fill != null).length >= 2) tips.push(`🔥 Want a buzzing session? *${short(busy.n)}* (busier).`);
+  if (easy && hard && easy !== hard && hard.v.lvl - easy.v.lvl >= 0.15) tips.push(`🙂 Newer or casual player? *${short(easy.n)}* (friendlier level).\n💪 Want a tougher game? *${short(hard.n)}*.`);
   if (cheap && rows.some((x) => x.v.ph != null && x.v.ph !== cheap.v.ph)) tips.push(`💰 On a budget? *${short(cheap.n)}* (cheaper per hour).`);
   if (rated) tips.push(`⭐ Best reviewed: *${short(rated.n)}*.`);
-  return pick(["Ooh, good matchup! Here's how they stack up 🥊", "Let's compare 👇", "Both are popular picks. Here's the difference:"]) + '\n\n' + rows.map(line).join('\n\n') +
+  return pick(["Ooh, good matchup! Here's how they stack up 🥊", "Let's compare 👇", "Here's how they compare:"]) + '\n\n' + rows.map(line).join('\n\n') +
     `\n\n*My take:*\n${tips.join('\n')}\n\nHonestly, it depends what you're after. Reply with a name to see their games.`;
 }
 
@@ -599,6 +602,7 @@ const AI_SYSTEM = `You are "JB Pickle Finder", a friendly WhatsApp bot for pickl
 Reply like a lively local friend: warm, short (max ~8 lines), a few emojis, WhatsApp formatting (*bold*, _italic_), no markdown headings or tables.
 Reply in the language the person used (English, Malay, Chinese or a mix).
 Use ONLY the DATA below for facts about games, clubs, courts, prices, tournaments and weather. Never invent games, clubs, times, prices or links. When you mention a game, include its link as reclub.co/m/CODE.
+Never judge how popular a club is from how full its upcoming games are (they are still filling up); only say games are filling fast or full.
 Give a real opinion with a reason when asked (e.g. busiest, friendliest level, cheapest), but be fair to clubs; never say a club is bad.
 General pickleball questions (rules, scoring, DUPR, kitchen, paddles, tips) you may answer from general knowledge, briefly.
 For anything unrelated to pickleball, reply in one friendly line and steer back to pickleball.
