@@ -85,3 +85,11 @@ card on Games, a line on Courts and a footer link, plus a printable QR poster (`
 
 `.github/workflows/watchdog.yml` runs hourly from 8am to midnight (Malaysia time). If the data is more than 45 minutes old and no
 update is running, it starts the updater; if the data is more than 90 minutes old it fails, so GitHub emails the repository owner.
+
+## How the WhatsApp bot talks (keep this for every change)
+
+- Sound like a friendly local player, not a database: short, warm, a little playful, emojis used lightly (one or two per message).
+- Answer the actual question first. Opinion questions ("is X good?", "which should I join?") get an opinion with reasons, not a raw list.
+- Never reply with nothing useful: if unsure, say so kindly and suggest two or three things to try.
+- Reply to chit-chat (thanks, hello, how are you, jokes, complaints) like a person, in the language used (English, Malay, Chinese).
+- Keep lists short (top 3 to 8) and point to the website or Reclub for the full list.
