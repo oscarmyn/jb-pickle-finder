@@ -102,6 +102,26 @@ def whatsapp_watches(data, now):
     return f'{len(rows)} waiting, {sent} sent, {dropped} ended'
 
 
+def verify_reviews(now):
+    """Shows a club review once its Reclub username has joined one of that club's games in the last 30 days
+    (state/club_players.json, kept by collect.py); reviews that can't be checked within 2 days are removed."""
+    try:
+        rows = api('GET', 'reviews?verified=eq.false&select=id,club,username,created_at&limit=1000') or []
+    except Exception:
+        return 'not set up'
+    try:
+        cp = json.load(open(os.path.join('state', 'club_players.json')))
+    except Exception:
+        cp = {}
+    ok = gone = 0
+    for rv in rows:
+        if rv['username'].lower() in cp.get(rv['club'], {}):
+            api('PATCH', f"reviews?id=eq.{rv['id']}", {'verified': True}); ok += 1
+        elif now - dt.datetime.fromisoformat(rv['created_at'].replace('Z', '+00:00')).timestamp() > 2 * 86400:
+            api('DELETE', f"reviews?id=eq.{rv['id']}"); gone += 1
+    return f'{len(rows)} to check, {ok} shown, {gone} removed'
+
+
 def main():
     if not (URL and KEY and VAPID):
         status(ok=False, note='not set up: missing ' + ', '.join(n for n, v in
@@ -109,6 +129,23 @@ def main():
         print('alerts: not set up yet, skipping')
         return
     from pywebpush import webpush, WebPushException
+    counts = {'sent': 0, 'dead': 0}
+
+    def push(w, msg, keep=False):
+        """Sends one notification; a one-off alert is then marked as sent, a club follow stays on."""
+        sub = w.get('push_subs') or {}
+        try:
+            webpush({'endpoint': sub['endpoint'], 'keys': {'p256dh': sub['p256dh'], 'auth': sub['auth']}},
+                    json.dumps(msg), vapid_private_key=VAPID, vapid_claims={'sub': SITE.rstrip('/')}, ttl=3600)
+            if not keep:
+                api('PATCH', f"watches?id=eq.{w['id']}", {'sent_at': dt.datetime.now(dt.timezone.utc).isoformat()})
+            counts['sent'] += 1
+        except WebPushException as e:
+            code = getattr(e.response, 'status_code', None)
+            if code in (404, 410):  # the phone unsubscribed or the app was removed
+                api('DELETE', f"push_subs?endpoint=eq.{urllib.parse.quote(sub['endpoint'], safe='')}"); counts['dead'] += 1
+            else:
+                print('alerts: push failed', code, str(e)[:200])
 
     data = json.load(open('docs/data.json'))
     games = {m['c']: m for m in data.get('meets', [])}
@@ -117,9 +154,27 @@ def main():
     today = dt.datetime.now(MYT).date().isoformat()
 
     watches = api('GET', 'watches?sent_at=is.null&select=*,push_subs(endpoint,p256dh,auth)&limit=5000') or []
+    # new games per club since the last check (state/club_seen.json); a club seen for the first time counts nothing as new
+    seen_path = os.path.join('state', 'club_seen.json')
+    try:
+        seen = json.load(open(seen_path))
+    except Exception:
+        seen = None
+    by_club = {}
+    for m in data.get('meets', []):
+        if m.get('cl'):
+            by_club.setdefault(m['cl'], []).append(m)
+    new_by_club = {c: [m for m in ms if m['c'] not in set(seen.get(c, []))] if seen is not None and c in seen else [] for c, ms in by_club.items()}
     sent = gone = dead = 0
     for w in watches:
         msg = None
+        if w['kind'] == 'club':  # follows a club: one notification per new game, the alert stays on
+            for g in sorted(new_by_club.get(w['target'], []), key=lambda m: m['s'])[:3]:
+                when = dt.datetime.fromtimestamp(g['s'], MYT)
+                joined = sum(1 for p in (g.get('p') or '').split('~') if p.split('|')[1:2] == ['1'])
+                push(w, {'title': f"New game by {w['target']}", 'body': f"{g['n'].strip()[:70]}\n{when:%a %-d %b}, {hm(when.hour * 60 + when.minute)} at {g['v']} · {joined}/{g['cap']} joined",
+                          'url': f"https://reclub.co/m/{g['c']}", 'tag': f"n-{g['c']}"}, keep=True)
+            continue
         if w['kind'] == 'game':
             g = games.get(w['target'])
             if not g or g['s'] <= now:
@@ -143,23 +198,14 @@ def main():
                 msg = {'title': f"Court available: {v['n']}",
                        'body': f"{n} court{'s' if n > 1 else ''} available {d:%a %-d %b}, {hm(w['start_min'])}–{hm(w['end_min'])}. Tap to book on {v.get('src', 'AFA')}.",
                        'url': v.get('book') or SITE, 'tag': f"c-{v['id']}-{day}-{w['start_min']}"}
-        if not msg:
-            continue
-        sub = w.get('push_subs') or {}
-        try:
-            webpush({'endpoint': sub['endpoint'], 'keys': {'p256dh': sub['p256dh'], 'auth': sub['auth']}},
-                    json.dumps(msg), vapid_private_key=VAPID, vapid_claims={'sub': SITE.rstrip('/')}, ttl=3600)
-            api('PATCH', f"watches?id=eq.{w['id']}", {'sent_at': dt.datetime.now(dt.timezone.utc).isoformat()})
-            sent += 1
-        except WebPushException as e:
-            code = getattr(e.response, 'status_code', None)
-            if code in (404, 410):  # the phone unsubscribed or the app was removed
-                api('DELETE', f"push_subs?endpoint=eq.{urllib.parse.quote(sub['endpoint'], safe='')}"); dead += 1
-            else:
-                print('alerts: push failed', code, str(e)[:200])
+        if msg:
+            push(w, msg)
+    json.dump({c: [m['c'] for m in ms] for c, ms in by_club.items()}, open(seen_path, 'w'))
     wa = whatsapp_watches(data, now)
-    status(ok=True, waiting=len(watches) - sent - gone, sent=sent, expired=gone, phones_gone=dead, whatsapp=wa)
-    print(f'alerts: {len(watches)} waiting, {sent} sent, {gone} expired, {dead} phones gone')
+    rv = verify_reviews(now)
+    sent, dead = counts['sent'], counts['dead']
+    status(ok=True, waiting=len(watches) - gone, sent=sent, expired=gone, phones_gone=dead, whatsapp=wa, reviews=rv)
+    print(f'alerts: {len(watches)} waiting, {sent} sent, {gone} expired, {dead} phones gone; whatsapp: {wa}; reviews: {rv}')
 
 
 if __name__ == '__main__':
