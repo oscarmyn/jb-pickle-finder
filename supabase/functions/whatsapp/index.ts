@@ -442,7 +442,8 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   let body; try { body = JSON.parse(raw); } catch { return new Response('ok'); }
   const msgs = (body.entry || []).flatMap((e) => (e.changes || []).flatMap((c) => (c.value?.messages || []).map((m) => {
     const contact = (c.value?.contacts || []).find((x) => x.wa_id === m.from || x.user_id === m.from_user_id) || (c.value?.contacts || [])[0] || {};
-    const who = /^\d+$/.test(m.from || '') ? m.from : (m.from_user_id || contact.user_id || m.from);  // phone number if we have one, else BSUID
+    // reply to a phone number whenever WhatsApp gives us one (some users with a username still share it); otherwise to their BSUID
+    const who = /^\d+$/.test(m.from || '') ? m.from : /^\d+$/.test(contact.wa_id || '') ? contact.wa_id : (m.from_user_id || contact.user_id || m.from);
     return { ...m, _phone: c.value?.metadata?.phone_number_id, _who: who };
   })));
   if (!msgs.length) await note('no-message-in-webhook');
