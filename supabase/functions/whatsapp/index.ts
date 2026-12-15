@@ -89,8 +89,18 @@ export function parse(text, now = Date.now()) {
     }
   }
   // time
-  const tm = t.match(/\b(?:after|from|lepas|at|@)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/) || t.match(/\b(?:after|from|lepas|at|@)\s*(\d{1,2})(?:[:.](\d{2}))?\b(?!\s*(?:court|h|hr|hour|jam|pax|people|player))/);
+  // a time range: "6pm to 11pm", "6-11pm", "from 7 until 10"
+  const rgm = t.match(/\b(?:from\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:to|until|till|sampai|hingga|-|–)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b(?!\s*(?:courts?|dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|people|pax|player))/);
+  if (rgm && (rgm[3] || rgm[6] || /\bfrom\b/.test(t)) && +rgm[1] >= 1 && +rgm[1] <= 12 && +rgm[4] >= 1 && +rgm[4] <= 12) {
+    const ap2 = rgm[6] || rgm[3] || 'pm', ap1 = rgm[3] || ap2;
+    let a = ((+rgm[1] % 12) + (ap1 === 'pm' ? 12 : 0)) * 60 + (+rgm[2] || 0), b = ((+rgm[4] % 12) + (ap2 === 'pm' ? 12 : 0)) * 60 + (+rgm[5] || 0);
+    if (!rgm[3] && a > b) a -= 12 * 60;           // "10 to 1am" etc.
+    if (b <= a) b += 24 * 60;                      // ends after midnight
+    q.from = a; q.to = b; q.range = true; q.hours = Math.max(0.5, Math.min(6, (b - a) / 60));
+  }
+  const tm = q.range ? null : t.match(/\b(?:after|from|lepas|at|@)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/) || t.match(/\b(?:after|from|lepas|at|@)\s*(\d{1,2})(?:[:.](\d{2}))?\b(?!\s*(?:court|h|hr|hour|jam|pax|people|player))/);
   if (tm && +tm[1] >= 1 && +tm[1] <= 12) { const ap = tm[3] || 'pm'; const h = (+tm[1] % 12) + (ap === 'pm' ? 12 : 0); q.from = h * 60 + (+tm[2] || 0); }  // no am/pm: evening (people play after work)
+  else if (q.range) { /* set above */ }
   else if (/\b(morning|pagi)\b/.test(t)) { q.from = 7 * 60; q.to = 12 * 60; }
   else if (/\b(afternoon|petang|lunch)\b/.test(t)) { q.from = 12 * 60; q.to = 17 * 60; }
   else if (/\b(evening|night|tonight|malam)\b/.test(t)) { q.from = 17 * 60; q.night = true; }
@@ -102,9 +112,12 @@ export function parse(text, now = Date.now()) {
   else if (/tourn|competition|comp\b/.test(t)) q.level = 'tourn';
   // courts: how many, how long
   const nc = t.match(/\b(\d)\s*(courts?|gelanggang)\b/); if (nc) q.need = Math.max(1, Math.min(6, +nc[1]));
-  const hr = t.match(/\b(\d(?:\.5)?)\s*(h|hr|hrs|hour|hours|jam)\b/); if (hr) q.hours = Math.max(0.5, Math.min(6, +hr[1]));
+  const hr = t.match(/\b(\d(?:\.5)?)\s*(h|hr|hrs|hour|hours|jam)\b/); if (hr && !q.range) q.hours = Math.max(0.5, Math.min(6, +hr[1]));
   q.cheap = /cheap|murah|budget|lowest price/.test(t); q.free = /\bfree (game|play|session)|\bfoc\b|percuma/.test(t) && q.kind === 'games';
   q.words = words(t);
+  // does the message say what it's about? if not, it's a follow-up to the previous question
+  q.hasKind = /\b(games?|sessions?|social|main|court|courts|slots?|book|booking|gelanggang|who|whos|siapa|tournaments?|events?|comps?|dupr|level|where|address|info|near|nearby|watch)\b/.test(t);
+  q.nc = !!nc; q.hr = !!hr;
   return q;
 }
 
@@ -163,7 +176,7 @@ export function answerGames(q, D, now = Date.now()) {
   // busiest games first (most players joined), day by day; 'cheap' sorts by price per hour instead
   open.sort((a, b) => (q.cheap ? ((a.f ?? 99) / (a.du || 120)) - ((b.f ?? 99) / (b.du || 120)) : (dayKey(a.s * 1000) < dayKey(b.s * 1000) ? -1 : dayKey(a.s * 1000) > dayKey(b.s * 1000) ? 1 : b.j - a.j)) || a.s - b.s);
   const lvTxt = { begin: 'beginner-friendly ', inter: 'intermediate ', strong: 'no-newbie ', train: 'training ', tourn: 'tournament-style ' }[q.level] || '';
-  const when = (days.length > 2 ? `${fmtDay(days[0])} – ${fmtDay(days[days.length - 1])}` : days.map(fmtDay).join(' & ')) + (q.from != null ? `, from ${fmtMin(q.from)}` : '');
+  const when = (days.length > 2 ? `${fmtDay(days[0])} – ${fmtDay(days[days.length - 1])}` : days.map(fmtDay).join(' & ')) + (q.from != null ? (q.to != null && !q.night ? `, ${fmtMin(q.from)}–${fmtMin(q.to)}` : `, from ${fmtMin(q.from)}`) : '');
   const where = place ? ` · ${place.label}` : '';
   if (!open.length) {
     return `No ${lvTxt}games with spots ${when}${where}.` + (full ? ` (${full} full game${full > 1 ? 's' : ''} found; you can join their waitlist on Reclub.)` : '') +
@@ -188,7 +201,7 @@ export function answerCourts(q, D, now = Date.now()) {
   let from = q.night ? 20 * 60 : q.from;   // "court tonight" means a usual evening slot, not 5pm
   if (from == null) { const m = myt(now); from = isToday ? Math.max(8 * 60, Math.ceil((m.getUTCHours() * 60 + m.getUTCMinutes()) / 30) * 30) : 20 * 60; }
   from = Math.round(from / 30) * 30;
-  const len = Math.round(q.hours * 2) * 30, need = q.need;
+  const len = q.range && q.to != null ? Math.round((q.to - from) / 30) * 30 : Math.round(q.hours * 2) * 30, need = q.need;
   let V = [...(D.afa || []), ...(D.extra || [])];
   const place = matchPlace(q, V.flatMap((v) => [v.n, v.area || '']));
   if (place) V = V.filter((v) => place.has(v.n) || place.has(v.area));
@@ -319,8 +332,27 @@ export function answerNear(lat, lng, D, now = Date.now()) {
     (C.length ? `\n\n🎾 *Courts available ${day === today ? 'today' : fmtDay(day)} ${fmtMin(from)}–${fmtMin(from + 120)}*\n` + C.map((x) => `• ${x.v.n}: ${x.n} available · ${x.d.toFixed(1)} km\n  ${(x.v.book || '').replace(/^https?:\/\//, '')}`).join('\n') : '');
 }
 
-export async function answer(text, D, now = Date.now()) {
-  const q = parse(text, now);
+// Follow-ups ("how about 6pm to 11pm", "what about saturday") carry on from the person's previous question for 30 minutes.
+export function withContext(q, ctx, now = Date.now()) {
+  if (!ctx || now - ctx.at > 30 * 60e3 || q.kind === 'help') return q;
+  const days = ctx.days && ctx.days.every((d) => d >= dayKey(now)) ? ctx.days : null;
+  if (!q.hasKind) {
+    q = { ...q, kind: ctx.kind, followUp: true };
+    if (q.level == null) q.level = ctx.level;
+    if (!q.nc) q.need = ctx.need;
+    if (!q.hr && !q.range) q.hours = ctx.hours;
+    if (!q.words.length && ctx.words) q.words = ctx.words;
+  }
+  // same topic and no new time given ("what about saturday", "2 courts"): keep the previous time
+  if (q.kind === ctx.kind && q.from == null && ctx.from != null) { q.from = ctx.from; q.to = ctx.to; q.night = ctx.night; q.range = ctx.range; if (!q.hr) q.hours = ctx.hours; }
+  if (!q.days && days) q.days = days;   // the day carries over unless a new one is named
+  return q;
+}
+export const contextOf = (q, now = Date.now()) => ['games', 'courts'].includes(q.kind)
+  ? { kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.words, at: now } : null;
+
+export async function answer(text, D, now = Date.now(), ctx = null) {
+  const q = withContext(parse(text, now), ctx, now);
   if (q.kind === 'help') return { q, reply: HELP, menu: true };
   const t = q.text;
   if (/\bexamples?\b/.test(t)) return { q: { ...q, kind: 'help' }, reply: HELP };
@@ -345,7 +377,7 @@ export async function answer(text, D, now = Date.now()) {
 // last message, so a watch ends 24 hours after they last wrote to the bot; every new message extends it.
 async function sb(method, path, body) {
   const url = env('SUPABASE_URL'), key = env('SUPABASE_SERVICE_ROLE_KEY'); if (!url || !key) throw new Error('no db');
-  const r = await fetch(`${url}/rest/v1/${path}`, { method, headers: { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(`${url}/rest/v1/${path}`, { method, headers: { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}), 'Content-Type': 'application/json', Prefer: 'return=representation' + (path.startsWith('wa_context?on_conflict') ? ',resolution=merge-duplicates' : '') }, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error('db ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
@@ -366,6 +398,22 @@ export async function watch(who, phoneId, text, D, now = Date.now()) {
     await sb('POST', 'wa_watches', { who, phone_id: phoneId, code, label, last_msg: new Date(now).toISOString() });
     return `👀 Watching *${label}* (${j}/${m.cap}).\nI'll message you here as soon as a spot opens.\n\nWhatsApp only lets me message you within 24 hours of your last message, so the watch ends 24 hours after you last write to me (send anything to keep it going). *stop watching* cancels.`;
   } catch (e) { console.error(e); return `Watching games isn't switched on yet. Meanwhile, the website can alert you: ${SITE} (open the game, tap 🔔).`; }
+}
+
+/* ---------- short memory for follow-up questions ---------- */
+// Kept for 30 minutes in wa_context (supabase/whatsapp-watch.sql), plus in memory as a fallback. Holds only the
+// last question's settings (day, time, venue words, courts needed), never the message text.
+const MEM = new Map();
+async function getCtx(who) {
+  try { const r = await sb('GET', `wa_context?who=eq.${encodeURIComponent(who)}&select=ctx`); if (r && r[0]) return r[0].ctx; } catch (_) { /* table not set up */ }
+  return MEM.get(who) || null;
+}
+async function setCtx(who, ctx) {
+  if (!ctx) return; MEM.set(who, ctx);
+  try {
+    await sb('POST', 'wa_context?on_conflict=who', [{ who, ctx, at: new Date().toISOString() }]);
+    if (Math.random() < 0.05) await sb('DELETE', `wa_context?at=lt.${new Date(Date.now() - 3600e3).toISOString()}`);  // tidy up old ones now and then
+  } catch (_) { /* table not set up */ }
 }
 
 /* ---------- buttons and lists ---------- */
@@ -458,8 +506,9 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
       if (id === 'pick:g' || id === 'pick:c') { await sendMsg(m._who, { type: 'interactive', interactive: dayPicker(id.slice(5)) }, m._phone); continue; }
       if (id === 'ask:level') { await send(m._who, "What's your DUPR? Reply like *dupr 3.2* and I'll find open games where the players are around your level.", m._phone); continue; }
       if (text == null) { await send(m._who, 'Send me a question like *games tonight* or *courts 8pm tomorrow*, or type *menu* for buttons.', m._phone); continue; }
-      const r = await answer(text, await getData());
+      const r = await answer(text, await getData(), Date.now(), await getCtx(m._who));
       await count(m._who, r.q.kind);
+      await setCtx(m._who, contextOf(r.q));
       if (r.menu) await sendMsg(m._who, { type: 'interactive', interactive: menu() }, m._phone);
       else if (r.askLocation) await sendMsg(m._who, { type: 'interactive', interactive: askLocation() }, m._phone);
       else if (r.q.kind === 'watch') await send(m._who, await watch(m._who, m._phone, r.q.text, await getData()), m._phone);
