@@ -45,7 +45,7 @@ async (opts) => {
     for (const x of String(m.notes || '').matchAll(/reclub\.co\/c\/([0-9a-f-]{36})/g)) compIds.add(x[1]);
     games.set(c, { code: c, name: m.name, notes: String(m.notes || ''), start: m.startDatetime, dur: m.duration, cap: m.numPlayers, // Reclub feeType: 2 = paid (feeAmount), 1 = free (any feeAmount left is ignored, Reclub shows 'Free'), 0 = no fee set
       fee: m.feeType == null || m.feeType === 2 ? m.feeAmount : m.feeType === 1 ? 0 : null, cur: m.feeCurrency,
-      venue: m.venue.name, km: +dist(CLAT, CLNG, loc.latitude, loc.longitude).toFixed(1), club: d.group?.name || codes.get(c) || '', gender: m.gender,
+      venue: m.venue.name, km: +dist(CLAT, CLNG, loc.latitude, loc.longitude).toFixed(1), la: +(+loc.latitude).toFixed(5), lo: +(+loc.longitude).toFixed(5), ad: String(m.venue.address || '').slice(0, 120), club: d.group?.name || codes.get(c) || '', gender: m.gender,
       // Reclub participant kinds: 1 and 2 are players with an account; 3 is a +1 guest brought by referenceId.
       // Status 1 = confirmed (what Reclub counts as Confirmed), 2 = waitlisted, 4 = asked to join; 0 = organiser not playing, others = left/declined.
       players: (m.participants || []).filter(p => [1, 2, 4].includes(p.status)).map(p => p.referenceType === 3
@@ -76,7 +76,7 @@ async (opts) => {
     const lines = m.notes.split(/\n+/).map(s => s.trim()).filter(Boolean);
     const kw = lines.filter(l => KW.test(l)).join(' · ') || lines.slice(0, 1).join(' ');
     return { c: m.code, n: m.name, k: kw.slice(0, 180), s: m.start, du: m.dur / 60, cap: m.cap, f: m.fee, cu: undefined, // Reclub shows these fees in RM even when its data says another currency; every listed game is in Malaysia
-      v: m.venue.replace(/ - Pickleball Johor Bahru| @ Skudai|, Johor.*$/, '').slice(0, 34), km: m.km, cl: String(m.club).trim().slice(0, 30), g: m.gender || undefined,
+      v: m.venue.replace(/ - Pickleball Johor Bahru| @ Skudai|, Johor.*$/, '').slice(0, 34), km: m.km, la: m.la, lo: m.lo, ad: m.ad || undefined, cl: String(m.club).trim().slice(0, 30), g: m.gender || undefined,
       p: m.players.map(p => { const nm = p.u ? (users[p.u]?.n || '') : `${String(p.g).slice(0, 12)} (+1 of ${(users[p.by]?.n || '?').slice(0, 10)})`;
         return `${nm.slice(0, p.u ? 14 : 32).replace(/[|~]/g, '')}|${p.st}|${p.u ? (dupr[p.u] ?? '') : ''}|${p.h ? 'h' : ''}`; }).join('~') }; });
   // players seen in this week's games (with or without a DUPR): [userId, name, username, doubles, singles, doublesRel, singlesRel, gamesThisWeek, reclubCommunityIds]
