@@ -43,6 +43,7 @@ button{cursor:pointer}
   <span class="upd" id="upd">Loading…</span>
  </div>
 </header>
+<div class="stale" id="stale" hidden><div class="wrap"></div></div>
 
 <style>
 .tools{position:sticky;top:calc(50px + env(safe-area-inset-top));z-index:15;background:var(--bg);padding:10px 0 6px}
@@ -176,6 +177,15 @@ button{cursor:pointer}
 .wa .qs a:hover{filter:brightness(.97)}
 @media (hover:hover) and (pointer:fine){.wa .qs{flex-wrap:wrap;overflow:visible}}
 .wa-mini{font-size:13px;color:var(--mute);margin:2px 0 8px}.wa-mini a{color:#1a8f4c;font-weight:600}
+.stale{background:light-dark(#fff4e5,#3a2a10);color:light-dark(#8a4b00,#ffcf8a);border-bottom:1px solid light-dark(#ffd9a8,#5a4018);font-size:13px;padding:8px 0}
+.upd.old{background:#ffb02e;color:#3a2400;font-weight:700}
+.soon{margin:10px 0 4px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.soon h4{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}.soon h4 small{font-weight:500;color:var(--mute);font-size:12px}
+.soon button.sg{display:flex;width:100%;align-items:center;gap:10px;border:0;background:none;padding:7px 0;border-top:1px solid var(--line);text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.soon button.sg:first-of-type{border-top:0}.soon .tm{flex:none;width:58px;font-weight:700;color:var(--courtink);font-size:14px}
+.soon .nm{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.soon .nm small{display:block;color:var(--mute);font-size:12px}
+.soon .jn{flex:none;font-size:12px;font-weight:700}
+.soon a.cn{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;text-decoration:none;color:var(--courtink);font-weight:600}
 .cal{flex:none;width:54px;border-radius:12px;background:var(--court);color:#fff;text-align:center;padding:6px 0;align-self:flex-start}
 .cal b{display:block;font:800 22px/1 Archivo,sans-serif}.cal span{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .e h3{font:600 15px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
@@ -307,6 +317,17 @@ let BOT=null;
 const botOn=()=>BOT&&BOT.number&&(BOT.live||/[?&]bot\b/.test(location.search));
 const waLink=t=>`https://wa.me/${BOT.number}?text=${encodeURIComponent(t)}`;
 const WA_ICON='<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>';
+function shareGame(c){const g=G.find(x=>x.c===c);if(!g)return;
+ const txt=`🏓 ${g.n.replace(/\s+/g,' ').trim()}\n${dLabel(g.day)}, ${fmtT(g.s)} at ${g.v}\n${g.joined}/${g.cap} joined${g.left?` · ${g.left} spot${g.left>1?'s':''} left`:' · full'} · ${g.f==null?'fee in notes':g.f===0?'free':'RM'+g.f}\nJoin: https://reclub.co/m/${g.c}\n\nMore JB games: ${location.origin}${location.pathname}`;
+ track('share','game');if(navigator.share)navigator.share({text:txt}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+// "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
+function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today()))return'';
+ const now=Date.now()/1000,L=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.left>0&&g.lv!=='train').sort((a,b)=>b.joined-a.joined).slice(0,4);
+ if(!L.length)return'';
+ const n=new Date(Date.now()+8*3600e3),at=Math.ceil(((n.getUTCHours()*60+n.getUTCMinutes())-G0)/30),day=today();
+ const vn=VEN().filter(v=>{const g=grid(v,day);return g&&g.slice(at,at+2).length===2&&g.slice(at,at+2).every(x=>typeof x==='number'&&x>0)}).length;
+ return `<div class="soon"><h4>⏱️ Starting soon <small>next 3 hours, busiest first</small></h4>${L.map(g=>`<button class="sg" data-soon="${esc(g.c)}"><span class="tm">${esc(fmtT(g.s))}</span><span class="nm">${esc(g.n)}<small>${esc(g.v)}</small></span><span class="jn pill fill f${ftier(g)}"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.joined}/${g.cap}</span></button>`).join('')}
+ ${vn&&at>=0?`<a class="cn" href="#courts">🎾 ${vn} venue${vn>1?'s':''} with a court available in the next hour ›</a>`:''}</div>`}
 function botCard(){if(!botOn()||load('jbpf.wa.hide',0))return'';
  const q=[['🏓','Games tonight','games tonight'],['🎾','Courts at 8pm','courts 8pm tonight'],['📍','Games near me','near me'],['☰','More options','menu']];
  return `<div class="wa"><div class="hd"><span class="ic">${WA_ICON}</span><div><b>Ask on WhatsApp</b><div class="sub2">Games, available courts and who's playing, answered in seconds.</div></div></div>
@@ -383,7 +404,9 @@ async function toggleWatch(btn){
   else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id});track('alert',w.kind)}
   keep('jbpf.w',W);route()}
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
-document.addEventListener('click',e=>{if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
+document.addEventListener('click',e=>{const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareGame(sh.dataset.gshare);return}
+ const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
+ if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
  const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';games();scrollTo(0,0);return}
  const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
  const i=e.target.closest('[data-inst]');if(i){const a=i.dataset.inst;if(a==='no'){keep('jbpf.inst',1);route()}else if(instEvt){instEvt.prompt();instEvt.userChoice.then(()=>{instEvt=null;route()})}else $('ios').showModal()}},true);
@@ -433,7 +456,7 @@ function card(g){
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
   ${pl.length?`<ul class="who">${pl.map(p=>`<li><span>${esc(p.n)}${p.h?' <span class="w">host</span>':''}${p.st===2?' <span class="w">waitlist</span>':p.st===4?' <span class="w">asked to join</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul>`:''}
-  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
+  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
  </div>`:''}
 </article>`;
 }
@@ -504,7 +527,7 @@ const featOf=t=>FEAT.find(f=>t.n.toLowerCase().includes(f.match.toLowerCase())&&
 const daysTo=k=>Math.round((new Date(k+'T00:00:00Z')-new Date(today()+'T00:00:00Z'))/864e5);
 const soon=k=>{const n=daysTo(k);return n<=0?'Today':n===1?'Tomorrow':`In ${n} days`};
 function featTourn(){return (D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).filter(t=>t.b>=today()).map(t=>({...t,f:featOf(t)})).filter(t=>t.f)}
-function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+botCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
+function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+botCard()+soonCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
 function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComponent(t.id)}`,txt=`${t.n}, ${fmtD(t.a)}. ${t.pz?t.pz+' prize pool. ':''}Sign up: ${url}`;
  if(navigator.share)navigator.share({title:t.n,text:txt,url}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
 const featCard=t=>`<article class="e feat">${calBox(t.a)}
@@ -611,7 +634,11 @@ $('closeSet').addEventListener('click',()=>dlg.close());
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 dlg.addEventListener('close',()=>{st.sort=$('sort').value;const v=parseFloat($('me').value);st.me=isFinite(v)?v:null;st.spots=$('spots').checked;if(st.me!=null&&st.sort==='time')st.sort='fit';saveG();games()});
 
-function tick(){if(D)$('upd').textContent='Updated '+ago(D.updated?.meets||D.generated)}
+function tick(){if(!D)return;const t=D.updated?.meets||D.generated;$('upd').textContent='Updated '+ago(t);
+ // Who joined normally updates every 15 minutes from 7am to midnight; warn when it's clearly behind
+ const age=(Date.now()/1000-t)/60,h=new Date(Date.now()+8*3600e3).getUTCHours(),old=age>45&&h>=8;
+ $('upd').classList.toggle('old',old);const b=$('stale');b.hidden=!old;
+ if(old)b.firstElementChild.textContent=`⚠️ This list may be out of date (last update ${ago(t)}). Spots may have changed, so check Reclub before you go.`}
 setInterval(tick,30000);
 track('visit',document.referrer&&!document.referrer.startsWith(location.origin)?new URL(document.referrer).hostname:null);
 route();
