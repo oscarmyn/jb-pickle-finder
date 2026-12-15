@@ -216,7 +216,8 @@ async function hmacOk(raw, sig) {
 async function send(to, body, phoneId) {  // reply from the number that was messaged (test or real); WA_PHONE_ID is the fallback
   const r = await fetch(`https://graph.facebook.com/${env('WA_GRAPH_VERSION') || 'v25.0'}/${phoneId || env('WA_PHONE_ID')}/messages`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + env('WA_TOKEN'), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: body.slice(0, 4000), preview_url: false } }) });
+    // people using a WhatsApp username may arrive with only a business-scoped ID (BSUID) instead of a phone number: those go in 'recipient'
+    body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', ...(/^\d+$/.test(to) ? { to } : { recipient: to }), type: 'text', text: { body: body.slice(0, 4000), preview_url: false } }) });
   if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error('send failed', r.status, t); await note('send-failed-' + r.status + '-' + ((t.match(/"code":\s*(\d+)/) || [])[1] || '')); }
   else await note('sent');
 }
@@ -252,17 +253,21 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   await note('received');
   if (!(await hmacOk(raw, req.headers.get('x-hub-signature-256')))) { await note('bad-signature'); return new Response('bad signature', { status: 401 }); }
   let body; try { body = JSON.parse(raw); } catch { return new Response('ok'); }
-  const msgs = (body.entry || []).flatMap((e) => (e.changes || []).flatMap((c) => (c.value?.messages || []).map((m) => ({ ...m, _phone: c.value?.metadata?.phone_number_id }))));
+  const msgs = (body.entry || []).flatMap((e) => (e.changes || []).flatMap((c) => (c.value?.messages || []).map((m) => {
+    const contact = (c.value?.contacts || []).find((x) => x.wa_id === m.from || x.user_id === m.from_user_id) || (c.value?.contacts || [])[0] || {};
+    const who = /^\d+$/.test(m.from || '') ? m.from : (m.from_user_id || contact.user_id || m.from);  // phone number if we have one, else BSUID
+    return { ...m, _phone: c.value?.metadata?.phone_number_id, _who: who };
+  })));
   if (!msgs.length) await note('no-message-in-webhook');
   for (const m of msgs) {
     const text = m.type === 'text' ? m.text?.body : m.type === 'button' ? m.button?.text : m.type === 'interactive' ? (m.interactive?.button_reply?.title || m.interactive?.list_reply?.title) : null;
     let reply;
     if (text == null) reply = 'Send me a text like *games tonight* or *court free 8pm tomorrow*. Type *help* for examples.';
     else {
-      try { const r = await answer(text, await getData()); reply = r.reply; await count(m.from, r.q.kind); }
+      try { const r = await answer(text, await getData()); reply = r.reply; await count(m._who, r.q.kind); }
       catch (e) { console.error(e); reply = `Sorry, I couldn't read the latest games just now. Try again in a minute, or see ${SITE}`; }
     }
-    await send(m.from, reply, m._phone);
+    if (m._who) await send(m._who, reply, m._phone);
   }
   return new Response('ok');
 });
