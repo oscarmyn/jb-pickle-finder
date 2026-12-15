@@ -210,7 +210,7 @@ async function hmacOk(raw, sig) {
 }
 
 async function send(to, body) {
-  const r = await fetch(`https://graph.facebook.com/${env('WA_GRAPH_VERSION') || 'v23.0'}/${env('WA_PHONE_ID')}/messages`, {
+  const r = await fetch(`https://graph.facebook.com/${env('WA_GRAPH_VERSION') || 'v25.0'}/${env('WA_PHONE_ID')}/messages`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + env('WA_TOKEN'), 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: body.slice(0, 4000), preview_url: false } }) });
   if (!r.ok) console.error('send failed', r.status, (await r.text()).slice(0, 300));
