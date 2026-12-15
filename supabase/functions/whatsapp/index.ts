@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-15 16:40';
+const VERSION = '2026-12-15 17:00';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -122,6 +122,23 @@ export function parse(text, now = Date.now()) {
   return q;
 }
 
+// Typos: edit distance, so "comapre", "tmrw", "dispickleble" and "kitchen nightmre" still work
+export function lev(a, b) {  // edit distance, a swap of two letters counts as one
+  if (a === b) return 0; if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+const near = (w, t) => w.length >= 4 && t.length >= 4 && w[0] === t[0] && lev(w, t) <= (Math.min(w.length, t.length) >= 8 ? 2 : 1);
+const KEYW = ('compare versus better tonight tomorrow today court courts game games weather beginner beginners intermediate tournament tournaments ' +
+  'available morning afternoon evening weekend saturday sunday monday tuesday wednesday thursday friday players playing summary weekly recommend cheapest nearby newbie').split(' ');
+export function fixTypos(text, placeToks) {
+  return String(text).replace(/[A-Za-z]{4,}/g, (w) => { const l = w.toLowerCase(); if (KEYW.includes(l) || placeToks.has(l)) return w;
+    const k = KEYW.find((x) => near(l, x)); return k || w; });
+}
 function matchPlace(q, names) {
   // The names (venues, clubs, areas) the message mentions, using only words that pick out a few places
   // ("friends", "permas", "76"), or null for anywhere. label = the words matched, for the reply's heading.
@@ -137,7 +154,8 @@ function matchPlace(q, names) {
   const stem = (w) => w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w;   // "nightmare" finds Nightmares
   const toks = (n) => [...new Set([...words(n).map(stem), ...ini(n)])];
   const freq = {}; for (const n of names) for (const w of toks(n)) freq[w] = (freq[w] || 0) + 1;
-  const used = [...new Set(q.words.map(stem))].filter((w) => freq[w] && freq[w] <= Math.max(3, names.length / 6));
+  const qw = [...new Set(q.words.map(stem))].map((w) => freq[w] ? w : (Object.keys(freq).find((t) => freq[t] <= 3 && w.length >= 5 && near(w, t)) || w));
+  const used = qw.filter((w) => freq[w] && freq[w] <= Math.max(3, names.length / 6));
   if (!used.length) return null;
   const score = (n) => toks(n).filter((w) => used.includes(w)).length;
   const best = Math.max(...names.map(score));            // "kitchen nightmares" picks Kitchen Nightmares, not every "Kitchen" club
@@ -534,6 +552,8 @@ export const contextOf = (q, now = Date.now()) => q.kind === 'opinion' ? { kind:
   ? { un: q.un, kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.placeHit ? q.words : [], at: now } : null;
 
 export async function answer(text, D, now = Date.now(), ctx = null) {
+  { const pt = new Set(); for (const n of [...(D.meets || []).flatMap((m) => [m.v, m.cl]), ...venuesOf(D).map((v) => v.n)]) for (const w of String(n || '').toLowerCase().match(/[a-z]{4,}/g) || []) pt.add(w);
+    text = fixTypos(text, pt); }
   ctx = ctx && now - ctx.at < 30 * 60e3 ? ctx : null;
   const p0 = parse(text, now);
   p0.placeHit = !!matchPlace(p0, [...new Set([...(D.meets || []).flatMap((m) => [m.v, m.cl]), ...venuesOf(D).flatMap((v) => [v.n, v.area || ''])])]);
@@ -564,8 +584,9 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   if (/\b(weekly|summary|recap|highlights|ringkasan|this week'?s? (summary|highlights|recap))\b|本周|这周总结/.test(t) || /本周|这周总结/.test(text)) return { q: { ...q, kind: 'weekly' }, reply: answerWeekly(D, now) };
   if (/\b(rain|raining|hujan|weather|cuaca|storm|ribut|wet)\b|下雨|天气/.test(t) || /下雨|天气/.test(text)) return { q: { ...q, kind: 'weather' }, reply: answerWeather(q, D, now) };
   const named = clubsIn(q, D, now);
-  const compareWords = /\b(compare|comparison|vs|versus|or|better|difference|differ|banding|mana satu)\b|比较|哪个好/.test(t) || /比较|哪个/.test(text);
-  if (compareWords && (named.length >= 2 || (ctx && ctx.compare && ctx.compare.length >= 2 && named.length === 0))) {
+  const compareWords = /\b(compare|comparison|vs|versus|better|difference|differ|banding|mana satu)\b|比较|哪个好/.test(t) || /比较|哪个/.test(text) || (/\bor\b/.test(t) && !explicit);
+  const justNames = named.length >= 2 && !explicit && !q.days && q.from == null && !/\b(who|where|courts?|tournaments?|weather|rain)\b/.test(t);  // "Tonton and KN" on its own = compare them
+  if ((compareWords || justNames) && (named.length >= 2 || (ctx && ctx.compare && ctx.compare.length >= 2 && named.length === 0))) {
     const list = named.length >= 2 ? named : ctx.compare, reply = await answerCompare(list, D, now);
     if (reply) return { q: { ...q, kind: 'compare', compare: list }, reply };
   }
