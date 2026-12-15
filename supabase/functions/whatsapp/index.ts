@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-15 16:30';
+const VERSION = '2026-12-15 16:35';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -286,11 +286,12 @@ function vibe(games, rating, hist) {
   const lvl = ds.length >= 3 ? ds.reduce((a, b) => a + b, 0) / ds.length : null, nRated = ds.length;
   const ph = mid(games.map(perHour)), lines = [];
   if (fill != null) lines.push(fill >= 0.8 ? `🔥 *Very popular*: their last ${hist.games} games were ${Math.round(fill * 100)}% full on average, so join early.` : fill >= 0.5 ? `👍 *Good turnout*: their last ${hist.games} games were about ${Math.round(fill * 100)}% full.` : `🌱 *Usually has space*: their last ${hist.games} games were about ${Math.round(fill * 100)}% full, so easy to get in.`);
-  if (lvl != null) lines.push(lvl < 2.6 ? `🙂 *Friendly level*: average DUPR ${lvl.toFixed(2)} (${nRated} rated players), good for newer players.` : lvl < 3.2 ? `💪 *Intermediate crowd*: average DUPR ${lvl.toFixed(2)} (${nRated} rated players).` : `🔥 *Competitive*: average DUPR ${lvl.toFixed(2)} (${nRated} rated players), bring your A game.`);
+  if (lvl != null) lines.push(lvl < 2.6 ? `🙂 *Friendly level*: average DUPR ${lvl.toFixed(2)}, good for newer players.` : lvl < 3.2 ? `💪 *Intermediate crowd*: average DUPR ${lvl.toFixed(2)}.` : `🔥 *Competitive*: average DUPR ${lvl.toFixed(2)}, bring your A game.`);
   if (ph != null) lines.push(ph === 0 ? '💸 *Free to join*.' : ph < 8 ? `💰 *Great value*: about RM${ph.toFixed(1)}/h (JB social games are usually RM8–12/h).` : ph <= 12 ? `💰 *Normal JB price*: about RM${ph.toFixed(1)}/h.` : `💰 *On the pricier side*: about RM${ph.toFixed(1)}/h, often coaching or premium courts.`);
   if (hist && hist.games >= 2) lines.push(`📊 *Last 30 days*: ${hist.games} games, about ${Math.round(hist.avg_joined)} players each.`);
   if (rating) lines.push(`⭐ *Rated ${Number(rating.avg).toFixed(1)}/5* by ${rating.n} player${rating.n > 1 ? 's' : ''}${rating.tags && rating.tags.length ? ` (${rating.tags.slice(0, 2).join(', ').toLowerCase()})` : ''}.`);
-  return { fill, lvl, nRated, ph, lines };
+  const total = games.reduce((a, m) => a + playersOf(m).filter((p) => p.st === 1).length, 0);  // everyone joined: DUPR, NR and guests (+1)
+  return { fill, lvl, nRated, total, ph, lines };
 }
 export async function answerOpinion(q, D, now = Date.now()) {
   const up = (D.meets || []).filter((m) => m.s + 600 > now / 1000);
@@ -344,7 +345,7 @@ export async function answerCompare(list, D, now = Date.now()) {
     return { n, games, r: isClub ? R[n] : null, h: isClub ? H[n] : null, v: games.length ? vibe(games, isClub ? R[n] : null, isClub ? H[n] : null) : null }; }).filter((x) => x.v);
   if (rows.length < 2) return null;
   const short = (n) => n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim();
-  const line = (x) => `*${short(x.n)}*\n${x.v.fill != null ? `• 👥 ${Math.round(Number(x.h.avg_joined))} players per game on average\n• ${Math.round(x.v.fill * 100)}% full on average (last ${x.h.games} finished games)\n` : ''}• Level: ${x.v.lvl != null ? (x.v.lvl < 2.6 ? 'friendly' : x.v.lvl < 3.2 ? 'intermediate' : 'competitive') + `, avg DUPR ${x.v.lvl.toFixed(2)} (${x.v.nRated} rated players)` : 'not enough DUPRs yet'}\n• Price: ${x.v.ph == null ? 'see notes' : x.v.ph === 0 ? 'free' : `~RM${x.v.ph.toFixed(1)}/h`}\n• ${x.games.length} game${x.games.length > 1 ? 's' : ''} this week${x.r ? `\n• ⭐ ${Number(x.r.avg).toFixed(1)}/5 from ${x.r.n} players` : ''}`;
+  const line = (x) => `*${short(x.n)}*\n${x.v.fill != null ? `• 👥 ${Math.round(Number(x.h.avg_joined))} players per game on average\n• ${Math.round(x.v.fill * 100)}% full on average (last ${x.h.games} finished games)\n` : ''}• Level: ${x.v.lvl != null ? (x.v.lvl < 2.6 ? 'friendly' : x.v.lvl < 3.2 ? 'intermediate' : 'competitive') + `, avg DUPR ${x.v.lvl.toFixed(2)}` : 'not enough DUPRs yet'}\n• Price: ${x.v.ph == null ? 'see notes' : x.v.ph === 0 ? 'free' : `~RM${x.v.ph.toFixed(1)}/h`}\n• ${x.games.length} game${x.games.length > 1 ? 's' : ''} this week, ${x.v.total} players joined so far${x.r ? `\n• ⭐ ${Number(x.r.avg).toFixed(1)}/5 from ${x.r.n} players` : ''}`;
   const by = (f, dir = 1) => [...rows].filter((x) => f(x) != null).sort((a, b) => dir * (f(a) - f(b)))[0];
   const busy = by((x) => x.v.fill, -1), cheap = by((x) => x.v.ph), easy = by((x) => x.v.lvl), hard = by((x) => x.v.lvl, -1), rated = by((x) => x.r ? Number(x.r.avg) : null, -1);
   const tips = [];
