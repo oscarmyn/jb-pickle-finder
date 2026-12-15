@@ -61,7 +61,7 @@ async function load(){
  const byDay=Object.fromEntries(D.map(d=>[d.day,d])),days=[];
  for(let i=DAYS-1;i>=0;i--){const d=new Date(Date.now()+8*3600e3-i*864e5).toISOString().slice(0,10);days.push(byDay[d]||{day:d,visitors:0,joins:0,books:0})}
  const tot=days.reduce((a,d)=>a+d.visitors,0),today=days[days.length-1].visitors;
- $('tiles').innerHTML=[[today,'visitors today'],[Math.round(tot/DAYS*10)/10,'visitors a day (average)'],[K.join||0,'taps on "Join on Reclub"'],[K.book||0,'taps on "Book"'],[(K.featured||0),'taps on featured events'],[K.alert||0,'alerts set']]
+ $('tiles').innerHTML=[[today,'visitors today'],[Math.round(tot/DAYS*10)/10,'visitors a day (average)'],[K.join||0,'taps on "Join on Reclub"'],[K.book||0,'taps on "Book"'],[(K.featured||0),'taps on featured events'],[K.alert||0,'alerts set'],[K.bot||0,'WhatsApp bot questions']]
   .map(([n,l])=>`<div class="tile"><b>${n}</b><span>${l}</span></div>`).join('');
  const max=Math.max(1,...days.map(d=>d.visitors)),every=Math.ceil(days.length/8);
  $('chart').innerHTML=days.map((d,i)=>`<div class="c" data-t="${esc(fmtD(d.day))}: ${d.visitors} visitor${d.visitors===1?'':'s'}, ${d.joins} join taps, ${d.books} booking taps"><i style="height:${d.visitors/max*100}%"></i>${(days.length-1-i)%every===0?`<small>${fmtD(d.day)}</small>`:''}</div>`).join('');
