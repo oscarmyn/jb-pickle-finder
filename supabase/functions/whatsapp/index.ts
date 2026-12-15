@@ -116,7 +116,7 @@ export function parse(text, now = Date.now()) {
   q.cheap = /cheap|murah|budget|lowest price/.test(t); q.free = /\bfree (game|play|session)|\bfoc\b|percuma/.test(t) && q.kind === 'games';
   q.words = words(t);
   // does the message say what it's about? if not, it's a follow-up to the previous question
-  q.hasKind = /\b(games?|sessions?|social|main|court|courts|slots?|book|booking|gelanggang|who|whos|siapa|tournaments?|events?|comps?|dupr|level|where|address|info|near|nearby|watch)\b/.test(t);
+  q.hasKind = /\b(good|worth|recommend|best|suggest|games?|sessions?|social|main|court|courts|slots?|book|booking|gelanggang|who|whos|siapa|tournaments?|events?|comps?|dupr|level|where|address|info|near|nearby|watch)\b/.test(t);
   q.nc = !!nc; q.hr = !!hr;
   return q;
 }
@@ -187,7 +187,8 @@ export function answerGames(q, D, now = Date.now()) {
   const fee = (g) => g.f == null ? 'see notes' : g.f === 0 ? 'Free' : 'RM' + g.f;
   const lines = open.slice(0, 8).map((g) =>
     `*${days.length > 1 ? fmtDay(dayKey(g.s * 1000)).slice(0, 3) + ' ' : ''}${fmtMin(g.min)}* ${g.n.replace(/\s+/g, ' ').trim().slice(0, 60)}\n📍 ${g.v.slice(0, 40)} · ${fee(g)} · ${g.j}/${g.cap} joined${g.left <= 2 ? ' ⚡' : ''}\nreclub.co/m/${g.c}`);
-  return `🏓 *${open.length} ${lvTxt}game${open.length > 1 ? 's' : ''} with spots* · ${when}${where}\n${q.cheap ? '_cheapest per hour first_' : '_busiest first_'}\n\n${lines.join('\n\n')}` +
+  const opener = open.length >= 10 ? pick(['Plenty happening! 🎉 ', 'Lots to choose from 😄 ', 'Busy day for pickleball! 🏓 ']) : open.length <= 2 ? pick(['Slim pickings, but here you go: ', 'Only a few, so grab a spot quick ⚡ ']) : '';
+  return `${opener}🏓 *${open.length} ${lvTxt}game${open.length > 1 ? 's' : ''} with spots* · ${when}${where}\n${q.cheap ? '_cheapest per hour first_' : '_busiest first_'}\n\n${lines.join('\n\n')}` +
     (open.length > 8 ? `\n\n…and ${open.length - 8} more at ${SITE}` : `\n\nMore: ${SITE}`);
 }
 
@@ -217,7 +218,7 @@ export function answerCourts(q, D, now = Date.now()) {
   ok.sort((a, b) => b[1] - a[1]); later.sort((a, b) => a[1] - b[1]);
   const price = (v) => v.pmin ? ` · RM${v.pmin}${v.pmax && v.pmax !== v.pmin ? '–' + v.pmax : ''}/h` : '';
   const head = `${fmtDay(day)}, ${fmtMin(from)}–${fmtMin(from + len)}${need > 1 ? `, ${need} courts` : ''}${place ? ' · ' + place.label : ''}`;
-  let out = ok.length ? `🎾 *Courts available* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} court${n > 1 ? 's' : ''} available${price(v)}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
+  let out = ok.length ? (ok.length >= 5 ? pick(['Good news, lots of courts open! ', 'Plenty of choice 👌 ']) : ok.length <= 2 ? 'Courts are tight ⚡ ' : '') + `🎾 *Courts available* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} court${n > 1 ? 's' : ''} available${price(v)}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
     : `No courts available ${head}.`;
   if (later.length && ok.length < 3) out += `\n\n⏰ *Available a bit later:*\n` + later.slice(0, 5).map(([v, s]) => `• ${v.n}: from ${fmtMin(s)}`).join('\n');
   if (listed.length) out += `\n\nAlso check on ${[...new Set(listed.map((v) => v.src || 'their site'))].join(' / ')} (availability not shown here): ` + listed.map((v) => v.n).join(', ');
@@ -248,6 +249,52 @@ export function smallTalk(text, now = Date.now()) {
 }
 const UNSURE = () => pick(["Hmm, I'm not sure what you mean 🤔", "Sorry, I didn't quite get that 🙈", "I'm only good at pickleball things, so that one went over my head 😅"]) +
   "\n\nI can help with:\n• *games tonight* / *beginner games tomorrow*\n• *courts 8pm tomorrow*\n• *who's playing DPZ 8pm*\n• *tournaments*\n\nOr type *menu* for buttons.";
+
+/* ---------- opinions: "is Tonton good to play?", "which game should I join tonight?" ---------- */
+let RATINGS = { at: 0, map: {} };
+async function clubRatings() {  // checked club reviews (public numbers, read with the website's public key)
+  if (Date.now() - RATINGS.at < 10 * 60e3) return RATINGS.map;
+  try { const r = await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/club_ratings', { method: 'POST', headers: { apikey: 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o', 'Content-Type': 'application/json' }, body: '{}' });
+    RATINGS = { at: Date.now(), map: r.ok ? Object.fromEntries((await r.json()).map((x) => [x.club, x])) : {} }; } catch (_) { RATINGS = { at: Date.now(), map: {} }; }
+  return RATINGS.map;
+}
+const perHour = (m) => m.f > 0 && m.du ? m.f / (m.du / 60) : m.f === 0 ? 0 : null;
+const mid = (v) => { v = v.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
+function vibe(games, rating) {
+  const fill = games.reduce((a, m) => a + playersOf(m).filter((p) => p.st === 1).length / (m.cap || 1), 0) / games.length;
+  const lvl = mid(games.map(ratedMid)), ph = mid(games.map(perHour)), lines = [];
+  lines.push(fill >= 0.8 ? `🔥 *Very popular*: their games are usually ${Math.round(fill * 100)}% full, so join early.` : fill >= 0.5 ? `👍 *Good turnout*: games are usually about ${Math.round(fill * 100)}% full, so there'll be people to play with.` : `🌱 *Usually has space*: games are about ${Math.round(fill * 100)}% full, so easy to get in.`);
+  if (lvl != null) lines.push(lvl < 2.6 ? `🙂 *Friendly level*: middle DUPR about ${lvl.toFixed(2)}, good for newer players.` : lvl < 3.2 ? `💪 *Intermediate crowd*: middle DUPR about ${lvl.toFixed(2)}.` : `🔥 *Competitive*: middle DUPR about ${lvl.toFixed(2)}, bring your A game.`);
+  if (ph != null) lines.push(ph === 0 ? '💸 *Free to join*.' : ph < 8 ? `💰 *Great value*: about RM${ph.toFixed(1)}/h (JB social games are usually RM8–12/h).` : ph <= 12 ? `💰 *Normal JB price*: about RM${ph.toFixed(1)}/h.` : `💰 *On the pricier side*: about RM${ph.toFixed(1)}/h, often coaching or premium courts.`);
+  if (rating) lines.push(`⭐ *Rated ${Number(rating.avg).toFixed(1)}/5* by ${rating.n} player${rating.n > 1 ? 's' : ''}${rating.tags && rating.tags.length ? ` (${rating.tags.slice(0, 2).join(', ').toLowerCase()})` : ''}.`);
+  return { fill, lvl, ph, lines };
+}
+export async function answerOpinion(q, D, now = Date.now()) {
+  const up = (D.meets || []).filter((m) => m.s + 600 > now / 1000);
+  const place = matchPlace(q, [...new Set([...up.flatMap((m) => [m.cl, m.v]), ...venuesOf(D).map((v) => v.n)])]);
+  const R = await clubRatings();
+  if (!place) {  // "which game should I join tonight?": the best 3 open games
+    const days = q.days || [dayKey(now)];
+    const G = up.filter((m) => days.includes(dayKey(m.s * 1000)) && m.s > now / 1000 && levelOf(m) !== 'train').map((m) => { const j = playersOf(m).filter((p) => p.st === 1).length; return { m, j, left: m.cap - j, fill: j / (m.cap || 1), r: R[m.cl] }; })
+      .filter((x) => x.left > 0 && (!q.level || ({ begin: ['begin', 'all', 'social'], inter: ['inter', 'all', 'social', 'nonew'], strong: ['nonew', 'inter'] }[q.level] || []).includes(levelOf(x.m))))
+      .map((x) => ({ ...x, score: Math.min(x.fill, 0.95) * 2 + (x.r ? (x.r.avg - 3) * 0.5 : 0) + (x.j >= 8 ? 0.5 : 0) - (x.left <= 1 ? 0.3 : 0) })).sort((a, b) => b.score - a.score).slice(0, 3);
+    if (!G.length) return `Hmm, nothing open ${days[0] === dayKey(now) ? 'tonight' : 'on ' + fmtDay(days[0])} that I'd recommend 😕 Try *games tomorrow*.`;
+    return pick(['Here are my top picks 🏓', "If I were you, I'd look at these 👀", 'My picks for you 😄']) + `\n\n` + G.map((x, i) => {
+      const why = [x.fill >= 0.7 ? `lively (${x.j}/${x.m.cap} in)` : `${x.j}/${x.m.cap} joined`, ratedMid(x.m) != null ? `DUPR ~${ratedMid(x.m).toFixed(1)}` : '', x.r ? `★${Number(x.r.avg).toFixed(1)}` : '', x.left <= 2 ? `only ${x.left} spot${x.left > 1 ? 's' : ''} left ⚡` : ''].filter(Boolean).join(' · ');
+      return `${['🥇', '🥈', '🥉'][i]} *${fmtMin(minOf(x.m.s))}* ${x.m.n.replace(/\s+/g, ' ').trim().slice(0, 55)}\n📍 ${x.m.v.slice(0, 34)} · ${feeTxt(x.m)}\n${why}\nreclub.co/m/${x.m.c}`; }).join('\n\n') +
+      `\n\nWant ones for your level? Try *best game tonight dupr 3.0* or *beginner*.`;
+  }
+  const names = [...place], isClub = up.some((m) => names.includes(m.cl));
+  const games = up.filter((m) => names.includes(m.cl) || names.includes(m.v) || (!isClub && venueFor(D, m.v) && names.includes(venueFor(D, m.v).n)));
+  const label = names[0], rating = isClub ? R[label] : null;
+  if (!games.length) return `I don't see any upcoming games by *${label}* this week, so I can't judge yet 🤔 ${rating ? `Players rate them ${Number(rating.avg).toFixed(1)}/5 though.` : ''}`;
+  const v = vibe(games, rating), open = games.filter((m) => playersOf(m).filter((p) => p.st === 1).length < m.cap && m.s > now / 1000).sort((a, b) => a.s - b.s);
+  const verdict = v.fill >= 0.7 && (!rating || rating.avg >= 3.5) ? pick(["Sounds like a good one to me! 😄", "Looks like a solid choice 👌", "I'd give it a go! 🏓"]) : v.fill < 0.35 ? pick(["It's on the quieter side, but that means easy to get a spot 😉", "Not the busiest, but a relaxed option 🙂"]) : pick(['Looks decent! 👍', 'Should be a fun session 😄']);
+  const vn = !isClub ? venuesOf(D).find((x) => x.n === label) : null;
+  return `*${label}*: ${verdict}\n\n${v.lines.join('\n')}` + (vn ? `\n🏟️ ${[vn.in && vn.out ? 'Indoor + outdoor' : vn.in ? 'Indoor' : vn.out ? 'Outdoor' : '', vn.air ? 'air-con' : '', (vn.am || []).slice(0, 3).join(', ').toLowerCase()].filter(Boolean).join(' · ')}` : '') +
+    `\n\n📅 ${games.length} game${games.length > 1 ? 's' : ''} this week` + (open.length ? `. Next one with spots:\n*${fmtDay(dayKey(open[0].s * 1000))} ${fmtMin(minOf(open[0].s))}* ${open[0].n.replace(/\s+/g, ' ').trim().slice(0, 50)} (${playersOf(open[0]).filter((p) => p.st === 1).length}/${open[0].cap})\nreclub.co/m/${open[0].c}` : ', but all are full right now. Reply *watch* + a game code and I\'ll tell you if a spot opens.') +
+    (isClub && !rating ? `\n\nPlayed with them? Rate them on ${SITE} (tap the club's name) 🙏` : '');
+}
 
 /* ---------- more answers ---------- */
 const rad = (d) => d * Math.PI / 180;
@@ -284,7 +331,7 @@ export function answerWho(q, D, now = Date.now(), given = null) {
     const fmt = (p) => `${p.h ? '⭐' : '•'} ${p.n}${p.d != null ? ` (${p.d.toFixed(2)})` : ''}`;
     const mid = ratedMid(m);
     return `🏓 *${fmtDay(dayKey(m.s * 1000))} ${fmtMin(minOf(m.s))}* ${m.n.replace(/\s+/g, ' ').trim().slice(0, 60)}\n📍 ${m.v} · ${conf.length}/${m.cap} joined${mid != null ? ` · middle DUPR ${mid.toFixed(2)}` : ''}\n` +
-      (conf.length ? conf.slice(0, 40).map(fmt).join('\n') : '_Nobody yet_') + (conf.length > 40 ? `\n…and ${conf.length - 40} more` : '') +
+      (conf.length ? conf.slice(0, 20).map(fmt).join('\n') : '_Nobody yet_') + (conf.length > 20 ? `\n…and ${conf.length - 20} more (full list on reclub.co/m/${m.c})` : '') +
       (wait.length ? `\n\n⏳ Waiting / asked to join (${wait.length}): ${wait.slice(0, 15).map((p) => p.n).join(', ')}${wait.length > 15 ? '…' : ''}` : '') +
       `\nreclub.co/m/${m.c}` + (conf.length >= m.cap ? `\n\nFull. Reply *watch ${m.c}* and I'll tell you here if a spot opens (within 24 hours).` : '');
   }).join('\n\n') + '\n\n⭐ = host · (number) = DUPR doubles';
@@ -422,6 +469,7 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   const mine = t.match(/\bmy games?\b(?:\s+(?:for|of|is)?\s*@?([a-z0-9_.\-]{2,40}))?|\b(?:i am|im|i'm|my reclub is)\s+@([a-z0-9_.\-]{2,40})/);
   if (mine) { const un = (mine[1] || mine[2] || q.un || '').trim(); return { q: { ...q, kind: 'mine', un }, reply: answerMine(un, D, now) }; }
   if (/\bwatch(ing)?\b|\bunwatch\b|notify me|tell me when/.test(t)) return { q: { ...q, kind: 'watch' }, reply: null };
+  if (/\b(good|worth|recommend|recommended|should i|any good|nice to|fun|how is|hows|how's|review|reviews|rating of|bagus|best|which game|what game|suggest)\b/.test(t) && !/\b(dupr|level)\s*[1-7]/.test(t) || /好不好|推荐|好玩/.test(text)) return { q: { ...q, kind: 'opinion' }, reply: await answerOpinion(q, D, now) };
   if (/\b(who|whos|who's|siapa)\b|\bplayers? (in|at|for|joined)\b/.test(t)) return { q: { ...q, kind: 'who' }, reply: answerWho(q, D, now) };
   if (lv && !pn) return { q: { ...q, kind: 'level' }, reply: answerLevel(q, D, now, +(lv[1] || lv[2])) };
   if (pn) return { q: { ...q, kind: 'player' }, reply: answerPlayer(pn[1], D) };
