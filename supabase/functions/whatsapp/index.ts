@@ -51,17 +51,30 @@ const STOP = new Set(('pickle pickleball pickleballs club clubhouse house johor 
   'today tonight tomorrow tmr tmrw esok weekend morning afternoon evening night later now ' +
   'monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun ' +
   'beginner beginners newbie newbies novice intermediate inter advanced training drill coach free cheap any what which where when who ' +
-  'by host hosted hosting organised organized club clubs group hour hours am pm slot slots book booking available spot spots need want find show me can there is are near after from').split(' '));
+  'who whos playing play playing joined join dupr rating level my where is address info venue near me tournament tournaments competition comps events watch notify by host hosted hosting organised organized club clubs group hour hours am pm slot slots book booking available spot spots need want find show me can there is are near after from').split(' '));
 const words = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 2 && !STOP.has(w) && !/^\d{1,2}(am|pm)?$/.test(w) || /^\d{2,3}$/.test(w) && w.length >= 2 && +w > 24);
 
+// Chinese and extra Malay words, turned into the English the rest of the bot understands
+const ZH = [[/今晚|今夜/g, ' tonight '], [/今天|今日/g, ' today '], [/明天|明日/g, ' tomorrow '], [/后天|後天|lusa/g, ' dayafter '],
+  [/(星期|周|礼拜|禮拜)(一|1)/g, ' monday '], [/(星期|周|礼拜|禮拜)(二|2)/g, ' tuesday '], [/(星期|周|礼拜|禮拜)(三|3)/g, ' wednesday '], [/(星期|周|礼拜|禮拜)(四|4)/g, ' thursday '],
+  [/(星期|周|礼拜|禮拜)(五|5)/g, ' friday '], [/(星期|周|礼拜|禮拜)(六|6)/g, ' saturday '], [/(星期|周|礼拜|禮拜)(日|天|7)/g, ' sunday '], [/周末|週末/g, ' weekend '], [/这个星期|这周|本周|這週/g, ' this week '],
+  [/(\d{1,2})\s*[点點](半)?/g, (_, h, half, _o, all) => ` at ${h}${half ? ':30' : ''}${/早上|上午|早/.test(all) ? 'am' : 'pm'} `],
+  [/早上|上午|早/g, ' morning '], [/下午|中午/g, ' afternoon '], [/晚上|夜/g, ' night '],
+  [/场地|球场|場地|球場|订场|場/g, ' court '], [/球局|打球|局|比赛局/g, ' games '], [/新手|初学|初學|菜鸟/g, ' beginner '], [/中级|中級/g, ' intermediate '], [/高手|高级/g, ' advanced '],
+  [/谁|誰/g, ' who '], [/比赛|比賽|锦标赛/g, ' tournament '], [/附近|旁边/g, ' near me '], [/便宜/g, ' cheap '], [/免费|免費/g, ' free '], [/地址|在哪|哪里/g, ' where is '],
+  [/(\d)\s*个?场/g, ' $1 courts '], [/(\d)\s*小时|(\d)\s*個?小時/g, (_, a, b) => ` ${a || b} hours `],
+  [/\bpermainan\b/g, ' games '], [/\bsiapa\b/g, ' who '], [/\bdekat\b/g, ' near '], [/\bkejohanan\b/g, ' tournament ']];
+export const normalise = (text) => ZH.reduce((t, [re, to]) => t.replace(re, to), String(text || ''));
+
 export function parse(text, now = Date.now()) {
-  const t = ' ' + String(text || '').toLowerCase().replace(/\s+/g, ' ') + ' ';
+  const t = ' ' + normalise(text).toLowerCase().replace(/\s+/g, ' ') + ' ';
   const q = { text: t.trim(), kind: 'games', days: null, from: null, to: null, level: null, need: 1, hours: 2, place: null, cheap: false, free: false };
   if (!/[a-z0-9]/.test(t) || /^\s*(hi|hello|hey|help|menu|start|halo|hai|\?)\W*\s*$/.test(t)) q.kind = 'help';
   else if (/court|slot|book(ing)?\b|gelanggang/.test(t)) q.kind = 'courts';
   // day
   const today = dayKey(now);
-  if (/\b(tmr|tmrw|tomorrow|tomoro|esok|besok)\b/.test(t)) q.days = [addDays(today, 1)];
+  if (/\b(dayafter|day after tomorrow)\b/.test(t)) q.days = [addDays(today, 2)];
+  else if (/\b(tmr|tmrw|tomorrow|tomoro|esok|besok)\b/.test(t)) q.days = [addDays(today, 1)];
   else if (/\b(today|tonight|now|hari ini|malam ini|later)\b/.test(t)) q.days = [today];
   else if (/\b(this|next|coming) week\b|\bthe week\b|\bminggu ini\b/.test(t)) { const start = /\bnext week\b/.test(t) ? addDays(today, (8 - myt(now).getUTCDay()) % 7 || 7) : today; q.days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(start, i)); }
   else if (/\bweekend\b/.test(t)) { const w = myt(now).getUTCDay(); const sat = addDays(today, (6 - w + 7) % 7); q.days = w === 0 ? [today] : [sat, addDays(sat, 1)]; }
@@ -113,16 +126,19 @@ function matchPlace(q, names) {
 }
 
 /* ---------- answers ---------- */
-const HELP = `🏓 *JB Pickle Finder bot*
-Ask me in your own words, for example:
-• *games tonight*
-• *beginner games tomorrow after 7pm*
-• *games at Pickle Friends saturday*
+const HELP = `🏓 *JB Pickle Finder bot: examples*
+Ask in your own words (English, Malay or 中文):
+• *games tonight* · *beginner games tomorrow after 7*
+• *games at Pickle Friends saturday* · *kitchen nightmares this week*
+• *games for dupr 3.2* (games at your level)
+• *who's playing DPZ 8pm* (who joined, with DUPRs)
 • *court free 8pm tomorrow 2 courts*
-• *courts tonight 2 hours Permas*
+• *where is ATP Club* (address, map, prices)
+• *tournaments in Melaka* · *dupr Ali Tan*
+• Send your 📍 location for games and courts near you
+• *menu* for buttons
 
-I answer from Reclub, AFA and GoodPlay, updated every 15 minutes.
-Full list and map: ${SITE}`;
+Answers come from Reclub, AFA and GoodPlay, updated every 15 minutes. Full site: ${SITE}`;
 
 function joinedOf(m) { return (m.p || '').split('~').filter((p) => p.split('|')[1] === '1').length; }
 
@@ -192,14 +208,183 @@ export function answerCourts(q, D, now = Date.now()) {
   return out + `\n\nChange it, e.g. *court 9pm tomorrow 2 hours*. Map: ${SITE}/#courts`;
 }
 
+
+/* ---------- more answers ---------- */
+const rad = (d) => d * Math.PI / 180;
+const km = (a, b, c, d) => { const x = Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const playersOf = (m) => (m.p || '').split('~').filter(Boolean).map((x) => { const [n, st, d, h] = x.split('|'); return { n, st: +st, d: d === '' ? null : +d, h: h === 'h' }; });
+const ratedMid = (m) => { const v = playersOf(m).filter((p) => p.st === 1 && p.d != null).map((p) => p.d).sort((a, b) => a - b); return v.length >= 2 ? v[Math.floor((v.length - 1) / 2)] : null; };
+const venuesOf = (D) => [...(D.afa || []), ...(D.extra || [])];
+const venueFor = (D, name) => { const w = words(name); return venuesOf(D).find((v) => words(v.n).filter((x) => w.includes(x)).length >= Math.min(2, words(v.n).length)) || null; };
+const gameLine = (g, days) => `*${days && days.length > 1 ? fmtDay(dayKey(g.s * 1000)).slice(0, 3) + ' ' : ''}${fmtMin(minOf(g.s))}* ${g.n.replace(/\s+/g, ' ').trim().slice(0, 60)}`;
+const feeTxt = (g) => g.f == null ? 'see notes' : g.f === 0 ? 'Free' : 'RM' + g.f;
+
+// "who's playing DPZ 8pm" / "who 91HUEC"
+export function answerWho(q, D, now = Date.now()) {
+  const code = (q.text.match(/\b([A-Z0-9]{6})\b/i) || [])[1];
+  let G = (D.meets || []).filter((m) => m.s + 3600 > now / 1000);
+  if (code && G.some((m) => m.c.toUpperCase() === code.toUpperCase())) G = G.filter((m) => m.c.toUpperCase() === code.toUpperCase());
+  else {
+    const days = q.days || [dayKey(now)];
+    G = G.filter((m) => days.includes(dayKey(m.s * 1000)));
+    const place = matchPlace(q, [...new Set((D.meets || []).flatMap((m) => [m.v, m.cl]))]);
+    if (place) G = G.filter((m) => place.has(m.v) || place.has(m.cl));
+    if (q.from != null && !q.night && q.to == null) G = G.filter((m) => Math.abs(minOf(m.s) - q.from) <= 45);
+    else if (q.from != null) G = G.filter((m) => minOf(m.s) >= q.from - 30 && (q.to == null || minOf(m.s) < q.to));
+    if (!place && q.from == null) return `Tell me which game, e.g. *who's playing DPZ 8pm*, *who's playing Kitchen Nightmares tomorrow*, or *who* + the 6-letter code at the end of a reclub.co/m/ link.`;
+  }
+  if (!G.length) return 'I couldn\'t find that game. Try *games tonight* to see the list, then ask *who* + the game\'s code (e.g. *who 91HUEC*).';
+  return G.slice(0, 3).map((m) => {
+    const P = playersOf(m), conf = P.filter((p) => p.st === 1), wait = P.filter((p) => p.st !== 1);
+    const fmt = (p) => `${p.h ? '⭐' : '•'} ${p.n}${p.d != null ? ` (${p.d.toFixed(2)})` : ''}`;
+    const mid = ratedMid(m);
+    return `🏓 *${fmtDay(dayKey(m.s * 1000))} ${fmtMin(minOf(m.s))}* ${m.n.replace(/\s+/g, ' ').trim().slice(0, 60)}\n📍 ${m.v} · ${conf.length}/${m.cap} joined${mid != null ? ` · middle DUPR ${mid.toFixed(2)}` : ''}\n` +
+      (conf.length ? conf.slice(0, 40).map(fmt).join('\n') : '_Nobody yet_') + (conf.length > 40 ? `\n…and ${conf.length - 40} more` : '') +
+      (wait.length ? `\n\n⏳ Waiting / asked to join (${wait.length}): ${wait.slice(0, 15).map((p) => p.n).join(', ')}${wait.length > 15 ? '…' : ''}` : '') +
+      `\nreclub.co/m/${m.c}` + (conf.length >= m.cap ? `\n\nFull. Reply *watch ${m.c}* and I'll tell you here if a spot opens (within 24 hours).` : '');
+  }).join('\n\n') + '\n\n⭐ = host · (number) = DUPR doubles';
+}
+
+// "games for dupr 3.2"
+export function answerLevel(q, D, now = Date.now(), level) {
+  const days = q.days || [dayKey(now), addDays(dayKey(now), 1)];
+  const G = (D.meets || []).filter((m) => m.s + 60 > now / 1000 && days.includes(dayKey(m.s * 1000)))
+    .map((m) => { const j = playersOf(m).filter((p) => p.st === 1).length; return { ...m, j, mid: ratedMid(m) }; })
+    .filter((g) => g.j < g.cap && g.mid != null && Math.abs(g.mid - level) <= 0.35 && levelOf(g) !== 'train')
+    .sort((a, b) => Math.abs(a.mid - level) - Math.abs(b.mid - level) || a.s - b.s);
+  const when = days.length > 2 ? `${fmtDay(days[0])} – ${fmtDay(days[days.length - 1])}` : days.map(fmtDay).join(' & ');
+  if (!G.length) return `No open games ${when} where the players who joined are around DUPR ${level.toFixed(1)} yet. Games fill up during the day, so check again later, or try *games tonight*.`;
+  const pick = G.slice(0, 8).sort((a, b) => a.s - b.s);
+  return `🎯 *${G.length} game${G.length > 1 ? 's' : ''} around DUPR ${level.toFixed(1)}* · ${when}\n_(judged by the middle DUPR of the players who joined)_\n\n` +
+    pick.map((g) => `${gameLine(g, days)}\n📍 ${g.v.slice(0, 40)} · ${feeTxt(g)} · ${g.j}/${g.cap} · DUPR ~${g.mid.toFixed(2)}\nreclub.co/m/${g.c}`).join('\n\n');
+}
+
+// "dupr Ali Tan": a player's ratings
+export function answerPlayer(name, D) {
+  const n = name.toLowerCase().trim(); if (n.length < 2) return 'Type *dupr* and a name, e.g. *dupr Ali Tan*.';
+  const L = (D.players || []).filter((p) => (p[0] || '').toLowerCase().includes(n) || (p[1] || '').toLowerCase().includes(n.replace(/\s+/g, '')))
+    .sort((a, b) => ((b[0] || '').toLowerCase() === n) - ((a[0] || '').toLowerCase() === n) || (b[2] ?? -1) - (a[2] ?? -1)).slice(0, 6);
+  if (!L.length) return `No player called "${name}" in JB games over the last 30 days. Ratings come from DUPR accounts linked on Reclub.`;
+  return '📊 *DUPR ratings*\n\n' + L.map((p) => `• *${p[0]}*: doubles ${p[2] != null ? p[2].toFixed(3) : 'NR'}${p[4] != null ? ` (reliability ${Math.round(p[4])}%)` : ''} · singles ${p[3] != null ? p[3].toFixed(3) : 'NR'}\n  reclub.co/players/@${encodeURIComponent(p[1])}`).join('\n') +
+    `\n\nNR = not rated. Full list: ${SITE}/#players`;
+}
+
+// "where is Pickle Friends"
+export function answerVenue(q, D, now = Date.now()) {
+  const V = venuesOf(D);
+  const place = matchPlace(q, [...new Set([...V.map((v) => v.n), ...(D.meets || []).map((m) => m.v)])]);
+  if (!place) return 'Which venue? e.g. *where is Pickle Friends* or *info DPZ*.';
+  const name = [...place][0];
+  const v = V.find((x) => x.n === name) || venueFor(D, name);
+  const m = (D.meets || []).find((x) => x.v === name || (v && venueFor(D, x.v) === v));
+  const lat = v?.lat ?? m?.la, lng = v?.lng ?? m?.lo, addr = v?.addr || m?.ad;
+  const upcoming = (D.meets || []).filter((x) => x.s > now / 1000 && x.s < now / 1000 + 7 * 86400 && (x.v === name || (v && venueFor(D, x.v) === v))).length;
+  const am = v ? [v.in && v.out ? 'Indoor + outdoor' : v.in ? 'Indoor' : v.out ? 'Outdoor' : '', v.air ? 'Air-con' : '', ...(v.am || [])].filter(Boolean) : [];
+  return `📍 *${v ? v.n : name}*${v?.area ? ` (${v.area})` : ''}\n` + (addr ? `${addr}\n` : '') + (lat ? `Map: https://maps.google.com/?q=${lat},${lng}\n` : '') +
+    (v ? `\n${v.c || v.courts || '?'} courts${v.pmin ? ` · RM${v.pmin}${v.pmax && v.pmax !== v.pmin ? '–' + v.pmax : ''}/h` : ''}\n` : '') + (am.length ? `${am.join(' · ')}\n` : '') +
+    (v?.book ? `Book: ${v.book.replace(/^https?:\/\//, '')}\n` : '') + (upcoming ? `\n${upcoming} game${upcoming > 1 ? 's' : ''} here this week. Reply *games at ${(v ? v.n : name).split(/[@(-]/)[0].trim()}* to see them.` : '');
+}
+
+// "tournaments", "tournaments in Melaka next month"
+const REGION_WORDS = [['jb', /\b(jb|johor bahru)\b/], ['johor', /\bjohor\b/], ['ml', /\b(melaka|malacca)\b/], ['kl', /\b(kl|kuala lumpur|selangor|klang valley)\b/], ['pg', /\b(penang|pulau pinang)\b/],
+  ['bp', /\bbatu pahat\b/], ['pr', /\b(perak|ipoh)\b/], ['ns', /\b(negeri sembilan|seremban)\b/], ['ph', /\b(pahang|kuantan)\b/], ['tr', /\bterengganu\b/], ['kg', /\bkluang\b/]];
+const REGION_NAME = { jb: 'Johor Bahru', johor: 'Johor', ml: 'Melaka', kl: 'KL & Selangor', pg: 'Penang', bp: 'Batu Pahat', pr: 'Perak', ns: 'Negeri Sembilan', ph: 'Pahang', tr: 'Terengganu', kg: 'Kluang' };
+export function answerEvents(q, D, now = Date.now()) {
+  const today = dayKey(now), rg = (REGION_WORDS.find(([, re]) => re.test(q.text)) || [])[0] || (/\b(all|malaysia|anywhere|everywhere)\b/.test(q.text) ? null : 'jb');  // JB unless another place is named
+  const inRg = (r) => !rg || (rg === 'johor' ? ['jb', 'jo', 'bp', 'kg'].includes(r) : r === rg);
+  const nextMonth = /\bnext month\b/.test(q.text), thisMonth = /\bthis month\b/.test(q.text);
+  const mk = (k) => k.slice(0, 7), cur = today.slice(0, 7), nxt = addDays(cur + '-28', 5).slice(0, 7);
+  const T = (D.tourn || []).map(([id, n, a, b, v, r, pz]) => ({ id, n, a, b, v, r, pz })).filter((t) => t.b >= today && inRg(t.r) && (!nextMonth || mk(t.a) === nxt) && (!thisMonth || mk(t.a) === cur));
+  const C = (D.comps || []).filter((c) => (c.e || c.s) > now / 1000 && inRg(c.rg) && (!nextMonth || mk(dayKey(c.s * 1000)) === nxt) && (!thisMonth || mk(dayKey(c.s * 1000)) === cur));
+  const when = nextMonth ? ' next month' : thisMonth ? ' this month' : '';
+  if (!T.length && !C.length) return `No upcoming tournaments${rg ? ' in ' + REGION_NAME[rg] : ''}${when} found.${rg ? ' Try *tournaments in Malaysia* for everywhere.' : ''} All events: ${SITE}/#events`;
+  return `🏆 *Tournaments${rg ? ' · ' + REGION_NAME[rg] : ''}${when}*\n\n` + T.slice(0, 7).map((t) => `*${fmtDay(t.a)}${t.b !== t.a ? ' – ' + fmtDay(t.b) : ''}* ${t.n.slice(0, 60)}\n📍 ${t.v.split(' · ')[0].slice(0, 55)}${t.pz ? ' · ' + t.pz + ' prizes' : ''}\nsportssync.asia/tournament/${t.id}`).join('\n\n') +
+    (C.length ? `\n\n🎾 *Reclub comps*\n` + C.slice(0, 4).map((c) => `• ${fmtDay(dayKey(c.s * 1000))}: ${c.n.slice(0, 55)} (${c.v.slice(0, 30)})\n  reclub.co/c/${c.id}`).join('\n') : '') +
+    (rg ? `\n\nOther places: *tournaments in KL*, *tournaments in Melaka* or *tournaments in Malaysia*.` : '') + `\nMore: ${SITE}/#events`;
+}
+
+// a shared location: nearest games soon and nearest free courts
+export function answerNear(lat, lng, D, now = Date.now()) {
+  const nowS = now / 1000, today = dayKey(now), V = venuesOf(D);
+  const where = (m) => m.la != null ? [m.la, m.lo] : (() => { const v = venueFor(D, m.v); return v ? [v.lat, v.lng] : null; })();
+  let G = (D.meets || []).filter((m) => m.s + 600 > nowS && m.s < nowS + 12 * 3600).map((m) => { const w = where(m); const j = playersOf(m).filter((p) => p.st === 1).length; return { ...m, j, d: w ? km(lat, lng, w[0], w[1]) : null }; })
+    .filter((g) => g.d != null && g.j < g.cap && levelOf(g) !== 'train');
+  G.sort((a, b) => a.d - b.d); G = G.slice(0, 6).sort((a, b) => a.s - b.s);
+  const m = myt(now); let from = Math.ceil((m.getUTCHours() * 60 + m.getUTCMinutes()) / 30) * 30, day = today;
+  if (from > 22 * 60) { day = addDays(today, 1); from = 20 * 60; } else if (from < 8 * 60) from = 8 * 60;
+  const C = V.filter((v) => v.d && v.lat).map((v) => ({ v, d: km(lat, lng, v.lat, v.lng), n: freeAt(v, day, from, from + 120) })).filter((x) => x.n != null && x.n > 0).sort((a, b) => a.d - b.d).slice(0, 4);
+  return (G.length ? `🏓 *Games near you in the next 12 hours*\n\n` + G.map((g) => `*${fmtMin(minOf(g.s))}* ${g.n.replace(/\s+/g, ' ').trim().slice(0, 55)}\n📍 ${g.v.slice(0, 34)} · ${g.d.toFixed(1)} km · ${feeTxt(g)} · ${g.j}/${g.cap}\nreclub.co/m/${g.c}`).join('\n\n')
+    : '🏓 No open games near you in the next 12 hours.') +
+    (C.length ? `\n\n🎾 *Courts free ${day === today ? 'today' : fmtDay(day)} ${fmtMin(from)}–${fmtMin(from + 120)}*\n` + C.map((x) => `• ${x.v.n}: ${x.n} free · ${x.d.toFixed(1)} km\n  ${(x.v.book || '').replace(/^https?:\/\//, '')}`).join('\n') : '');
+}
+
 export async function answer(text, D, now = Date.now()) {
   const q = parse(text, now);
-  if (q.kind === 'help') return { q, reply: HELP };
+  if (q.kind === 'help') return { q, reply: HELP, menu: true };
+  const t = q.text;
+  if (/\bexamples?\b/.test(t)) return { q: { ...q, kind: 'help' }, reply: HELP };
+  const lv = t.match(/\b(?:dupr|level|rating|lvl)\s*(?:is|of|=)?\s*([1-7](?:\.\d{1,3})?)\b|\b([1-7]\.\d{1,3})\s*(?:dupr|level)\b/);
+  const pn = t.match(/^\s*(?:dupr|rating)\s+(?:of\s+|for\s+)?([^\d].{1,40})$/);
+  if (/\bwatch(ing)?\b|\bunwatch\b|notify me|tell me when/.test(t)) return { q: { ...q, kind: 'watch' }, reply: null };
+  if (/\b(who|whos|who's|siapa)\b|\bplayers? (in|at|for|joined)\b/.test(t)) return { q: { ...q, kind: 'who' }, reply: answerWho(q, D, now) };
+  if (lv && !pn) return { q: { ...q, kind: 'level' }, reply: answerLevel(q, D, now, +(lv[1] || lv[2])) };
+  if (pn) return { q: { ...q, kind: 'player' }, reply: answerPlayer(pn[1], D) };
+  if (/\b(where is|wheres|where's|address|info|directions?|location of|how to go)\b/.test(t)) return { q: { ...q, kind: 'venue' }, reply: answerVenue(q, D, now) };
+  if (/\b(tournaments?|tourney|competitions?|comps?|events?|kejohanan)\b/.test(t) && !/\bgames?\b/.test(t)) return { q: { ...q, kind: 'events' }, reply: answerEvents(q, D, now) };
+  if (/\bnear me\b|\bnearby\b|\bnear\b/.test(t) && q.kind !== 'courts') return { q: { ...q, kind: 'near' }, reply: null, askLocation: true };
   if (/\b(privacy|delete my data|my data|unsubscribe|stop)\b/.test(q.text)) return { q: { ...q, kind: 'privacy' }, reply: `🔒 We don't store your number or your messages; we only use them to reply. Details and how to remove anything: ${SITE}/privacy.html\n\nTo stop, just stop messaging (or block this number).` };
   const upd = D.updated?.meets ? Math.round((now / 1000 - D.updated.meets) / 60) : null;
   const stale = upd != null && upd > 60 ? `\n\n⚠️ Data last updated ${upd >= 120 ? Math.round(upd / 60) + ' hours' : upd + ' min'} ago.` : '';
   return { q, reply: (q.kind === 'courts' ? answerCourts(q, D, now) : answerGames(q, D, now)) + stale };
 }
+
+/* ---------- "watch" a full game ---------- */
+// Stored in wa_watches (supabase/whatsapp-watch.sql) only while the watch is active. The updater (notify.py) checks every
+// 15 minutes and messages the person when a spot opens. WhatsApp only allows free replies within 24 hours of the person's
+// last message, so a watch ends 24 hours after they last wrote to the bot; every new message extends it.
+async function sb(method, path, body) {
+  const url = env('SUPABASE_URL'), key = env('SUPABASE_SERVICE_ROLE_KEY'); if (!url || !key) throw new Error('no db');
+  const r = await fetch(`${url}/rest/v1/${path}`, { method, headers: { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error('db ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+async function touchWatches(who) { try { await sb('PATCH', `wa_watches?who=eq.${encodeURIComponent(who)}`, { last_msg: new Date().toISOString() }); } catch (_) { /* table not set up yet */ } }
+export async function watch(who, phoneId, text, D, now = Date.now()) {
+  const enc = encodeURIComponent(who);
+  try {
+    if (/\b(stop|cancel|unwatch|remove)\b/.test(text)) { await sb('DELETE', `wa_watches?who=eq.${enc}`); return 'OK, stopped watching all games.'; }
+    const mine = (await sb('GET', `wa_watches?who=eq.${enc}&select=code,label`)) || [];
+    const code = ((text.match(/\b([a-z0-9]{6})\b/gi) || []).find((c) => (D.meets || []).some((m) => m.c.toUpperCase() === c.toUpperCase())) || '').toUpperCase();
+    if (!code) return (mine.length ? `👀 Watching:\n${mine.map((w) => `• ${w.label} (${w.code})`).join('\n')}\n\n` : '') + 'Reply *watch* + the game\'s 6-letter code (the end of its reclub.co/m/ link), e.g. *watch 91HUEC*. *stop watching* cancels all.';
+    const m = D.meets.find((x) => x.c.toUpperCase() === code), j = playersOf(m).filter((p) => p.st === 1).length;
+    if (m.s < now / 1000) return 'That game has already started.';
+    if (j < m.cap) return `Good news: it has ${m.cap - j} spot${m.cap - j > 1 ? 's' : ''} right now. Join: reclub.co/m/${m.c}`;
+    if (mine.some((w) => w.code === code)) return 'Already watching that one. I\'ll message you here if a spot opens.';
+    if (mine.length >= 5) return 'You can watch up to 5 games at once. Reply *stop watching* to clear them.';
+    const label = `${fmtDay(dayKey(m.s * 1000)).slice(0, 3)} ${fmtMin(minOf(m.s))} ${m.n.replace(/\s+/g, ' ').trim().slice(0, 40)}`;
+    await sb('POST', 'wa_watches', { who, phone_id: phoneId, code, label, last_msg: new Date(now).toISOString() });
+    return `👀 Watching *${label}* (${j}/${m.cap}).\nI'll message you here as soon as a spot opens.\n\nWhatsApp only lets me message you within 24 hours of your last message, so the watch ends 24 hours after you last write to me (send anything to keep it going). *stop watching* cancels.`;
+  } catch (e) { console.error(e); return `Watching games isn't switched on yet. Meanwhile, the website can alert you: ${SITE} (open the game, tap 🔔).`; }
+}
+
+/* ---------- buttons and lists ---------- */
+const row = (id, title, description) => ({ id, title: title.slice(0, 24), ...(description ? { description: description.slice(0, 72) } : {}) });
+export function menu() {
+  return { type: 'list', body: { text: "🏓 Hi! I'm the *JB Pickle Finder* bot. Pick one below, or just type a question, e.g. *beginner games tomorrow* or *who's playing DPZ 8pm*." },
+    action: { button: 'Choose', sections: [
+      { title: 'Games', rows: [row('q:games tonight', "Tonight's games"), row('q:games tomorrow', "Tomorrow's games"), row('pick:g', 'Games on another day'),
+        row('near', 'Games near me', 'Share your location'), row('ask:level', 'Games at my level', 'Matched by DUPR')] },
+      { title: 'Courts', rows: [row('q:court free tonight', 'Free courts tonight', '8pm to 10pm'), row('q:court free 8pm tomorrow', 'Free courts tomorrow', '8pm to 10pm'), row('pick:c', 'Courts on another day')] },
+      { title: 'More', rows: [row('q:tournaments', 'Tournaments in JB'), row('q:examples', 'What else can I ask?')] }] } };
+}
+export function dayPicker(kind, now = Date.now()) {
+  const t = dayKey(now), rows = [0, 1, 2, 3, 4, 5, 6].map((i) => { const k = addDays(t, i), d = new Date(k + 'T00:00:00Z');
+    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtDay(k); const dm = `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
+    return row(kind === 'c' ? `q:court free 8pm ${dm}` : `q:games ${dm}`, label, i < 2 ? fmtDay(k) : undefined); });
+  return { type: 'list', body: { text: kind === 'c' ? 'Which day? I\'ll show courts free 8pm to 10pm; type a different time if you like, e.g. *court free 6pm sat*.' : 'Which day?' },
+    action: { button: 'Pick a day', sections: [{ title: 'Next 7 days', rows }] } };
+}
+const askLocation = () => ({ type: 'location_request_message', body: { text: "📍 Share your location and I'll show the games starting soon and the free courts nearest to you. (I only use it for this answer.)" }, action: { name: 'send_location' } });
 
 /* ---------- WhatsApp plumbing ---------- */
 async function hmacOk(raw, sig) {
@@ -213,11 +398,12 @@ async function hmacOk(raw, sig) {
   return diff === 0;
 }
 
-async function send(to, body, phoneId) {  // reply from the number that was messaged (test or real); WA_PHONE_ID is the fallback
+async function send(to, body, phoneId) { return sendMsg(to, { type: 'text', text: { body: body.slice(0, 4000), preview_url: false } }, phoneId); }
+async function sendMsg(to, msg, phoneId) {  // reply from the number that was messaged (test or real); WA_PHONE_ID is the fallback
   const r = await fetch(`https://graph.facebook.com/${env('WA_GRAPH_VERSION') || 'v25.0'}/${phoneId || env('WA_PHONE_ID')}/messages`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + env('WA_TOKEN'), 'Content-Type': 'application/json' },
     // people using a WhatsApp username may arrive with only a business-scoped ID (BSUID) instead of a phone number: those go in 'recipient'
-    body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', ...(/^\d+$/.test(to) ? { to } : { recipient: to }), type: 'text', text: { body: body.slice(0, 4000), preview_url: false } }) });
+    body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', ...(/^\d+$/.test(to) ? { to } : { recipient: to }), ...msg }) });
   if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error('send failed', r.status, t); await note('send-failed-' + r.status + '-' + ((t.match(/"code":\s*(\d+)/) || [])[1] || '')); }
   else await note('sent');
 }
@@ -260,14 +446,23 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   })));
   if (!msgs.length) await note('no-message-in-webhook');
   for (const m of msgs) {
-    const text = m.type === 'text' ? m.text?.body : m.type === 'button' ? m.button?.text : m.type === 'interactive' ? (m.interactive?.button_reply?.title || m.interactive?.list_reply?.title) : null;
-    let reply;
-    if (text == null) reply = 'Send me a text like *games tonight* or *court free 8pm tomorrow*. Type *help* for examples.';
-    else {
-      try { const r = await answer(text, await getData()); reply = r.reply; await count(m._who, r.q.kind); }
-      catch (e) { console.error(e); reply = `Sorry, I couldn't read the latest games just now. Try again in a minute, or see ${SITE}`; }
-    }
-    if (m._who) await send(m._who, reply, m._phone);
+    if (!m._who) continue;
+    const id = m.type === 'interactive' ? (m.interactive?.button_reply?.id || m.interactive?.list_reply?.id || '') : '';
+    let text = m.type === 'text' ? m.text?.body : m.type === 'button' ? m.button?.text : id.startsWith('q:') ? id.slice(2) : null;
+    try {
+      await touchWatches(m._who);
+      if (m.type === 'location' && m.location) { await send(m._who, answerNear(+m.location.latitude, +m.location.longitude, await getData()), m._phone); await count(m._who, 'near'); continue; }
+      if (id === 'near') { await sendMsg(m._who, { type: 'interactive', interactive: askLocation() }, m._phone); continue; }
+      if (id === 'pick:g' || id === 'pick:c') { await sendMsg(m._who, { type: 'interactive', interactive: dayPicker(id.slice(5)) }, m._phone); continue; }
+      if (id === 'ask:level') { await send(m._who, "What's your DUPR? Reply like *dupr 3.2* and I'll find open games where the players are around your level.", m._phone); continue; }
+      if (text == null) { await send(m._who, 'Send me a question like *games tonight* or *court free 8pm tomorrow*, or type *menu* for buttons.', m._phone); continue; }
+      const r = await answer(text, await getData());
+      await count(m._who, r.q.kind);
+      if (r.menu) await sendMsg(m._who, { type: 'interactive', interactive: menu() }, m._phone);
+      else if (r.askLocation) await sendMsg(m._who, { type: 'interactive', interactive: askLocation() }, m._phone);
+      else if (r.q.kind === 'watch') await send(m._who, await watch(m._who, m._phone, r.q.text, await getData()), m._phone);
+      else await send(m._who, r.reply, m._phone);
+    } catch (e) { console.error(e); await note('error'); await send(m._who, `Sorry, I couldn't read the latest games just now. Try again in a minute, or see ${SITE}`, m._phone); }
   }
   return new Response('ok');
 });

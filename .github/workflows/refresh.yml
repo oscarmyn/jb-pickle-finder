@@ -73,4 +73,5 @@ jobs:
           SUPABASE_URL: https://nfamgmuuijfgynttiydz.supabase.co
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}   # WhatsApp bot token, for 'a spot opened' messages
         run: scripts/loop.sh

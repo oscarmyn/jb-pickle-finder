@@ -14,6 +14,7 @@ import urllib.request, urllib.error, urllib.parse
 URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
 KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
 VAPID = os.environ.get('VAPID_PRIVATE_KEY', '')
+WA_TOKEN = os.environ.get('WA_TOKEN', '')  # WhatsApp bot token, for 'watch' messages
 SITE = 'https://oscarmyn.github.io/jb-pickle-finder/'
 MYT = dt.timezone(dt.timedelta(hours=8))
 
@@ -63,6 +64,42 @@ def hm(m):
 def status(**kw):  # published with the next update as alerts.json, so it's easy to check alerts are running
     kw['at'] = int(time.time())
     json.dump(kw, open('docs/alerts.json', 'w'))
+
+
+def whatsapp_watches(data, now):
+    """Messages people who asked the WhatsApp bot to watch a full game, when a spot opens.
+    WhatsApp only allows free replies within 24 hours of the person's last message, so older watches are dropped."""
+    if not (URL and KEY and WA_TOKEN):
+        return 'not set up'
+    try:
+        rows = api('GET', 'wa_watches?select=*&limit=2000') or []
+    except Exception as e:
+        return 'table missing' if '404' in str(e) or '42P01' in str(e) else 'error'
+    games = {m['c']: m for m in data.get('meets', [])}
+    sent = dropped = 0
+    for w in rows:
+        g = games.get(w['code'])
+        last = dt.datetime.fromisoformat(w['last_msg'].replace('Z', '+00:00')).timestamp()
+        if not g or g['s'] <= now or now - last > 23.8 * 3600:
+            api('DELETE', f"wa_watches?id=eq.{w['id']}"); dropped += 1; continue
+        joined = sum(1 for p in (g.get('p') or '').split('~') if p.split('|')[1:2] == ['1'])
+        if joined >= g['cap']:
+            continue
+        left = g['cap'] - joined
+        when = dt.datetime.fromtimestamp(g['s'], MYT)
+        body = (f"🎉 A spot opened: *{g['n'].strip()[:60]}*\n{when:%a %-d %b}, {hm(when.hour * 60 + when.minute)} at {g['v']} · "
+                f"{joined}/{g['cap']} joined ({left} free)\nJoin quickly: reclub.co/m/{g['c']}")
+        to = {'to': w['who']} if w['who'].isdigit() else {'recipient': w['who']}
+        req = urllib.request.Request(f"https://graph.facebook.com/v25.0/{w['phone_id']}/messages", method='POST',
+                                     data=json.dumps({'messaging_product': 'whatsapp', 'recipient_type': 'individual', **to,
+                                                      'type': 'text', 'text': {'body': body, 'preview_url': False}}).encode(),
+                                     headers={'Authorization': 'Bearer ' + WA_TOKEN, 'Content-Type': 'application/json'})
+        try:
+            urllib.request.urlopen(req, timeout=30).read(); sent += 1
+        except urllib.error.HTTPError as e:
+            print('whatsapp watch send failed', e.code, e.read()[:200])
+        api('DELETE', f"wa_watches?id=eq.{w['id']}")
+    return f'{len(rows)} waiting, {sent} sent, {dropped} ended'
 
 
 def main():
@@ -120,7 +157,8 @@ def main():
                 api('DELETE', f"push_subs?endpoint=eq.{urllib.parse.quote(sub['endpoint'], safe='')}"); dead += 1
             else:
                 print('alerts: push failed', code, str(e)[:200])
-    status(ok=True, waiting=len(watches) - sent - gone, sent=sent, expired=gone, phones_gone=dead)
+    wa = whatsapp_watches(data, now)
+    status(ok=True, waiting=len(watches) - sent - gone, sent=sent, expired=gone, phones_gone=dead, whatsapp=wa)
     print(f'alerts: {len(watches)} waiting, {sent} sent, {gone} expired, {dead} phones gone')
 
 
