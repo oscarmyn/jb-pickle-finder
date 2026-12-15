@@ -77,7 +77,7 @@ async (opts) => {
     const kw = lines.filter(l => KW.test(l)).join(' · ') || lines.slice(0, 1).join(' ');
     return { c: m.code, n: m.name, k: kw.slice(0, 180), s: m.start, du: m.dur / 60, cap: m.cap, f: m.fee, cu: undefined, // Reclub shows these fees in RM even when its data says another currency; every listed game is in Malaysia
       v: m.venue.replace(/ - Pickleball Johor Bahru| @ Skudai|, Johor.*$/, '').slice(0, 34), km: m.km, la: m.la, lo: m.lo, ad: m.ad || undefined, cl: String(m.club).trim().slice(0, 30), g: m.gender || undefined,
-      p: m.players.map(p => { const nm = p.u ? (users[p.u]?.n || '') : `${String(p.g).slice(0, 12)} (+1 of ${(users[p.by]?.n || '?').slice(0, 10)})`;
+      p: m.players.map(p => { const nm = p.u ? (users[p.u]?.n || 'Player') : `${String(p.g || 'Guest').slice(0, 12)}${users[p.by]?.n ? ` (+1 of ${users[p.by].n.slice(0, 10)})` : ' (guest)'}`;  // guests Reclub gives no details for show as "Guest"
         return `${nm.slice(0, p.u ? 14 : 32).replace(/[|~]/g, '')}|${p.st}|${p.u ? (dupr[p.u] ?? '') : ''}|${p.h ? 'h' : ''}|${p.u ? String(users[p.u]?.un || '').replace(/[|~]/g, '') : ''}`; }).join('~') }; });
   // players seen in this week's games (with or without a DUPR): [userId, name, username, doubles, singles, doublesRel, singlesRel, gamesThisWeek, reclubCommunityIds]
   const gamesOf = {}; list.forEach(m => m.players.forEach(p => { if (p.u && p.st === 1) gamesOf[p.u] = (gamesOf[p.u] || 0) + 1; }));

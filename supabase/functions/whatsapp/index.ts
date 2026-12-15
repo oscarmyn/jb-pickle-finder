@@ -225,10 +225,34 @@ export function answerCourts(q, D, now = Date.now()) {
 }
 
 
+/* ---------- chit-chat ---------- */
+const pick = (L) => L[Math.floor(Math.random() * L.length)];
+const JOKES = ["Why are pickleball players great at keeping secrets? They never leave the kitchen. 🤫", "I tried to play pickleball at night, but I kept getting dinked by the dark. 🌙",
+  "What's a pickleball player's favourite drink? Dink-water. 💧", "My doctor said I need more fibre, so now I play pickleball… with a wooden paddle. 🌾", "Why did the pickleball go to therapy? It had too many issues with being lobbed. 🎾"];
+// Replies to messages that aren't about games or courts, so the bot feels like someone you can talk to.
+export function smallTalk(text, now = Date.now()) {
+  const t = ' ' + normalise(text).toLowerCase() + ' ', h = myt(now).getUTCHours();
+  const hello = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  if (/\b(thank|thanks|thx|tq|tqvm|ty|terima kasih|tenkiu)\b|谢谢|多谢|感谢/.test(t)) return { strong: true, reply: pick(["You're welcome! Have a great game 🏓", 'Anytime! See you on court 😄', 'No problem! Enjoy your game 🙌', 'Happy to help! Go win some rallies 💪']) };
+  if (/\b(good ?(morning|afternoon|evening|night)|selamat (pagi|petang|malam)|morning|早安|早上好|晚安)\b/.test(t)) return { strong: true, reply: /night|malam|晚安/.test(t) && h >= 21 ? 'Good night! 🌙 Rest well for tomorrow\'s games. Type *games tomorrow* to plan ahead.' : `${(() => { const said = (t.match(/good ?(morning|afternoon|evening)|selamat (pagi|petang|malam)/) || [])[0]; const want = said ? said.replace(/good ?/, 'Good ').replace(/^selamat/, 'Selamat') : hello; return want.toLowerCase().replace(/\s/g, '') === hello.toLowerCase().replace(/\s/g, '') || !said ? want : `${want} (${hello.toLowerCase()} here, actually 😄)`; })()}${/\(/.test('') ? '' : ''}! ☀️ What are you looking for today?`, menu: true };
+  if (/\b(how are (you|u)|how r u|hows it going|apa khabar|you ok)\b|你好吗/.test(t)) return { strong: true, reply: pick(["I'm great, thanks for asking! 😄 Ready to find you a game.", "Doing well! Just watching who's joining tonight's games 👀"]) + '\nTry *games tonight* or *courts at 8pm*.' };
+  if (/\b(who are (you|u)|what are you|what can (you|u) do|are you (a )?(bot|human|real)|siapa (kamu|awak|anda))\b|你是谁/.test(t)) return { strong: true, reply: "I'm the JB Pickle Finder bot 🤖🏓 I check every pickleball game on Reclub in Johor Bahru, plus available courts on AFA and GoodPlay, every 15 minutes, so you don't have to.\n\nAsk me things like *games tonight*, *who's playing DPZ 8pm*, *courts 8pm tomorrow* or *games for dupr 3.2*.", menu: true };
+  if (/\b(joke|funny|make me laugh|lawak)\b|笑话/.test(t)) return { strong: true, reply: pick(JOKES) + '\n\nNow, shall I find you a game? 😄' };
+  if (/\b(what('s| is) dupr|dupr (meaning|what))\b/.test(t)) return { strong: true, reply: "DUPR is the pickleball rating most clubs use: about 2.0 for a new player, 3.0 for a solid social player, 3.5–4.0 competitive, and 5+ near pro. It's calculated from your match results.\n\nWant games at your level? Reply like *games for dupr 3.2*." };
+  if (/\b(what('s| is) pickleball|how to play|rules)\b/.test(t)) return { strong: true, reply: "Pickleball is a paddle sport that mixes tennis, badminton and ping-pong, usually played in doubles on a small court. Easy to start, hard to stop! 😄\n\nNew? Try *beginner games tomorrow* to find a friendly game." };
+  if (/\b(stupid|useless|wrong|bodoh|bad bot|not working|doesn'?t work|rubbish|nonsense)\b|笨/.test(t)) return { strong: true, reply: "Sorry about that 🙈 I'm still learning. Could you ask in a different way? For example *games tonight at DPZ*, *courts 8pm tomorrow* or *who's playing ATP 9pm*.\n\nOr tap *menu* and pick from the list." };
+  if (/\b(good bot|great bot|awesome|love (you|this|it)|best bot|well done|mantap|power|nice one)\b|厉害|好棒/.test(t)) return { strong: true, reply: pick(['Aww, thank you! 🥹 Tell your kaki about me 😄', "That made my day! 🙌 Share me with your pickleball group, they'll thank you."]) };
+  if (/\b(bye|goodbye|see (you|ya)|cya|ttyl|jumpa lagi)\b|拜拜|再见/.test(t)) return { strong: true, reply: pick(['Bye! Play well 👋🏓', 'See you on court! 👋', 'Catch you later! Message me anytime you need a game. 🏓']) };
+  if (/^\s*(ok|okay|okie|k|kk|noted|cool|nice|great|alright|sure|haha+|lol|hehe+|👍|👌|🙏|😂|ya|yes|no|nope)\W*\s*$/.test(t)) return { reply: pick(['👍', 'Cool! Shout if you need anything else.', 'Alright! Type *menu* whenever you need me 😄']) };
+  return null;
+}
+const UNSURE = () => pick(["Hmm, I'm not sure what you mean 🤔", "Sorry, I didn't quite get that 🙈", "I'm only good at pickleball things, so that one went over my head 😅"]) +
+  "\n\nI can help with:\n• *games tonight* / *beginner games tomorrow*\n• *courts 8pm tomorrow*\n• *who's playing DPZ 8pm*\n• *tournaments*\n\nOr type *menu* for buttons.";
+
 /* ---------- more answers ---------- */
 const rad = (d) => d * Math.PI / 180;
 const km = (a, b, c, d) => { const x = Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
-const playersOf = (m) => (m.p || '').split('~').filter(Boolean).map((x) => { const [n, st, d, h, un] = x.split('|'); return { n, st: +st, d: d === '' || d == null ? null : +d, h: h === 'h', un: (un || '').toLowerCase() }; });
+const playersOf = (m) => (m.p || '').split('~').filter(Boolean).map((x) => { let [n, st, d, h, un] = x.split('|'); if (/^undefined\b/.test(n || '')) n = 'Guest'; n = (n || 'Player').replace(/ \(\+1 of \?\)$/, ''); return { n, st: +st, d: d === '' || d == null ? null : +d, h: h === 'h', un: (un || '').toLowerCase() }; });
 const ratedMid = (m) => { const v = playersOf(m).filter((p) => p.st === 1 && p.d != null).map((p) => p.d).sort((a, b) => a - b); return v.length >= 2 ? v[Math.floor((v.length - 1) / 2)] : null; };
 const venuesOf = (D) => [...(D.afa || []), ...(D.extra || [])];
 const venueFor = (D, name) => { const w = words(name); return venuesOf(D).find((v) => words(v.n).filter((x) => w.includes(x)).length >= Math.min(2, words(v.n).length)) || null; };
@@ -246,12 +270,16 @@ export function answerWho(q, D, now = Date.now(), given = null) {
     G = G.filter((m) => days.includes(dayKey(m.s * 1000)));
     const place = matchPlace(q, [...new Set((D.meets || []).flatMap((m) => [m.v, m.cl]))]);
     if (place) G = G.filter((m) => place.has(m.v) || place.has(m.cl));
-    if (q.from != null && !q.night && q.to == null) G = G.filter((m) => Math.abs(minOf(m.s) - q.from) <= 45);
-    else if (q.from != null) G = G.filter((m) => minOf(m.s) >= q.from - 30 && (q.to == null || minOf(m.s) < q.to));
-    if (!place && q.from == null) return `Tell me which game, e.g. *who's playing DPZ 8pm*, *who's playing Kitchen Nightmares tomorrow*, or *who* + the 6-letter code at the end of a reclub.co/m/ link.`;
+    const from = q.inherited ? null : q.from;   // a time remembered from an earlier question doesn't narrow "who's playing"
+    if (from != null && !q.night && q.to == null) G = G.filter((m) => Math.abs(minOf(m.s) - from) <= 45);
+    else if (from != null) G = G.filter((m) => minOf(m.s) >= from - 30 && (q.to == null || minOf(m.s) < q.to));
+    // no venue or time given ("who's playing today", "most players today"): the 3 busiest games
+    if (!place && from == null || /\b(most|busiest|popular|biggest|crowded|ramai)\b/.test(q.text)) G = G.filter((m) => m.s > now / 1000).sort((a, b) => playersOf(b).filter((p) => p.st === 1).length - playersOf(a).filter((p) => p.st === 1).length);
+    if (false) return `Tell me which game, e.g. *who's playing DPZ 8pm*, *who's playing Kitchen Nightmares tomorrow*, or *who* + the 6-letter code at the end of a reclub.co/m/ link.`;
   }
   if (!G.length) return 'I couldn\'t find that game. Try *games tonight* to see the list, then ask *who* + the game\'s code (e.g. *who 91HUEC*).';
-  return G.slice(0, 3).map((m) => {
+  const busiest = !code && !(matchPlace(q, [...new Set((D.meets || []).flatMap((m) => [m.v, m.cl]))])) && (q.inherited || q.from == null);
+  return (busiest ? `👥 *The 3 busiest games ${(q.days || [dayKey(now)]).length === 1 && (q.days || [dayKey(now)])[0] === dayKey(now) ? 'today' : fmtDay((q.days || [dayKey(now)])[0])}*\n\n` : '') + G.slice(0, 3).map((m) => {
     const P = playersOf(m), conf = P.filter((p) => p.st === 1), wait = P.filter((p) => p.st !== 1);
     const fmt = (p) => `${p.h ? '⭐' : '•'} ${p.n}${p.d != null ? ` (${p.d.toFixed(2)})` : ''}`;
     const mid = ratedMid(m);
@@ -303,7 +331,7 @@ export function answerPlayer(name, D) {
 export function answerVenue(q, D, now = Date.now()) {
   const V = venuesOf(D);
   const place = matchPlace(q, [...new Set([...V.map((v) => v.n), ...(D.meets || []).map((m) => m.v)])]);
-  if (!place) return 'Which venue? e.g. *where is Pickle Friends* or *info DPZ*.';
+  if (!place) return "I only know the pickleball venues around JB 😅 Try *where is Pickle Friends*, *where is ATP Club* or *info DPZ*.";
   const name = [...place][0];
   const v = V.find((x) => x.n === name) || venueFor(D, name);
   const m = (D.meets || []).find((x) => x.v === name || (v && venueFor(D, x.v) === v));
@@ -353,6 +381,8 @@ export function withContext(q, ctx, now = Date.now()) {
   if (!ctx || now - ctx.at > 30 * 60e3 || q.kind === 'help') return q;
   if (ctx.un && !q.un) q = { ...q, un: ctx.un };
   const days = ctx.days && ctx.days.every((d) => d >= dayKey(now)) ? ctx.days : null;
+  const modifies = q.days || q.from != null || q.level || q.nc || q.hr || q.cheap || q.placeHit;
+  if (!q.hasKind && !modifies) return q;   // "ok", "thanks": not a follow-up
   if (!q.hasKind) {
     q = { ...q, kind: ctx.kind, followUp: true };
     if (q.level == null) q.level = ctx.level;
@@ -361,7 +391,7 @@ export function withContext(q, ctx, now = Date.now()) {
     if (!q.words.length && ctx.words) q.words = ctx.words;
   }
   // same topic and no new time given ("what about saturday", "2 courts"): keep the previous time
-  if (q.kind === ctx.kind && q.from == null && ctx.from != null) { q.from = ctx.from; q.to = ctx.to; q.night = ctx.night; q.range = ctx.range; if (!q.hr) q.hours = ctx.hours; }
+  if (q.kind === ctx.kind && q.from == null && ctx.from != null) { q.from = ctx.from; q.to = ctx.to; q.night = ctx.night; q.range = ctx.range; q.inherited = true; if (!q.hr) q.hours = ctx.hours; }
   if (!q.days && days) q.days = days;   // the day carries over unless a new one is named
   return q;
 }
@@ -369,7 +399,15 @@ export const contextOf = (q, now = Date.now()) => q.kind === 'mine' ? (q.un ? { 
   ? { un: q.un, kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.words, at: now } : null;
 
 export async function answer(text, D, now = Date.now(), ctx = null) {
-  const q = withContext(parse(text, now), ctx, now);
+  const p0 = parse(text, now);
+  p0.placeHit = !!matchPlace(p0, [...new Set([...(D.meets || []).flatMap((m) => [m.v, m.cl]), ...venuesOf(D).flatMap((v) => [v.n, v.area || ''])])]);
+  const talk = /^\s*(hi|hello|hey|help|menu|start|halo|hai|\?)\W*\s*$/i.test(text) ? null : smallTalk(text, now);
+  const signal = p0.hasKind || p0.days || p0.from != null || p0.level || p0.nc || p0.hr || p0.cheap || p0.placeHit || /reclub\.co\//.test(text) || /^\s*[a-z0-9]{6}\s*$/i.test(text);
+  // chit-chat wins unless the message also asks about games or courts ("thanks, any games tomorrow?")
+  const explicit = /\b(games?|courts?|slots?|tournaments?|playing|join|book|booking|sessions?)\b|reclub\.co\//.test(normalise(text).toLowerCase());
+  if (talk && (!signal || (talk.strong && !explicit))) return { q: { ...p0, kind: 'chat' }, reply: talk.reply, menu: talk.menu, chat: true };
+  if (!signal && !(ctx && now - ctx.at < 30 * 60e3 && p0.words.length === 0) && p0.kind !== 'help') return { q: { ...p0, kind: 'unknown' }, reply: UNSURE() };
+  const q = withContext(p0, ctx, now);
   if (q.kind === 'help') return { q, reply: HELP, menu: true };
   const t = q.text;
   if (/\bexamples?\b/.test(t)) return { q: { ...q, kind: 'help' }, reply: HELP };
@@ -536,7 +574,8 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
       const r = await answer(text, await getData(), Date.now(), await getCtx(m._who));
       await count(m._who, r.q.kind);
       await setCtx(m._who, contextOf(r.q));
-      if (r.menu) await sendMsg(m._who, { type: 'interactive', interactive: menu() }, m._phone);
+      if (r.menu && r.chat) { await send(m._who, r.reply, m._phone); await sendMsg(m._who, { type: 'interactive', interactive: menu() }, m._phone); }
+      else if (r.menu) await sendMsg(m._who, { type: 'interactive', interactive: menu() }, m._phone);
       else if (r.askLocation) await sendMsg(m._who, { type: 'interactive', interactive: askLocation() }, m._phone);
       else if (r.q.kind === 'watch') await send(m._who, await watch(m._who, m._phone, r.q.text, await getData()), m._phone);
       else await send(m._who, r.reply, m._phone);
