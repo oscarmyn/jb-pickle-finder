@@ -68,4 +68,4 @@ Edit `docs/featured.json`. Each item pins a SportsSync tournament whose name con
 `supabase/stats.sql` (run once in the SQL editor) adds an anonymous `events` table with `track` and `stats` functions.
 The site records visits, tabs opened and taps on Join on Reclub, Book, Directions, events, featured events, shares and alerts.
 Visitors carry a random code that changes every day; no names or IP addresses. Totals: `stats.html`.
-Add `?notrack` to the site address to browse without being counted (useful for yourself).
+Open the site once with `?notrack` at the end of the address and that phone or browser is never counted (for yourself).

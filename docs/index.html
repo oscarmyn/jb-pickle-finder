@@ -305,7 +305,8 @@ const lvMatch=(g,k)=>k==='any'||g.lv===k||(k==='begin'&&g.lv==='all');
 // Counts visits and taps in Supabase (see supabase/stats.sql): what was tapped and a random visitor code that changes every day.
 // No names, no tracking across days. Totals are on stats.html.
 function visitor(){const d=today();let v=load('jbpf.v',null);if(!v||v.d!==d){v={d,id:Math.random().toString(36).slice(2,12)};keep('jbpf.v',v)}return v.id}
-function track(k,t){try{if(!SB_KEY||/[?&]notrack/.test(location.search))return;
+if(/[?&]notrack/.test(location.search))keep('jbpf.notrack',1); // ?notrack once: this phone is never counted again
+function track(k,t){try{if(!SB_KEY||load('jbpf.notrack',0))return;
  fetch(`${SB_URL}/rest/v1/rpc/track`,{method:'POST',keepalive:true,headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({k,t:t==null?null:String(t).slice(0,120),v:visitor()})}).catch(()=>{})}catch(e){}}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const h=a.href;let m;
  if((m=h.match(/reclub\.co\/m\/([A-Z0-9]+)/i)))track('join',m[1]);
