@@ -11,6 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
+const VERSION = '2026-12-15 16:00';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -116,7 +117,7 @@ export function parse(text, now = Date.now()) {
   q.cheap = /cheap|murah|budget|lowest price/.test(t); q.free = /\bfree (game|play|session)|\bfoc\b|percuma/.test(t) && q.kind === 'games';
   q.words = words(t);
   // does the message say what it's about? if not, it's a follow-up to the previous question
-  q.hasKind = /\b(rain|weather|hujan|good|worth|recommend|best|suggest|games?|sessions?|social|main|court|courts|slots?|book|booking|gelanggang|who|whos|siapa|tournaments?|events?|comps?|dupr|level|where|address|info|near|nearby|watch)\b/.test(t);
+  q.hasKind = /\b(weekly|summary|recap|highlights|rain|weather|hujan|good|worth|recommend|best|suggest|games?|sessions?|social|main|court|courts|slots?|book|booking|gelanggang|who|whos|siapa|tournaments?|events?|comps?|dupr|level|where|address|info|near|nearby|watch)\b/.test(t);
   q.nc = !!nc; q.hr = !!hr;
   return q;
 }
@@ -125,6 +126,11 @@ function matchPlace(q, names) {
   // The names (venues, clubs, areas) the message mentions, using only words that pick out a few places
   // ("friends", "permas", "76"), or null for anywhere. label = the words matched, for the reply's heading.
   names = [...new Set(names.filter(Boolean))];
+  // Whole names typed with odd spacing win first: "kitchen night mares", "kitchennightmare", "ton ton"
+  const flat = String(q.text || q.words.join(' ')).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+  const key = (n) => n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').toLowerCase().normalize('NFKD').replace(/\b(pickleball|pickle|club|the|jb|johor|bahru)\b/g, '').replace(/[^a-z0-9]/g, '');
+  const whole = names.map((n) => [n, key(n)]).filter(([, k]) => k.length >= 6 && (flat.includes(k) || (k.endsWith('s') && flat.includes(k.slice(0, -1)))));
+  if (whole.length) { const L = Math.max(...whole.map(([, k]) => k.length)); const hit = new Set(whole.filter(([, k]) => k.length === L).map(([n]) => n)); hit.label = [...hit][0].split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim(); return hit; }
   const ini = (n) => { const b = (n.split(/[@|(\-]/)[0].toLowerCase().match(/[a-z0-9]+/g) || []).filter((w) => !['johor', 'bahru', 'jb', 'the'].includes(w)); const i = b.map((w) => w[0]).join(''); const out = i.length >= 3 && i.length <= 4 ? [i] : [];
     const parts = n.split(/\s+x\s+/i); if (parts.length > 1) for (const pt of parts) { const j = (pt.toLowerCase().match(/[a-z0-9]+/g) || []).map((w) => w[0]).join(''); if (j.length >= 2 && j.length <= 4) out.push(j); }  // collabs: "KN" for Kitchen Nightmares
     return out; };  // "D Pickle Zone" -> dpz
@@ -310,7 +316,7 @@ export async function answerOpinion(q, D, now = Date.now()) {
   const v = vibe(games, rating, hist), open = games.filter((m) => playersOf(m).filter((p) => p.st === 1).length < m.cap && m.s > now / 1000).sort((a, b) => a.s - b.s);
   const verdict = v.fill >= 0.7 && (!rating || rating.avg >= 3.5) ? pick(["Sounds like a good one to me! 😄", "Looks like a solid choice 👌", "I'd give it a go! 🏓"]) : v.fill < 0.35 ? pick(["It's on the quieter side, but that means easy to get a spot 😉", "Not the busiest, but a relaxed option 🙂"]) : pick(['Looks decent! 👍', 'Should be a fun session 😄']);
   const vn = !isClub ? venuesOf(D).find((x) => x.n === label) : null;
-  return `*${label}*: ${verdict}\n\n${v.lines.join('\n')}` + (vn ? `\n🏟️ ${[vn.in && vn.out ? 'Indoor + outdoor' : vn.in ? 'Indoor' : vn.out ? 'Outdoor' : '', vn.air ? 'air-con' : '', (vn.am || []).slice(0, 3).join(', ').toLowerCase()].filter(Boolean).join(' · ')}` : '') +
+  return `*${short(label)}*: ${verdict}\n\n${v.lines.join('\n')}` + (vn ? `\n🏟️ ${[vn.in && vn.out ? 'Indoor + outdoor' : vn.in ? 'Indoor' : vn.out ? 'Outdoor' : '', vn.air ? 'air-con' : '', (vn.am || []).slice(0, 3).join(', ').toLowerCase()].filter(Boolean).join(' · ')}` : '') +
     `\n\n📅 ${games.length} game${games.length > 1 ? 's' : ''} this week` + (open.length ? `. Next one with spots:\n*${fmtDay(dayKey(open[0].s * 1000))} ${fmtMin(minOf(open[0].s))}* ${open[0].n.replace(/\s+/g, ' ').trim().slice(0, 50)} (${playersOf(open[0]).filter((p) => p.st === 1).length}/${open[0].cap})\nreclub.co/m/${open[0].c}` : ', but all are full right now. Reply *watch* + a game code and I\'ll tell you if a spot opens.') +
     (isClub && !rating ? `\n\nPlayed with them? Rate them on ${SITE} (tap the club's name) 🙏` : '');
 }
@@ -322,7 +328,7 @@ export function clubsIn(q, D, now) {  // distinct clubs or venues named in the m
   const count = (n) => up.filter((m) => m.cl === n || m.v === n).length;
   const found = [];
   for (const part of normalise(q.text).toLowerCase().split(/\s*(?:,|&|\band\b|\bor\b|\bvs\.?|\bversus\b|\bwith\b|\bdan\b|\batau\b|和|与|跟|还是)\s*/)) {
-    const hit = matchPlace({ words: words(part) }, names);
+    const hit = matchPlace({ words: words(part), text: part }, names);
     if (!hit) continue;
     const best = [...hit].sort((a, b) => count(b) - count(a))[0];   // same name for a club and a venue: the busier one
     if (best && !found.includes(best)) found.push(best);
@@ -532,8 +538,8 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   if (talk && (!signal || (talk.strong && !explicit))) return { q: { ...p0, kind: 'chat' }, reply: talk.reply, menu: talk.menu, chat: true };
   // general pickleball questions ("can I volley in the kitchen?", "how does DUPR work?") go to the AI brain when it's on
   const general = /\b(can i|can we|how (do|to|does|is)|what is|what's|whats|why|rules?|explain|meaning|tips?|technique|paddles?|serve|serving|scoring|score|volley|dink(ing)?|faults?|beginner tips|improve)\b/.test(normalise(text).toLowerCase()) && !explicit && !p0.days && p0.from == null && !/reclub\.co\//.test(text) && !/\b(good|worth|better|compare|vs)\b/.test(normalise(text).toLowerCase());
-  if (general) { const ai = await askAI(text, D, now); if (ai) return { q: { ...p0, kind: 'ai' }, reply: ai }; }
-  if (!signal && !(ctx && now - ctx.at < 30 * 60e3 && p0.words.length === 0) && p0.kind !== 'help') { const ai = await askAI(text, D, now); return { q: { ...p0, kind: ai ? 'ai' : 'unknown' }, reply: ai || UNSURE() }; }
+  if (general) { const ai = await askAI(text, D, now); if (ai) return { q: { ...p0, kind: 'ai' }, reply: ai }; const f = faq(text); if (f) return { q: { ...p0, kind: 'faq' }, reply: f }; if (!p0.placeHit) return { q: { ...p0, kind: 'unknown' }, reply: UNSURE() }; }
+  if (!signal && !(ctx && now - ctx.at < 30 * 60e3 && p0.words.length === 0) && p0.kind !== 'help') { const ai = (await askAI(text, D, now)) || faq(text); return { q: { ...p0, kind: ai ? 'ai' : 'unknown' }, reply: ai || UNSURE() }; }
   const q = withContext(p0, ctx, now);
   if (q.kind === 'help') return { q, reply: HELP, menu: true };
   const t = q.text;
@@ -549,6 +555,7 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   const mine = t.match(/\bmy games?\b(?:\s+(?:for|of|is)?\s*@?([a-z0-9_.\-]{2,40}))?|\b(?:i am|im|i'm|my reclub is)\s+@([a-z0-9_.\-]{2,40})/);
   if (mine) { const un = (mine[1] || mine[2] || q.un || '').trim(); return { q: { ...q, kind: 'mine', un }, reply: answerMine(un, D, now) }; }
   if (/\bwatch(ing)?\b|\bunwatch\b|notify me|tell me when/.test(t)) return { q: { ...q, kind: 'watch' }, reply: null };
+  if (/\b(weekly|summary|recap|highlights|ringkasan|this week'?s? (summary|highlights|recap))\b|本周|这周总结/.test(t) || /本周|这周总结/.test(text)) return { q: { ...q, kind: 'weekly' }, reply: answerWeekly(D, now) };
   if (/\b(rain|raining|hujan|weather|cuaca|storm|ribut|wet)\b|下雨|天气/.test(t) || /下雨|天气/.test(text)) return { q: { ...q, kind: 'weather' }, reply: answerWeather(q, D, now) };
   const named = clubsIn(q, D, now);
   const compareWords = /\b(compare|comparison|vs|versus|or|better|difference|differ|banding|mana satu)\b|比较|哪个好/.test(t) || /比较|哪个/.test(text);
@@ -568,6 +575,21 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   const upd = D.updated?.meets ? Math.round((now / 1000 - D.updated.meets) / 60) : null;
   const stale = upd != null && upd > 60 ? `\n\n⚠️ Data last updated ${upd >= 120 ? Math.round(upd / 60) + ' hours' : upd + ' min'} ago.` : '';
   return { q, reply: (q.kind === 'courts' ? answerCourts(q, D, now) : answerGames(q, D, now)) + stale };
+}
+
+/* ---------- weekly summary: "this week's summary", "weekly" ---------- */
+export function answerWeekly(D, now = Date.now()) {
+  const t0 = now / 1000, G = (D.meets || []).filter((m) => m.s > t0 && m.s < t0 + 7 * 86400 && levelOf(m) !== 'train').map((m) => ({ m, j: joinedOf(m) }));
+  if (!G.length) return "Quiet week so far 🤔 No games listed yet. Check back later!";
+  const short = (n) => n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim();
+  const C = {}; for (const { m, j } of G) if (m.cl) { const c = C[short(m.cl)] || (C[short(m.cl)] = { n: short(m.cl), g: 0, j: 0 }); c.g++; c.j += j; }
+  const clubs = Object.values(C).sort((a, b) => b.j - a.j).slice(0, 3), busy = [...G].sort((a, b) => b.j - a.j).slice(0, 3);
+  const joined = G.reduce((a, x) => a + x.j, 0), open = G.reduce((a, x) => a + Math.max(0, x.m.cap - x.j), 0);
+  return pick(["Here's your week in JB pickleball 🏓", "This week at a glance 👀", "Big week coming up! 🔥"]) +
+    `\n\n*${G.length} games* · ${joined} players already in · ${open} spots open\n\n🔥 *Busiest*\n` +
+    busy.map(({ m, j }) => `• ${fmtDay(dayKey(m.s * 1000)).slice(0, 3)} ${fmtMin(minOf(m.s))} ${short(m.cl || m.v)} (${j}/${m.cap})\n  reclub.co/m/${m.c}`).join('\n') +
+    `\n\n👑 *Most active clubs*\n` + clubs.map((c, i) => `${['🥇', '🥈', '🥉'][i]} ${c.n}: ${c.g} game${c.g > 1 ? 's' : ''}, ${c.j} players`).join('\n') +
+    `\n\nFull summary + shareable picture: ${SITE}/weekly.html`;
 }
 
 /* ---------- AI backup brain (optional, free tier of Google Gemini) ---------- */
@@ -590,6 +612,17 @@ export function aiDigest(D, now = Date.now()) {
   const c = (D.comps || []).filter((x) => ['jb', 'jo', 'bp', 'kg'].includes(x.rg) && x.s > t0).slice(0, 8).map((x) => `${fmtDay(dayKey(x.s * 1000))} | ${x.n.slice(0, 60)} | ${x.v} | ${x.f ? 'RM' + x.f : 'free'} | reclub.co/c/${x.id}`);
   const w = D.weather && D.weather.towns && D.weather.towns['Johor Bahru'], wd = w && w.d[dayKey(now)];
   return `Now: ${fmtDay(dayKey(now))} ${fmtMin(Math.floor(((now / 1000 + 8 * 3600) % 86400) / 60))} (Malaysia time)\n\nGAMES next 3 days (date time | title | venue | club | fee | joined/cap | avg DUPR | link):\n${g.join('\n') || 'none'}\n\nVENUES:\n${v.join('\n')}\n\nJOHOR TOURNAMENTS:\n${c.join('\n') || 'none'}\n\nWEATHER JB today (morning/afternoon/night): ${wd ? wd.map((x) => x[0]).join(' / ') : 'unknown'}`;
+}
+// Built-in answers for common rules questions, used when Gemini is off or busy
+export function faq(text) {
+  const t = normalise(text).toLowerCase();
+  if (/kitchen|nvz|non.?volley/.test(t) && /volley|step|enter|stand|in the|inside|rule/.test(t)) return "Good question! 🏓 *No volleying in the kitchen* (the 7-foot zone by the net). If you hit the ball in the air, neither foot can touch the kitchen, and your momentum can't carry you in after the shot either.\n\nBut you *can* step in any time to play a ball that has bounced 👍 Then step back out before you volley.";
+  if (/\bdupr\b/.test(t) && /how|what|work|mean|calculat|improve|get|naik/.test(t)) return "DUPR is pickleball's rating, from 2.0 (new) to 8.0 (pro) 📈 It's worked out from your match results: who you played, and by how much you won or lost. Beating stronger players lifts it most.\n\nRough JB guide: *below 2.5* newer, *2.5–3.2* intermediate, *3.2+* competitive. Many Reclub games now record scores to DUPR, so just keep playing! 😄";
+  if (/scor/.test(t)) return "Doubles scoring in a nutshell 🧮\n• Call 3 numbers: *your score, their score, server 1 or 2* (game starts at 0-0-2)\n• Only the serving team scores\n• Games to *11, win by 2*\n\nLots of social games in JB use rally scoring instead (every rally scores); just ask the host 😉";
+  if (/serv/.test(t) && /how|rule|can|legal|underhand/.test(t)) return "Serving basics 🎾\n• *Underhand*, contact below your waist\n• Hit diagonally cross-court, past the kitchen line\n• One foot behind the baseline\n• Drop serve (let it bounce first) is legal too\n\nAnd remember the *two-bounce rule*: the return and the 3rd shot must both bounce before anyone volleys.";
+  if (/dink/.test(t)) return "Dinking = soft shots that land in the opponent's kitchen 🥒 Tips: bend your knees, paddle out in front, lift gently from the shoulder (no wrist flick), and aim low over the net. Patience wins dink rallies! 😄";
+  if (/paddle/.test(t)) return "For starting out, a mid-weight (7.6–8.2 oz) polymer-core paddle with a 16mm core is forgiving and comfy 👌 Many JB players start with something around RM150–400. Try friends' paddles at a social game before buying!";
+  return null;
 }
 export async function askAI(text, D, now = Date.now()) {
   const key = env('GEMINI_API_KEY'); if (!key) return null;
@@ -716,6 +749,12 @@ async function count(from, kind) {  // anonymous usage count in the stats table:
 
 if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   const u = new URL(req.url);
+  if (req.method === 'GET' && u.searchParams.has('check')) {  // health check: version and whether Gemini answers (no secrets shown)
+    let gemini = 'no key';
+    if (env('GEMINI_API_KEY')) { try { const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env('GEMINI_MODEL') || 'gemini-flash-latest'}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, body: JSON.stringify({ contents: [{ parts: [{ text: 'Say OK' }] }], generationConfig: { maxOutputTokens: 5 } }) });
+      gemini = r.ok ? 'ok' : `error ${r.status}: ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`; } catch (e) { gemini = 'error ' + String(e).slice(0, 100); } }
+    return new Response(JSON.stringify({ version: VERSION, gemini }), { headers: { 'Content-Type': 'application/json' } });
+  }
   if (req.method === 'GET') {  // Meta checks the webhook address once when you save it
     const ok = u.searchParams.get('hub.mode') === 'subscribe' && u.searchParams.get('hub.verify_token') === env('WA_VERIFY_TOKEN') && env('WA_VERIFY_TOKEN');
     return new Response(ok ? u.searchParams.get('hub.challenge') : 'JB Pickle Finder bot', { status: ok ? 200 : 403 });
