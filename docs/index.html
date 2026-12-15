@@ -41,15 +41,15 @@ button{cursor:pointer}
 .top{position:sticky;top:0;z-index:20;background:var(--court);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 10px}
 .top .wrap{display:flex;align-items:center;gap:10px}
 .logo{width:30px;height:30px;flex:none}
-.top h1{font:800 20px Archivo,sans-serif;flex:1}
-.lang{border:0;background:#ffffff22;color:#fff;border-radius:99px;padding:4px 10px;font:600 12px Inter,sans-serif;cursor:pointer}
+.top h1{font:800 20px Archivo,sans-serif;flex:1;line-height:1.1}
+.lang{border:0;background:#ffffff22;color:#fff;border-radius:99px;padding:4px 2px 4px 6px;font:600 12px Inter,sans-serif;cursor:pointer;max-width:120px;appearance:auto}.lang option{color:#0e1626;background:#fff}
 .upd{font-size:12px;background:#ffffff22;border-radius:99px;padding:4px 10px;white-space:nowrap}
 </style>
 <header class="top">
  <div class="wrap">
   <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d7f23c"/><g fill="#123a8f"><circle cx="11" cy="10" r="2"/><circle cx="20" cy="9" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="9" cy="19" r="2"/><circle cx="23" cy="18" r="2"/><circle cx="14" cy="24" r="2"/><circle cx="21" cy="25" r="1.6"/></g></svg>
   <h1>JB Pickle Finder</h1>
-  <button class="lang" id="lang" aria-label="Language">EN</button>
+  <select class="lang" id="lang" aria-label="Language"><option value="en">🌐 EN</option><option value="ms">🌐 BM</option><option value="zh">🌐 中文</option></select>
   <span class="upd" id="upd">Loading…</span>
  </div>
 </header>
@@ -491,11 +491,11 @@ function tr(t){const i=LI[LANG];if(i==null)return null;if(I18N[t])return I18N[t]
 function applyLang(root){if(LANG==='en')return;const w=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT);let n;
  while(n=w.nextNode()){const raw=n.nodeValue,t=raw.trim();if(!t||t.length>60)continue;const src=n.__tr===raw&&n.__en?n.__en:t;const x=tr(src);if(x!=null&&x!==t){const v=raw.replace(t,x);n.__en=src;n.nodeValue=v;n.__tr=v}}
  document.querySelectorAll('input[placeholder]').forEach(e=>{e.__ph=e.__ph||e.placeholder;const x=tr(e.__ph);if(x)e.placeholder=x})}
-function setLang(l){LANG=l;keep('jbpf.lang',l);document.documentElement.lang=l==='zh'?'zh':l;$('lang').textContent={en:'EN',ms:'BM',zh:'中文'}[l];
+function setLang(l){LANG=l;keep('jbpf.lang',l);document.documentElement.lang=l==='zh'?'zh':l;$('lang').value=l;
  if(l==='en'){document.querySelectorAll('input[placeholder]').forEach(e=>{if(e.__ph)e.placeholder=e.__ph});const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(n.__en&&n.__tr===n.nodeValue){n.nodeValue=n.nodeValue.replace(n.nodeValue.trim(),n.__en);n.__tr=null}}route();applyLang()}
 let LQ=0;new MutationObserver(()=>{if(LANG==='en'||LQ)return;LQ=requestAnimationFrame(()=>{LQ=0;applyLang()})}).observe(document.body,{childList:true,subtree:true,characterData:true});
-$('lang').onclick=()=>{const n={en:'ms',ms:'zh',zh:'en'}[LANG];track('tab','lang-'+n);setLang(n)};
-$('lang').textContent={en:'EN',ms:'BM',zh:'中文'}[LANG]||'EN';
+$('lang').onchange=e=>{track('tab','lang-'+e.target.value);setLang(e.target.value)};
+$('lang').value=LI[LANG]!=null?LANG:'en';
 // "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
 function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today()))return'';
  const now=Date.now()/1000,L=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.left>0&&g.lv!=='train').sort((a,b)=>b.joined-a.joined).slice(0,4);
@@ -653,7 +653,7 @@ function card(g){
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
   ${pl.length?`<ul class="who">${pl.map(p=>`<li class="${p.st===2||p.st===4?'notin':''}"><span>${esc(p.n)}${p.h?' <span class="tagp th">⭐ host</span>':''}${p.st===2?' <span class="tagp tw">⏳ waitlist</span>':p.st===4?' <span class="tagp ta">🙋 asked to join</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul>`:''}
-  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-cal="${esc(g.c)}" title="Add to calendar" aria-label="Add to calendar">📅</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
+  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
  </div>`:''}
 </article>`;
 }
