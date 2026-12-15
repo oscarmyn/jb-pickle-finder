@@ -195,6 +195,7 @@ export function answerCourts(q, D, now = Date.now()) {
 export async function answer(text, D, now = Date.now()) {
   const q = parse(text, now);
   if (q.kind === 'help') return { q, reply: HELP };
+  if (/\b(privacy|delete my data|my data|unsubscribe|stop)\b/.test(q.text)) return { q: { ...q, kind: 'privacy' }, reply: `🔒 We don't store your number or your messages; we only use them to reply. Details and how to remove anything: ${SITE}/privacy.html\n\nTo stop, just stop messaging (or block this number).` };
   const upd = D.updated?.meets ? Math.round((now / 1000 - D.updated.meets) / 60) : null;
   const stale = upd != null && upd > 60 ? `\n\n⚠️ Data last updated ${upd >= 120 ? Math.round(upd / 60) + ' hours' : upd + ' min'} ago.` : '';
   return { q, reply: (q.kind === 'courts' ? answerCourts(q, D, now) : answerGames(q, D, now)) + stale };
