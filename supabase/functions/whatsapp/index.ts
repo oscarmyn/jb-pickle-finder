@@ -148,6 +148,8 @@ Ask in your own words (English, Malay or 中文):
 • *courts 8pm tomorrow 2 courts* (which venues have courts available)
 • *where is ATP Club* (address, map, prices)
 • *tournaments in Melaka* · *dupr Ali Tan*
+• *my games oscarmyn* (games you joined, by Reclub username)
+• Paste a reclub.co/m/… link to see who's playing
 • Send your 📍 location for games and courts near you
 • *menu* for buttons
 
@@ -226,7 +228,7 @@ export function answerCourts(q, D, now = Date.now()) {
 /* ---------- more answers ---------- */
 const rad = (d) => d * Math.PI / 180;
 const km = (a, b, c, d) => { const x = Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
-const playersOf = (m) => (m.p || '').split('~').filter(Boolean).map((x) => { const [n, st, d, h] = x.split('|'); return { n, st: +st, d: d === '' ? null : +d, h: h === 'h' }; });
+const playersOf = (m) => (m.p || '').split('~').filter(Boolean).map((x) => { const [n, st, d, h, un] = x.split('|'); return { n, st: +st, d: d === '' || d == null ? null : +d, h: h === 'h', un: (un || '').toLowerCase() }; });
 const ratedMid = (m) => { const v = playersOf(m).filter((p) => p.st === 1 && p.d != null).map((p) => p.d).sort((a, b) => a - b); return v.length >= 2 ? v[Math.floor((v.length - 1) / 2)] : null; };
 const venuesOf = (D) => [...(D.afa || []), ...(D.extra || [])];
 const venueFor = (D, name) => { const w = words(name); return venuesOf(D).find((v) => words(v.n).filter((x) => w.includes(x)).length >= Math.min(2, words(v.n).length)) || null; };
@@ -234,9 +236,10 @@ const gameLine = (g, days) => `*${days && days.length > 1 ? fmtDay(dayKey(g.s * 
 const feeTxt = (g) => g.f == null ? 'see notes' : g.f === 0 ? 'Free' : 'RM' + g.f;
 
 // "who's playing DPZ 8pm" / "who 91HUEC"
-export function answerWho(q, D, now = Date.now()) {
-  const code = (q.text.match(/\b([A-Z0-9]{6})\b/i) || [])[1];
+export function answerWho(q, D, now = Date.now(), given = null) {
+  const code = given || ((q.text.match(/\b([A-Z0-9]{6})\b/gi) || []).find((c) => (D.meets || []).some((m) => m.c.toUpperCase() === c.toUpperCase())));
   let G = (D.meets || []).filter((m) => m.s + 3600 > now / 1000);
+  if (given && !G.some((m) => m.c.toUpperCase() === given)) return `That game isn't in my JB list: it may be outside JB, more than a week away, already over or cancelled. Open it on Reclub: reclub.co/m/${given}`;
   if (code && G.some((m) => m.c.toUpperCase() === code.toUpperCase())) G = G.filter((m) => m.c.toUpperCase() === code.toUpperCase());
   else {
     const days = q.days || [dayKey(now)];
@@ -257,6 +260,19 @@ export function answerWho(q, D, now = Date.now()) {
       (wait.length ? `\n\n⏳ Waiting / asked to join (${wait.length}): ${wait.slice(0, 15).map((p) => p.n).join(', ')}${wait.length > 15 ? '…' : ''}` : '') +
       `\nreclub.co/m/${m.c}` + (conf.length >= m.cap ? `\n\nFull. Reply *watch ${m.c}* and I'll tell you here if a spot opens (within 24 hours).` : '');
   }).join('\n\n') + '\n\n⭐ = host · (number) = DUPR doubles';
+}
+
+// "my games oscarmyn": games this person has joined, by Reclub username (or name)
+export function answerMine(user, D, now = Date.now()) {
+  if (!user) return "Reply *my games* + your Reclub username (the part after reclub.co/players/@), e.g. *my games oscarmyn*. I'll remember it for 30 minutes.";
+  const u = user.toLowerCase().replace(/^@/, '');
+  const up = (D.meets || []).filter((m) => m.s + 3600 > now / 1000);
+  let G = up.map((m) => ({ m, me: playersOf(m).find((p) => p.un === u) })).filter((x) => x.me);
+  if (!G.length) G = up.map((m) => ({ m, me: playersOf(m).find((p) => p.n.toLowerCase() === u) })).filter((x) => x.me);
+  if (!G.length) return `I can't see *${user}* in any JB game this week. Check the username on your Reclub profile (reclub.co/players/@…), or join a game first.`;
+  const st = { 1: '✅ in', 2: '⏳ waitlist', 4: '🙋 asked to join' };
+  return `📅 *${user}'s games this week*\n\n` + G.sort((a, b) => a.m.s - b.m.s).map(({ m, me }) => { const j = playersOf(m).filter((p) => p.st === 1).length;
+    return `*${fmtDay(dayKey(m.s * 1000))} ${fmtMin(minOf(m.s))}* ${m.n.replace(/\s+/g, ' ').trim().slice(0, 55)}\n📍 ${m.v.slice(0, 34)} · ${st[me.st] || ''} · ${j}/${m.cap} joined\nreclub.co/m/${m.c}`; }).join('\n\n');
 }
 
 // "games for dupr 3.2"
@@ -335,6 +351,7 @@ export function answerNear(lat, lng, D, now = Date.now()) {
 // Follow-ups ("how about 6pm to 11pm", "what about saturday") carry on from the person's previous question for 30 minutes.
 export function withContext(q, ctx, now = Date.now()) {
   if (!ctx || now - ctx.at > 30 * 60e3 || q.kind === 'help') return q;
+  if (ctx.un && !q.un) q = { ...q, un: ctx.un };
   const days = ctx.days && ctx.days.every((d) => d >= dayKey(now)) ? ctx.days : null;
   if (!q.hasKind) {
     q = { ...q, kind: ctx.kind, followUp: true };
@@ -348,16 +365,24 @@ export function withContext(q, ctx, now = Date.now()) {
   if (!q.days && days) q.days = days;   // the day carries over unless a new one is named
   return q;
 }
-export const contextOf = (q, now = Date.now()) => ['games', 'courts'].includes(q.kind)
-  ? { kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.words, at: now } : null;
+export const contextOf = (q, now = Date.now()) => q.kind === 'mine' ? (q.un ? { kind: 'games', un: q.un, at: now } : null) : ['games', 'courts'].includes(q.kind)
+  ? { un: q.un, kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.words, at: now } : null;
 
 export async function answer(text, D, now = Date.now(), ctx = null) {
   const q = withContext(parse(text, now), ctx, now);
   if (q.kind === 'help') return { q, reply: HELP, menu: true };
   const t = q.text;
   if (/\bexamples?\b/.test(t)) return { q: { ...q, kind: 'help' }, reply: HELP };
+  // a pasted Reclub game link: who's playing, level and spots
+  const link = String(text).match(/reclub\.co\/m\/([A-Za-z0-9]{6})/);
+  if (link) return { q: { ...q, kind: 'who' }, reply: answerWho(q, D, now, link[1].toUpperCase()) };
+  const clink = String(text).match(/reclub\.co\/c\/([0-9a-f-]{36})/i);
+  if (clink) { const c = (D.comps || []).find((x) => x.id === clink[1]);
+    return { q: { ...q, kind: 'events' }, reply: c ? `🏆 *${c.n}*\n${fmtDay(dayKey(c.s * 1000))}, ${fmtMin(minOf(c.s))} · ${c.v}\n${c.f ? (c.cu && c.cu !== 'MYR' ? c.cu + ' ' : 'RM') + c.f + (c.ps && c.ps[1] > 1 ? ' per team' : '') : 'Free entry'}${c.prize ? ' · prizes ' + c.prize : ''}${c.max ? ' · max ' + c.max + ' teams' : ''}\nreclub.co/c/${c.id}` : `I don't have that competition in my list. Open it on Reclub: reclub.co/c/${clink[1]}` }; }
   const lv = t.match(/\b(?:dupr|level|rating|lvl)\s*(?:is|of|=)?\s*([1-7](?:\.\d{1,3})?)\b|\b([1-7]\.\d{1,3})\s*(?:dupr|level)\b/);
   const pn = t.match(/^\s*(?:dupr|rating)\s+(?:of\s+|for\s+)?([^\d].{1,40})$/);
+  const mine = t.match(/\bmy games?\b(?:\s+(?:for|of|is)?\s*@?([a-z0-9_.\-]{2,40}))?|\b(?:i am|im|i'm|my reclub is)\s+@([a-z0-9_.\-]{2,40})/);
+  if (mine) { const un = (mine[1] || mine[2] || q.un || '').trim(); return { q: { ...q, kind: 'mine', un }, reply: answerMine(un, D, now) }; }
   if (/\bwatch(ing)?\b|\bunwatch\b|notify me|tell me when/.test(t)) return { q: { ...q, kind: 'watch' }, reply: null };
   if (/\b(who|whos|who's|siapa)\b|\bplayers? (in|at|for|joined)\b/.test(t)) return { q: { ...q, kind: 'who' }, reply: answerWho(q, D, now) };
   if (lv && !pn) return { q: { ...q, kind: 'level' }, reply: answerLevel(q, D, now, +(lv[1] || lv[2])) };
@@ -419,12 +444,12 @@ async function setCtx(who, ctx) {
 /* ---------- buttons and lists ---------- */
 const row = (id, title, description) => ({ id, title: title.slice(0, 24), ...(description ? { description: description.slice(0, 72) } : {}) });
 export function menu() {
-  return { type: 'list', body: { text: "🏓 Hi! I'm the *JB Pickle Finder* bot. Pick one below, or just type a question, e.g. *beginner games tomorrow* or *who's playing DPZ 8pm*." },
+  return { type: 'list', body: { text: "🏓 Hi! I'm the *JB Pickle Finder* bot. Pick one below, or just type a question, e.g. *beginner games tomorrow* or *who's playing DPZ 8pm*. Type *examples* for more ideas." },
     action: { button: 'Choose', sections: [
       { title: 'Games', rows: [row('q:games tonight', "Tonight's games"), row('q:games tomorrow', "Tomorrow's games"), row('pick:g', 'Games on another day'),
         row('near', 'Games near me', 'Share your location'), row('ask:level', 'Games at my level', 'Matched by DUPR')] },
-      { title: 'Courts', rows: [row('q:courts tonight', 'Courts tonight', 'Available 8pm to 10pm'), row('q:courts 8pm tomorrow', 'Courts tomorrow', 'Available 8pm to 10pm'), row('pick:c', 'Courts on another day')] },
-      { title: 'More', rows: [row('q:tournaments', 'Tournaments in JB'), row('q:examples', 'What else can I ask?')] }] } };
+      { title: 'Courts', rows: [row('q:courts tonight', 'Courts tonight', 'Available 8pm to 10pm'), row('pick:c', 'Courts on another day', 'Tomorrow and the next 6 days')] },
+      { title: 'More', rows: [row('q:cheap games tonight', 'Cheapest games tonight', 'Lowest price per hour'), row('ask:mine', 'My games', 'Games you joined this week'), row('q:tournaments', 'Tournaments in JB')] }] } };
 }
 export function dayPicker(kind, now = Date.now()) {
   const t = dayKey(now), rows = [0, 1, 2, 3, 4, 5, 6].map((i) => { const k = addDays(t, i), d = new Date(k + 'T00:00:00Z');
@@ -504,6 +529,8 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
       if (m.type === 'location' && m.location) { await send(m._who, answerNear(+m.location.latitude, +m.location.longitude, await getData()), m._phone); await count(m._who, 'near'); continue; }
       if (id === 'near') { await sendMsg(m._who, { type: 'interactive', interactive: askLocation() }, m._phone); continue; }
       if (id === 'pick:g' || id === 'pick:c') { await sendMsg(m._who, { type: 'interactive', interactive: dayPicker(id.slice(5)) }, m._phone); continue; }
+      if (id === 'ask:mine') { const c = await getCtx(m._who); if (c && c.un) { await send(m._who, answerMine(c.un, await getData()), m._phone); continue; }
+        await send(m._who, "What's your Reclub username? It's the part after reclub.co/players/@ on your profile. Reply like *my games oscarmyn*.", m._phone); continue; }
       if (id === 'ask:level') { await send(m._who, "What's your DUPR? Reply like *dupr 3.2* and I'll find open games where the players are around your level.", m._phone); continue; }
       if (text == null) { await send(m._who, 'Send me a question like *games tonight* or *courts 8pm tomorrow*, or type *menu* for buttons.', m._phone); continue; }
       const r = await answer(text, await getData(), Date.now(), await getCtx(m._who));

@@ -59,6 +59,14 @@ async def reclub(ctx, mode, old_meets):
     for cid in res.get('compIds', []):
         known.setdefault(cid, 0)
     save(os.path.join(STATE, 'comps.json'), known)
+    # who has played with each club in the last 30 days (Reclub usernames), used to check club reviews
+    cp = load(os.path.join(STATE, 'club_players.json'), {})
+    for club, names in (res.get('clubPlayers') or {}).items():
+        seen = cp.setdefault(club, {})
+        for n in names:
+            seen[n] = now
+    cp = {c: {n: t for n, t in v.items() if now - t < 30 * 86400} for c, v in cp.items()}
+    save(os.path.join(STATE, 'club_players.json'), {c: v for c, v in cp.items() if v})
     return res['meets'], mode, res.get('players', [])
 
 
