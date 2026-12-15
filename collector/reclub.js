@@ -84,7 +84,7 @@ async (opts) => {
   const players = Object.keys(gamesOf).map(Number).filter(id => users[id])
     .map(id => { const c = cache[id] || []; return [id, users[id].n, users[id].un, c[0] ?? null, c[2] ?? null, c[3] ?? null, c[4] ?? null, gamesOf[id], users[id].cm || []]; });
   log.push(mode + ': games ' + out.length + ', players ' + players.length + ' (rated ' + players.filter(p => p[3] != null || p[4] != null).length + ')');
-  const clubPlayers = {}; list.forEach(m => { const k = String(m.club).trim(); if (!k) return; m.players.forEach(p => { if (p.u && p.st === 1 && users[p.u]?.un) (clubPlayers[k] = clubPlayers[k] || new Set()).add(String(users[p.u].un).toLowerCase()); }); });
+  const clubPlayers = {}; list.forEach(m => { const k = String(m.club).trim().slice(0, 30); if (!k) return; m.players.forEach(p => { if (p.u && p.st === 1 && users[p.u]?.un) (clubPlayers[k] = clubPlayers[k] || new Set()).add(String(users[p.u].un).toLowerCase()); }); });
   Object.keys(clubPlayers).forEach(k => { clubPlayers[k] = [...clubPlayers[k]]; });
   return { meets: out, players, clubPlayers, compIds: [...compIds], clubsWithGames: [...new Set(list.map(m => gameClub[m.code]).filter(Boolean))], duprCache: cache, log };
 }

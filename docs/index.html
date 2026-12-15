@@ -186,6 +186,9 @@ button{cursor:pointer}
 .soon .nm{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.soon .nm small{display:block;color:var(--mute);font-size:12px}
 .soon .jn{flex:none;font-size:12px;font-weight:700}
 .soon a.cn{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;text-decoration:none;color:var(--courtink);font-weight:600}
+.fav{flex:none;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--mute);padding:4px;border-radius:8px}.fav.on{color:#e0245e}
+.club .hrt{color:#e0245e}
+.chip.mine[aria-pressed=true]{background:#e0245e;border-color:#e0245e}
 .cal{flex:none;width:54px;border-radius:12px;background:var(--court);color:#fff;text-align:center;padding:6px 0;align-self:flex-start}
 .cal b{display:block;font:800 22px/1 Archivo,sans-serif}.cal span{font-size:11px;text-transform:uppercase;letter-spacing:.03em}
 .e h3{font:600 15px/1.3 Inter,sans-serif;overflow-wrap:anywhere}
@@ -312,6 +315,10 @@ const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 const clubHue=n=>{let h=0;for(const ch of String(n||''))h=(h*31+ch.codePointAt(0))>>>0;return h%360};
 const clubStyle=n=>`--ch:${clubHue(n)};--cc:light-dark(hsl(${clubHue(n)} 70% 55%),hsl(${clubHue(n)} 60% 50%))`;
 let FCLUBS=[];
+// Favourite clubs and venues, kept on this phone only
+let FAV=load('jbpf.fav',{c:[],v:[]});
+const isFavC=n=>FAV.c.includes(n),isFavV=id=>FAV.v.includes(String(id));
+function toggleFav(kind,key){const L=FAV[kind];const i=L.indexOf(key);i>=0?L.splice(i,1):L.push(key);keep('jbpf.fav',FAV);track('tab','fav-'+kind);route()}
 // WhatsApp bot promotion (featured.json "bot"): shown when live, or with ?bot in the address for a preview
 let BOT=null;
 const botOn=()=>BOT&&BOT.number&&(BOT.live||/[?&]bot\b/.test(location.search));
@@ -404,7 +411,9 @@ async function toggleWatch(btn){
   else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id});track('alert',w.kind)}
   keep('jbpf.w',W);route()}
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
-document.addEventListener('click',e=>{const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareGame(sh.dataset.gshare);return}
+document.addEventListener('click',e=>{const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
+ const mc=e.target.closest('[data-mine]');if(mc){e.preventDefault();st.mine=!st.mine;games();return}
+ const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareGame(sh.dataset.gshare);return}
  const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
  if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
  const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';games();scrollTo(0,0);return}
@@ -416,11 +425,12 @@ function installCard(){if(!SHOW_INSTALL||standalone||load('jbpf.inst',0)||!(inst
 function games(){
  banner();
  const q=st.q.trim().toLowerCase();
- const base=G.filter(g=>(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q))&&(!st.spots||g.left>0)&&(!st.club||g.cl===st.club));
- if(st.club)$('fban').insertAdjacentHTML('beforeend',`<div class="clubbar"><span>Games by</span><span class="club" style="--ch:${clubHue(st.club)}">${esc(st.club)}</span><button data-clubclear>Show all clubs</button></div>`);
+ if(!FAV.c.length)st.mine=false;
+ const base=G.filter(g=>(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q))&&(!st.spots||g.left>0)&&(!st.club||g.cl===st.club)&&(!st.mine||isFavC(g.cl)));
+ if(st.club)$('fban').insertAdjacentHTML('beforeend',`<div class="clubbar"><span>Games by</span><span class="club" style="--ch:${clubHue(st.club)}">${esc(st.club)}</span><button data-favc="${esc(st.club)}">${isFavC(st.club)?'♥ In my clubs':'♡ Add to my clubs'}</button><button data-clubclear>Show all clubs</button></div>`);
  const inDay=g=>st.day==='all'||(st.day==='next'?true:g.day===st.day);
  $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,dLabel(k)])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
- $('lvls').innerHTML=LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
+ $('lvls').innerHTML=(FAV.c.length?`<button class="chip mine" data-mine aria-pressed="${!!st.mine}">♥ My clubs<small>${G.filter(g=>isFavC(g.cl)&&inDay(g)).length}</small></button>`:'')+LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
  $('setDot').hidden=!(st.me!=null||st.spots||st.sort!=='time');
  let L=base.filter(g=>inDay(g)&&lvMatch(g,st.lv));
  const me=st.me;
@@ -447,7 +457,7 @@ function card(g){
  return `<article class="g${fit?' fit':''}${featClub(g.cl)?' fclub':''}" style="${clubStyle(g.cl)}">
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
-  <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${esc(g.cl)}</span></div>
+  <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${isFavC(g.cl)?'<span class="hrt">♥</span> ':''}${esc(g.cl)}</span></div>
   <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
@@ -456,7 +466,7 @@ function card(g){
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
   ${pl.length?`<ul class="who">${pl.map(p=>`<li><span>${esc(p.n)}${p.h?' <span class="w">host</span>':''}${p.st===2?' <span class="w">waitlist</span>':p.st===4?' <span class="w">asked to join</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul>`:''}
-  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
+  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
  </div>`:''}
 </article>`;
 }
@@ -495,7 +505,7 @@ function courts(){
   const free=known?Math.min(...win):null;const ok=free!=null&&free>=cst.need;
   const km=cst.me&&v.lat?kmTo(cst.me[0],cst.me[1],v.lat,v.lng):null;
   return {v,g,free,ok,km,games:G.filter(x=>x.day===cst.day&&sameVenue(v.n,x.v)).length}});
- rows.sort((a,b)=>(b.v.id===cst.focus)-(a.v.id===cst.focus)||(b.ok-a.ok)||(!!a.v.note-!!b.v.note)||(cst.me?(a.km??99)-(b.km??99):(b.free??-1)-(a.free??-1)));
+ rows.sort((a,b)=>(b.v.id===cst.focus)-(a.v.id===cst.focus)||(isFavV(b.v.id)-isFavV(a.v.id))||(b.ok-a.ok)||(!!a.v.note-!!b.v.note)||(cst.me?(a.km??99)-(b.km??99):(b.free??-1)-(a.free??-1)));
  const okN=rows.filter(r=>r.ok).length,live=rows.filter(r=>!r.v.note).length,end=lab(cst.at+cst.len);
  $('cnote').innerHTML=(botOn()?`<span class="wa-mini" style="display:block">💬 Faster: WhatsApp <a href="${waLink('courts 8pm tomorrow')}" target="_blank" rel="noopener" data-wa>courts 8pm tomorrow</a> to our bot.</span>`:'')+`<b>${okN}</b> of ${live} venues have ${cst.need}+ court${cst.need>1?'s':''} available ${esc(cst.day===today()?'today':cst.day===tomorrow()?'tomorrow':'on '+dLabel(cst.day))}, ${lab(cst.at)}–${end}.`;
  $('clist').innerHTML=rows.map(({v,g,free,ok,km,games})=>{
@@ -503,7 +513,7 @@ function courts(){
   const price=v.pmin!=null?`RM${Math.round(v.pmin)}${v.pmax>v.pmin?'–'+Math.round(v.pmax):''}/h`:'';
   const tags=[v.air?'Aircond':null,v.in&&v.out?'Indoor + outdoor':v.out?'Outdoor':v.in?'Indoor':null,`${v.c} courts`,price||null].filter(Boolean);
   return `<article class="v${ok?' ok':''}"${v.id===cst.focus?' style="border-width:2px"':''}>
-  <div class="vh"><div><h3>${esc(v.n)}</h3><div class="sub">${esc(v.area)}${km!=null?` · ${km.toFixed(1)} km away`:''}${games?` · ${games} game${games>1?'s':''} on Reclub`:''}</div></div></div>
+  <div class="vh" style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><h3>${isFavV(v.id)?'<span class="hrt" style="color:#e0245e">♥</span> ':''}${esc(v.n)}</h3><div class="sub">${esc(v.area)}${km!=null?` · ${km.toFixed(1)} km away`:''}${games?` · ${games} game${games>1?'s':''} on Reclub`:''}</div></div><button class="fav${isFavV(v.id)?' on':''}" data-favv="${esc(String(v.id))}" aria-label="${isFavV(v.id)?'Remove from':'Add to'} my venues">${isFavV(v.id)?'♥':'♡'}</button></div>
   <div class="pills">${tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>
   ${status}
   ${v.note?'':`<div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' available'}"></span>`).join('')}</div>
