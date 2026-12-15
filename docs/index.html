@@ -572,7 +572,7 @@ const fil=(p,k,col,rel)=>k==='all'||(k==='rel'?(p[rel]??0)>=60:k==='week'?p[6]>0
 
 /* ---------- views ---------- */
 function view(){const h=location.hash.replace('#','');return h==='courts'?'courts':h==='players'?'players':(h==='events'||h==='tournaments')?'events':'games'}
-function route(){if(BOT){const f=$('wafoot');if(f)f.innerHTML=botOn()?`💬 Ask on WhatsApp: <a href="${waLink('help')}" target="_blank" rel="noopener" data-wa>+${BOT.number.replace(/^1(\d{3})(\d{3})(\d{4})$/,'1 $1-$2-$3')}</a> · <a href="whatsapp.html">QR code poster</a>`:''}
+function route(){if(BOT){const f=$('wafoot');if(f)f.innerHTML=botOn()?`💬 <a href="${waLink('help')}" target="_blank" rel="noopener" data-wa>Ask JB Pickle Finder on WhatsApp</a> · <a href="whatsapp.html">QR code poster</a>`:''}
  const v=view();if(v!==lastTab){lastTab=v;track('tab',v)}for(const k of ['games','courts','players','events']){$('v-'+k).hidden=k!==v;const t=$('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
  if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
