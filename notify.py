@@ -8,7 +8,8 @@ Each alert fires once. Alerts for games that have started, or days that have pas
 Needs three settings (skips quietly if any is missing):
   SUPABASE_URL, SUPABASE_SERVICE_KEY (GitHub secret), VAPID_PRIVATE_KEY (GitHub secret)
 """
-import json, os, sys, time, datetime as dt
+import json
+import re, os, sys, time, datetime as dt
 import urllib.request, urllib.error, urllib.parse
 
 URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
@@ -166,8 +167,52 @@ def main():
             by_club.setdefault(m['cl'], []).append(m)
     new_by_club = {c: [m for m in ms if m['c'] not in set(seen.get(c, []))] if seen is not None and c in seen else [] for c, ms in by_club.items()}
     sent = gone = dead = 0
+    # last-minute spots: what each 'soon' alert has already been told about (state/soon_sent.json)
+    soon_path = os.path.join('state', 'soon_sent.json')
+    try:
+        soon_sent = json.load(open(soon_path))
+    except Exception:
+        soon_sent = {}
+    hour = dt.datetime.now(MYT).hour
     for w in watches:
         msg = None
+        if w['kind'] == 'soon':  # a game starting in 20 min to 3 hours has spots (near the person's DUPR if they gave one)
+            rec = soon_sent.setdefault(str(w['id']), {'last': 0, 'games': []})
+            if not (8 <= hour < 22) or now - rec['last'] < 2 * 3600:
+                continue
+            try:
+                me = float(w['target'])
+            except (TypeError, ValueError):
+                me = None
+            best = None
+            for g in data.get('meets', []):
+                if not (now + 20 * 60 <= g['s'] <= now + 3 * 3600) or g['c'] in rec['games']:
+                    continue
+                if re.search(r'drill|training|coach|clinic|academy', g['n'], re.I):
+                    continue
+                ps = [p.split('|') for p in (g.get('p') or '').split('~') if p]
+                joined = sum(1 for p in ps if p[1:2] == ['1'])
+                if joined >= g['cap'] or joined < 4:
+                    continue
+                ds = sorted(float(p[2]) for p in ps if p[1:2] == ['1'] and len(p) > 2 and p[2])
+                if me is not None:
+                    if me < 2.6 and re.search(r'no\s*-?\s*newbie|no\s*beginner|❌\s*(newbie|beginner)|not for (complete |total )?beginners', g['n'], re.I):
+                        continue
+                    if len(ds) >= 3 and abs(sum(ds) / len(ds) - me) > 0.5:
+                        continue
+                score = joined / g['cap']
+                if best is None or score > best[0]:
+                    best = (score, g, joined, ds)
+            if best:
+                _, g, joined, ds = best
+                when = dt.datetime.fromtimestamp(g['s'], MYT)
+                left = g['cap'] - joined
+                push(w, {'title': f"⏱️ {left} spot{'s' if left > 1 else ''} left at {hm(when.hour * 60 + when.minute)}: {g['n'].strip()[:50]}",
+                         'body': f"{g['v']} · {joined}/{g['cap']} joined" + (f" · avg DUPR {sum(ds) / len(ds):.2f}" if len(ds) >= 3 else '') + '. Tap to join on Reclub.',
+                         'url': f"https://reclub.co/m/{g['c']}", 'tag': f"s-{g['c']}"}, keep=True)
+                rec['last'] = now
+                rec['games'] = (rec['games'] + [g['c']])[-30:]
+            continue
         if w['kind'] == 'club':  # follows a club: one notification per new game, the alert stays on
             for g in sorted(new_by_club.get(w['target'], []), key=lambda m: m['s'])[:3]:
                 when = dt.datetime.fromtimestamp(g['s'], MYT)
@@ -201,6 +246,8 @@ def main():
         if msg:
             push(w, msg)
     json.dump({c: [m['c'] for m in ms] for c, ms in by_club.items()}, open(seen_path, 'w'))
+    live_ids = {str(w['id']) for w in watches if w['kind'] == 'soon'}
+    json.dump({k: v for k, v in soon_sent.items() if k in live_ids}, open(soon_path, 'w'))
     wa = whatsapp_watches(data, now)
     rv = verify_reviews(now)
     sent, dead = counts['sent'], counts['dead']

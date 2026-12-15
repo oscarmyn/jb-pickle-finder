@@ -6,6 +6,14 @@
 <title>JB Pickle Finder</title>
 <meta name="description" content="Pickleball games, courts, player DUPR ratings, tournaments and Reclub competitions in Johor Bahru, updated every 15 minutes.">
 <meta name="theme-color" content="#123a8f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JB Pickle Finder">
+<meta property="og:title" content="JB Pickle Finder · pickleball games &amp; courts in Johor Bahru">
+<meta property="og:description" content="Every Reclub game in JB with who's playing and their DUPR, available courts, tournaments and rain warnings. Updated every 15 minutes.">
+<meta property="og:image" content="https://oscarmyn.github.io/jb-pickle-finder/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://oscarmyn.github.io/jb-pickle-finder/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,12 +42,14 @@ button{cursor:pointer}
 .top .wrap{display:flex;align-items:center;gap:10px}
 .logo{width:30px;height:30px;flex:none}
 .top h1{font:800 20px Archivo,sans-serif;flex:1}
+.lang{border:0;background:#ffffff22;color:#fff;border-radius:99px;padding:4px 10px;font:600 12px Inter,sans-serif;cursor:pointer}
 .upd{font-size:12px;background:#ffffff22;border-radius:99px;padding:4px 10px;white-space:nowrap}
 </style>
 <header class="top">
  <div class="wrap">
   <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d7f23c"/><g fill="#123a8f"><circle cx="11" cy="10" r="2"/><circle cx="20" cy="9" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="9" cy="19" r="2"/><circle cx="23" cy="18" r="2"/><circle cx="14" cy="24" r="2"/><circle cx="21" cy="25" r="1.6"/></g></svg>
   <h1>JB Pickle Finder</h1>
+  <button class="lang" id="lang" aria-label="Language">EN</button>
   <span class="upd" id="upd">Loading…</span>
  </div>
 </header>
@@ -69,6 +79,7 @@ button{cursor:pointer}
   </div>
   <div class="chips" id="days" role="group" aria-label="Day"></div>
   <div class="chips" id="lvls" role="group" aria-label="Level"></div>
+  <div class="chips" id="tods" role="group" aria-label="Time of day"></div>
  </div>
  <div id="fban"></div>
  <div id="glist"></div>
@@ -106,6 +117,9 @@ button{cursor:pointer}
 .who li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .who .w{color:var(--mute);font-size:12px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
+.gmap{isolation:isolate;z-index:0;height:62vh;min-height:360px;border-radius:16px;overflow:hidden;border:1px solid var(--line);position:relative;background:var(--soft)}
+.mapc{margin-left:auto}
+.cchart{margin-top:10px}.bars{display:flex;align-items:flex-end;gap:3px;height:64px;margin-top:6px}.bars i{flex:1;background:light-dark(#dbe4f7,#24304a);border-radius:4px 4px 0 0;position:relative;display:flex;align-items:flex-end;overflow:hidden}.bars i b{display:block;width:100%;background:var(--courtink);opacity:.85}
 .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--court);color:#fff;text-decoration:none;font-weight:600;font-size:14px;border:0;white-space:nowrap}
 .btn.alt{background:var(--soft);color:var(--ink)}
 </style>
@@ -259,7 +273,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <p>Weather: forecasts from MET Malaysia via data.gov.my (CC BY 4.0).</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
  <p id="wafoot"></p>
- <p><a href="weekly.html">📊 This week in JB pickleball</a> · <a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
+ <p><a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
 </footer>
 
 <nav class="tabs" aria-label="Sections">
@@ -341,7 +355,7 @@ function classify(m){
 const band=v=>v==null?'':v<2.5?'Beginner room':v<3?'Intermediate room':v<3.5?'Upper-int room':'Advanced room';
 
 let D, G=[], days=[];
-const st={day:'next',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,...load('jbpf.g',{})};
+const st={day:'next',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,tod:'any',map:false,...load('jbpf.g',{})};
 const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 
 // Each host club gets its own colour, worked out from its name so it stays the same everywhere.
@@ -359,7 +373,8 @@ function clubPanel(c){loadReviews(c);const R=RATE[c],V=Array.isArray(REVS[c])?RE
  return `<div class="clubp"><div class="ctop"><span class="club" style="--ch:${clubHue(c)}">${esc(c)}</span>${R?`<span class="rt">★ ${Number(R.avg).toFixed(1)} <small>(${R.n} review${R.n>1?'s':''})</small></span>`:'<span class="rt"><small>No reviews yet</small></span>'}</div>
  ${HIST[c]&&HIST[c].games>0?`<div class="sub" style="white-space:normal;margin-top:6px">📊 Last 30 days: <b>${HIST[c].games}</b> game${HIST[c].games>1?'s':''} · about <b>${Math.round(HIST[c].avg_joined)}</b> players each${HIST[c].avg_fill!=null?` · usually ${Math.round(HIST[c].avg_fill*100)}% full`:''}${HIST[c].avg_dupr!=null?` · middle DUPR ~${Number(HIST[c].avg_dupr).toFixed(1)}`:''}</div>`:''}
  ${R&&R.tags&&R.tags.length?`<div class="tg">${R.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
- <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubclear>Show all clubs</button></div>
+ <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubshare="${esc(c)}">🔗 Share club page</button><button data-clubclear>Show all clubs</button></div>
+ ${clubChart(c)}
  ${V.length?`<div class="rv">${V.slice(0,3).map(x=>`<p><span class="st">${starTxt(x.stars)}</span> ${x.comment?esc(x.comment):''} ${x.tags&&x.tags.length?`<small>· ${esc(x.tags.join(', '))}</small>`:''}<br><small>@${esc(x.username)}</small></p>`).join('')}</div>`:''}</div>`}
 let RATING={club:null,stars:0,tags:[]};
 function openRate(c){RATING={club:c,stars:0,tags:[]};$('rateT').textContent='Rate '+c;$('rateU').value=load('jbpf.un','');$('rateC').value='';$('rateM').textContent='';drawRate();$('rate').showModal()}
@@ -404,13 +419,90 @@ async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=doc
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
  const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent='Share';const link=`https://reclub.co/m/${g.c}`;
  S.onclick=()=>{const text=`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`;if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
+// Time of day: morning before 12pm, afternoon 12–5pm, evening from 5pm (Malaysia time)
+function todOf(g){const h=new Date(g.s*1000+8*3600e3).getUTCHours();return h<12?'am':h<17?'pm':'eve'}
+// Add to calendar: Google Calendar on Android, an .ics file (Apple / Outlook) elsewhere; reminder 1 hour before
+function addCal(c){const g=G.find(x=>x.c===c);if(!g)return;track('share','calendar');
+ const z=t=>new Date(t*1000).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),a=z(g.s),b=z(g.s+(g.du||120)*60),title=g.n.replace(/\s+/g,' ').trim(),url='https://reclub.co/m/'+g.c;
+ const det=`${g.joined}/${g.cap} joined · ${g.f==null?'fee in notes':g.f===0?'free':'RM'+g.f}\nJoin / check: ${url}\nFound on JB Pickle Finder`;
+ if(/android/i.test(navigator.userAgent)){open('https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('🏓 '+title)+'&dates='+a+'/'+b+'&location='+encodeURIComponent(g.v)+'&details='+encodeURIComponent(det),'_blank');return}
+ const e=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//JB Pickle Finder//EN','BEGIN:VEVENT','UID:'+g.c+'@jb-pickle-finder','DTSTAMP:'+z(Date.now()/1000),'DTSTART:'+a,'DTEND:'+b,'SUMMARY:'+e('🏓 '+title),'LOCATION:'+e(g.v),'DESCRIPTION:'+e(det),'URL:'+url,'BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:Pickleball in 1 hour','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const u=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})),l=document.createElement('a');l.href=u;l.download=`pickleball-${g.c}.ics`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+// Club pages: #club=<name> opens the games tab filtered to that club, with its panel
+function shareClub(c){const url=location.origin+location.pathname+'#club='+encodeURIComponent(c);track('share','club');
+ const text=`🏓 ${c} on JB Pickle Finder: upcoming games, who's playing and reviews\n${url}`;
+ if(navigator.share)navigator.share({text}).catch(()=>{});else{navigator.clipboard?.writeText(url);alert('Club page link copied')}}
+// Turnout chart from finished games (game_history, last 60 days): one bar per game, height = players joined
+let CG={};
+function clubChart(c){if(!SB_KEY)return'';if(!CG[c]){CG[c]='…';rpc('club_games',{c,days:60}).then(L=>{CG[c]=L||[];if(st.club===c)games()}).catch(()=>{CG[c]=[]})}
+ const L=Array.isArray(CG[c])?CG[c].slice(0,24).reverse():[];if(L.length<2)return'';
+ const mx=Math.max(...L.map(x=>x.cap||x.joined||1)),avg=L.reduce((a,x)=>a+x.joined,0)/L.length;
+ return `<div class="cchart"><div class="sub">👥 Players per game, last ${L.length} finished games · average <b>${Math.round(avg)}</b></div><div class="bars">${L.map(x=>{const d=new Date(x.starts_at);return `<i title="${d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}: ${x.joined}/${x.cap}" style="height:${Math.max(6,Math.round(x.joined/mx*100))}%"><b style="height:${x.cap?Math.min(100,Math.round(x.joined/x.cap*100)):100}%"></b></i>`}).join('')}</div></div>`}
+// Map of the listed games (OpenStreetMap via Leaflet, loaded only when the map is opened): one pin per venue
+let LF=null,MAP=null;
+function loadLeaflet(){return LF||(LF=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
+ const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';sc.onload=()=>ok(window.L);sc.onerror=no;document.head.appendChild(sc)}).catch(()=>null))}
+async function drawMap(list){$('glist').innerHTML=`<div id="gmap" class="gmap"><p class="empty">Loading map…</p></div><p class="sub" style="margin:6px 2px">Pin colour = how full the next game there is (blue: lots of space, green: filling, orange: nearly full, red: full). Bigger pin = more games. Tap a pin for its games. Map © OpenStreetMap contributors.</p>`;
+ const L=await loadLeaflet();if(!L||!st.map||!$('gmap')){if($('gmap'))$('gmap').innerHTML='<p class="empty">Map could not load. Check your connection.</p>';return}
+ $('gmap').innerHTML='';if(MAP){MAP.remove();MAP=null}
+ MAP=L.map('gmap',{scrollWheelZoom:false}).setView([1.50,103.76],11);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MAP);
+ const by=new Map();for(const g of list){if(g.la==null||g.lo==null)continue;const k=g.la.toFixed(4)+','+g.lo.toFixed(4);if(!by.has(k))by.set(k,[]);by.get(k).push(g)}
+ const col=['#94a3b8','#3b82f6','#16a34a','#f59e0b','#dc2626'],pts=[];
+ for(const gs of by.values()){gs.sort((a,b)=>a.s-b.s);const g0=gs[0],top=ftier(g0);pts.push([g0.la,g0.lo]);
+  L.circleMarker([g0.la,g0.lo],{radius:Math.min(16,7+gs.length*1.5),color:'#fff',weight:2,fillColor:col[top]||col[1],fillOpacity:.95}).addTo(MAP)
+   .bindPopup(`<b>${esc(g0.v)}</b><br>${gs.slice(0,6).map(g=>`<a href="https://reclub.co/m/${esc(g.c)}" target="_blank" rel="noopener">${esc(/^(Today|Tomorrow)$/.test(dLabel(g.day))?dLabel(g.day):dLabel(g.day).slice(0,3))} ${esc(fmtT(g.s))}</a> ${esc(g.n.replace(/\s+/g,' ').trim().slice(0,38))} · ${g.joined}/${g.cap}`).join('<br>')}${gs.length>6?`<br>+${gs.length-6} more`:''}`)}
+ const fit=()=>{if(!MAP)return;MAP.invalidateSize();if(pts.length>1)MAP.fitBounds(pts,{padding:[30,30],maxZoom:13});else if(pts.length)MAP.setView(pts[0],13)};fit();setTimeout(fit,150);
+ if(!pts.length)$('gmap').insertAdjacentHTML('beforeend','<p class="empty" style="position:absolute;inset:0;z-index:500">No games with a location match these filters.</p>')}
+// Language: English / Bahasa Melayu / 中文 for the app's own labels (game titles and names stay as the hosts wrote them)
+const I18N={
+'Games':['Permainan','球局'],'Courts':['Gelanggang','场地'],'Events':['Acara','赛事'],'Players':['Pemain','球员'],
+'Upcoming':['Akan datang','即将'],'Today':['Hari ini','今天'],'Tomorrow':['Esok','明天'],'All':['Semua','全部'],
+'Beginner OK':['Pemula OK','新手可'],'Intermediate':['Pertengahan','中级'],'No newbie':['Bukan pemula','不收新手'],'Training':['Latihan','训练'],
+'Tournament':['Kejohanan','比赛'],'Level not stated':['Tahap tak dinyatakan','未注明等级'],'All levels':['Semua tahap','所有等级'],
+'Any time':['Bila-bila masa','任何时间'],'Morning':['Pagi','早上'],'Afternoon':['Petang','下午'],'Evening':['Malam','晚上'],
+'🗺️ Map':['🗺️ Peta','🗺️ 地图'],'☰ List':['☰ Senarai','☰ 列表'],'♥ My clubs':['♥ Kelab saya','♥ 我的俱乐部'],
+'Join on Reclub':['Sertai di Reclub','在 Reclub 报名'],'Share':['Kongsi','分享'],'Courts here':['Gelanggang di sini','这里的场地'],
+'♡ Club':['♡ Kelab','♡ 俱乐部'],'♥ Club':['♥ Kelab','♥ 俱乐部'],'Featured':['Pilihan','推荐'],'See it ›':['Lihat ›','查看 ›'],
+'Find an available court':['Cari gelanggang kosong','找空场'],'Free':['Percuma','免费'],'Indoor':['Dalam','室内'],'Outdoor':['Luar','户外'],
+'Indoor + outdoor':['Dalam + luar','室内 + 户外'],'Book on AFA':['Tempah di AFA','在 AFA 预订'],'Book on GoodPlay':['Tempah di GoodPlay','在 GoodPlay 预订'],
+'Book on Courtsite':['Tempah di Courtsite','在 Courtsite 预订'],'Directions':['Arah','导航'],'Details and sign up':['Butiran & daftar','详情与报名'],
+'Not rated':['Tiada DUPR','无评分'],'Ladies':['Wanita','女子'],'Men':['Lelaki','男子'],'How long':['Berapa lama','时长'],'Courts needed':['Gelanggang diperlukan','需要场地'],
+'Doubles':['Beregu','双打'],'Singles':['Perseorangan','单打'],'No games this week':['Tiada permainan minggu ini','本周无球局'],
+'Show all clubs':['Semua kelab','显示所有俱乐部'],'♡ Add to my clubs':['♡ Tambah ke kelab saya','♡ 加入我的俱乐部'],'♥ In my clubs':['♥ Dalam kelab saya','♥ 已在我的俱乐部'],
+'★ Rate this club':['★ Nilai kelab ini','★ 评价这个俱乐部'],'🔔 New game alerts':['🔔 Makluman permainan baru','🔔 新球局提醒'],'🔗 Share club page':['🔗 Kongsi halaman kelab','🔗 分享俱乐部页面'],
+'No reviews yet':['Belum ada ulasan','暂无评价'],'⏱️ Starting soon':['⏱️ Bermula tak lama lagi','⏱️ 即将开始'],'next 3 hours, busiest first':['3 jam akan datang, paling ramai dahulu','未来3小时，最热门优先'],
+'🔔 Alert me about last-minute spots':['🔔 Maklumkan slot saat akhir','🔔 有临时空位时提醒我'],'🔔 Alert me about last-minute spots at my level':['🔔 Maklumkan slot saat akhir tahap saya','🔔 有适合我等级的临时空位时提醒我'],
+'under 40%':['bawah 40%','低于40%'],'75%+ filling fast':['75%+ cepat penuh','75%+ 快满了'],'full':['penuh','已满'],
+'Search game, club or venue':['Cari permainan, kelab atau tempat','搜索球局、俱乐部或场地'],'Loading…':['Memuatkan…','加载中…'],
+'📊 This week in JB pickleball':['📊 Minggu ini di JB','📊 本周 JB 匹克球'],'🙋 My pickleball':['🙋 Pickleball saya','🙋 我的匹克球'],'Privacy policy':['Dasar privasi','隐私政策']};
+const WD={Mon:['Isn','周一'],Tue:['Sel','周二'],Wed:['Rab','周三'],Thu:['Kha','周四'],Fri:['Jum','周五'],Sat:['Sab','周六'],Sun:['Ahd','周日']};
+const MO={Jan:['Jan',1],Feb:['Feb',2],Mar:['Mac',3],Apr:['Apr',4],May:['Mei',5],Jun:['Jun',6],Jul:['Jul',7],Aug:['Ogo',8],Sep:['Sep',9],Oct:['Okt',10],Nov:['Nov',11],Dec:['Dis',12]};
+let LANG=load('jbpf.lang','en');const LI={ms:0,zh:1};
+function tr(t){const i=LI[LANG];if(i==null)return null;if(I18N[t])return I18N[t][i];let m;
+ const cnt=(n)=>i===0?`${n} permainan`:`${n} 场`;
+ if(m=t.match(/^(Today|Tomorrow) · (\d+) games?$/))return I18N[m[1]][i]+' · '+cnt(m[2]);
+ if(m=t.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d+) (\w{3})(?: · (\d+) games?)?$/)){const d=i===0?`${WD[m[1]][0]}, ${m[2]} ${MO[m[3]][0]}`:`${MO[m[3]][1]}月${m[2]}日 ${WD[m[1]][1]}`;return m[4]?d+' · '+cnt(m[4]):d}
+ if(m=t.match(/^Updated (\d+) min ago$/))return i===0?`Dikemas kini ${m[1]} min lalu`:`${m[1]} 分钟前更新`;
+ if(m=t.match(/^Updated just now$/))return i===0?'Baru dikemas kini':'刚刚更新';
+ if(m=t.match(/^(\d+) games$/))return cnt(m[1]);
+ return null}
+function applyLang(root){if(LANG==='en')return;const w=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT);let n;
+ while(n=w.nextNode()){const raw=n.nodeValue,t=raw.trim();if(!t||t.length>60)continue;const src=n.__tr===raw&&n.__en?n.__en:t;const x=tr(src);if(x!=null&&x!==t){const v=raw.replace(t,x);n.__en=src;n.nodeValue=v;n.__tr=v}}
+ document.querySelectorAll('input[placeholder]').forEach(e=>{e.__ph=e.__ph||e.placeholder;const x=tr(e.__ph);if(x)e.placeholder=x})}
+function setLang(l){LANG=l;keep('jbpf.lang',l);document.documentElement.lang=l==='zh'?'zh':l;$('lang').textContent={en:'EN',ms:'BM',zh:'中文'}[l];
+ if(l==='en'){document.querySelectorAll('input[placeholder]').forEach(e=>{if(e.__ph)e.placeholder=e.__ph});const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(n.__en&&n.__tr===n.nodeValue){n.nodeValue=n.nodeValue.replace(n.nodeValue.trim(),n.__en);n.__tr=null}}route();applyLang()}
+let LQ=0;new MutationObserver(()=>{if(LANG==='en'||LQ)return;LQ=requestAnimationFrame(()=>{LQ=0;applyLang()})}).observe(document.body,{childList:true,subtree:true,characterData:true});
+$('lang').onclick=()=>{const n={en:'ms',ms:'zh',zh:'en'}[LANG];track('tab','lang-'+n);setLang(n)};
+$('lang').textContent={en:'EN',ms:'BM',zh:'中文'}[LANG]||'EN';
 // "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
 function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today()))return'';
  const now=Date.now()/1000,L=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.left>0&&g.lv!=='train').sort((a,b)=>b.joined-a.joined).slice(0,4);
  if(!L.length)return'';
  const n=new Date(Date.now()+8*3600e3),at=Math.ceil(((n.getUTCHours()*60+n.getUTCMinutes())-G0)/30),day=today();
  const vn=VEN().filter(v=>{const g=grid(v,day);return g&&g.slice(at,at+2).length===2&&g.slice(at,at+2).every(x=>typeof x==='number'&&x>0)}).length;
- return `<div class="soon"><h4>⏱️ Starting soon <small>next 3 hours, busiest first</small></h4>${L.map(g=>`<button class="sg" data-soon="${esc(g.c)}"><span class="tm">${esc(fmtT(g.s))}</span><span class="nm">${esc(g.n)}<small>${esc(g.v)}</small></span><span class="jn pill fill f${ftier(g)}"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.joined}/${g.cap}</span></button>`).join('')}
+ return `<div class="soon"><h4>⏱️ Starting soon <small>next 3 hours, busiest first</small></h4>${bell({kind:'soon',target:st.me!=null?String(st.me):'any',label:'Last-minute spots'+(st.me!=null?' near DUPR '+st.me:'')},'Alert me about last-minute spots'+(st.me!=null?' at my level':''),'Last-minute alerts on')}${L.map(g=>`<button class="sg" data-soon="${esc(g.c)}"><span class="tm">${esc(fmtT(g.s))}</span><span class="nm">${esc(g.n)}<small>${esc(g.v)}</small></span><span class="jn pill fill f${ftier(g)}"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.joined}/${g.cap}</span></button>`).join('')}
  ${vn&&at>=0?`<a class="cn" href="#courts">🎾 ${vn} venue${vn>1?'s':''} with a court available in the next hour ›</a>`:''}</div>`}
 function botCard(){if(!botOn()||load('jbpf.wa.hide',0))return'';
  const q=[['🏓','Games tonight','games tonight'],['🎾','Courts at 8pm','courts 8pm tonight'],['📍','Games near me','near me'],['☰','More options','menu']];
@@ -500,12 +592,15 @@ document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');i
  const rs=e.target.closest('[data-rs]');if(rs){RATING.stars=+rs.dataset.rs;drawRate();return}
  const rt=e.target.closest('[data-rt]');if(rt){const t=rt.dataset.rt,i=RATING.tags.indexOf(t);i>=0?RATING.tags.splice(i,1):RATING.tags.length<4&&RATING.tags.push(t);drawRate();return}
  const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
+ const mp=e.target.closest('[data-map]');if(mp){e.preventDefault();st.map=!st.map;track('tab',st.map?'map':'list');games();return}
+ const cal=e.target.closest('[data-cal]');if(cal){e.preventDefault();e.stopPropagation();addCal(cal.dataset.cal);return}
+ const cs=e.target.closest('[data-clubshare]');if(cs){e.preventDefault();shareClub(cs.dataset.clubshare);return}
  const mc=e.target.closest('[data-mine]');if(mc){e.preventDefault();st.mine=!st.mine;games();return}
  const gi=e.target.closest('[data-gimg]');if(gi){e.preventDefault();e.stopPropagation();shareImage(gi.dataset.gimg);return}
  const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareImage(sh.dataset.gshare);return}
  const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
  if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
- const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';games();scrollTo(0,0);return}
+ const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';history.replaceState(null,'',st.club?'#club='+encodeURIComponent(st.club):'#games');games();scrollTo(0,0);return}
  const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
  const i=e.target.closest('[data-inst]');if(i){const a=i.dataset.inst;if(a==='no'){keep('jbpf.inst',1);route()}else if(instEvt){instEvt.prompt();instEvt.userChoice.then(()=>{instEvt=null;route()})}else $('ios').showModal()}},true);
 const SHOW_INSTALL=false; // the 'Get the app' card is switched off for now; set true to show it again
@@ -521,7 +616,10 @@ function games(){
  $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,dLabel(k)])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
  $('lvls').innerHTML=(FAV.c.length?`<button class="chip mine" data-mine aria-pressed="${!!st.mine}">♥ My clubs<small>${G.filter(g=>isFavC(g.cl)&&inDay(g)).length}</small></button>`:'')+LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
  $('setDot').hidden=!(st.me!=null||st.spots||st.sort!=='time');
- let L=base.filter(g=>inDay(g)&&lvMatch(g,st.lv));
+ const TOD=[['any','Any time'],['am','Morning'],['pm','Afternoon'],['eve','Evening']];
+ $('tods').innerHTML=TOD.map(([k,l])=>`<button class="chip" data-tod="${k}" aria-pressed="${st.tod===k}">${l}${k==='any'?'':`<small>${base.filter(g=>inDay(g)&&lvMatch(g,st.lv)&&todOf(g)===k).length}</small>`}</button>`).join('')+`<button class="chip mapc" data-map aria-pressed="${!!st.map}">${st.map?'☰ List':'🗺️ Map'}</button>`;
+ let L=base.filter(g=>inDay(g)&&lvMatch(g,st.lv)&&(st.tod==='any'||todOf(g)===st.tod));
+ if(st.map){drawMap(L);return}
  const me=st.me;
  // Default order: strictly by start time. Games starting at exactly the same time put open games first, then the
  // fuller ones (more likely to go ahead), then full games. Games already under way go to the end of the day.
@@ -531,7 +629,7 @@ function games(){
   fit:(a,b)=>me==null?a.s-b.s:Math.abs((a.avg??99)-me)-Math.abs((b.avg??99)-me)};
  L.sort(S[st.sort]||S.time);
  const LEG=`<div class="legend"><span class="pill f1">under 40%</span><span class="pill f2">40–74%</span><span class="pill f3">75%+ filling fast</span><span class="pill f4">full</span><span>· $ under RM8/h, $$ RM8–12/h, $$$ over RM12/h</span></div>`;
- if(!L.length){$('glist').innerHTML='<p class="empty">No games match. Try another day or level.</p>';return}
+ if(!L.length){$('glist').innerHTML='<p class="empty">No games match. Try another day, time or level.</p>';return}
  if(st.sort==='time'){const by=new Map();for(const g of L){if(!by.has(g.day))by.set(g.day,[]);by.get(g.day).push(g)}
   $('glist').innerHTML=LEG+[...by].map(([k,gs])=>`<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2><div class="list">${gs.map(card).join('')}</div>`).join('')}
  else $('glist').innerHTML=LEG+`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
@@ -555,7 +653,7 @@ function card(g){
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
   ${pl.length?`<ul class="who">${pl.map(p=>`<li class="${p.st===2||p.st===4?'notin':''}"><span>${esc(p.n)}${p.h?' <span class="tagp th">⭐ host</span>':''}${p.st===2?' <span class="tagp tw">⏳ waitlist</span>':p.st===4?' <span class="tagp ta">🙋 asked to join</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul>`:''}
-  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
+  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-cal="${esc(g.c)}" title="Add to calendar" aria-label="Add to calendar">📅</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
  </div>`:''}
 </article>`;
 }
@@ -708,15 +806,15 @@ function players(){
 const fil=(p,k,col,rel)=>k==='all'||(k==='rel'?(p[rel]??0)>=60:k==='week'?p[6]>0:p[col]==null);
 
 /* ---------- views ---------- */
-function view(){const h=location.hash.replace('#','');return h==='courts'?'courts':h==='players'?'players':(h==='events'||h==='tournaments')?'events':'games'}
+function view(){const h=location.hash.replace('#','');if(h.startsWith('club=')){const c=decodeURIComponent(h.slice(5));if(st.club!==c){st.club=c;st.day='next'}return'games'}return h==='courts'?'courts':h==='players'?'players':(h==='events'||h==='tournaments')?'events':'games'}
 function route(){if(BOT){const f=$('wafoot');if(f)f.innerHTML=botOn()?`💬 <a href="${waLink('help')}" target="_blank" rel="noopener" data-wa>Ask JB Pickle Finder on WhatsApp</a> · <a href="whatsapp.html">QR code poster</a>`:''}
  const v=view();if(v!==lastTab){lastTab=v;track('tab',v)}for(const k of ['games','courts','players','events']){$('v-'+k).hidden=k!==v;const t=$('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
  if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
-addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+addEventListener('hashchange',()=>{if(!location.hash.startsWith('#club='))st.club=null;route();scrollTo(0,0)});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-feat]');if(f){est.type='t';est.rg='all'}
  const sh=e.target.closest('[data-share]');if(sh){const t=featTourn().find(x=>x.id===sh.dataset.share);if(t)shareT(t)}});
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-lv],[data-open],[data-cday],[data-rg],[data-venue],[data-pf],[data-prg],#len button,#need button,#ptype button,#etype button,#pmore');if(!b)return;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-lv],[data-tod],[data-open],[data-cday],[data-rg],[data-venue],[data-pf],[data-prg],#len button,#need button,#ptype button,#etype button,#pmore');if(!b)return;
  if(b.id==='pmore'){pst.n+=200;players();return}
  if(b.dataset.pf){pst.f=b.dataset.pf;pst.n=100;players();return}
  if(b.dataset.prg){pst.rg=b.dataset.prg;pst.n=100;players();return}
@@ -726,6 +824,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data
  if(b.dataset.open){st.open=st.open===b.dataset.open?null:b.dataset.open;view()==='events'?events():games();return}
  if(b.dataset.day){st.day=b.dataset.day;games();return}
  if(b.dataset.lv){st.lv=b.dataset.lv;games();return}
+ if(b.dataset.tod){st.tod=b.dataset.tod;games();return}
  if(b.dataset.cday){cst.day=b.dataset.cday;courts();return}
  if(b.dataset.rg){est.rg=b.dataset.rg;events();return}
  if(b.parentElement.id==='len'){cst.len=+b.dataset.v;saveC();courts();return}
