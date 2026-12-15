@@ -281,6 +281,11 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
   <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Cancel</button><button class="btn" style="flex:2" id="rateB">Send review</button></div>
  </form>
 </dialog>
+<dialog id="gimg">
+ <h2>Share this game</h2>
+ <img id="gimgI" alt="Game card image" style="display:block;width:100%;max-width:360px;margin:0 auto 14px;border-radius:14px;box-shadow:0 4px 18px #0003">
+ <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Close</button><a class="btn" style="flex:1;background:var(--soft);color:var(--ink);text-align:center" id="gimgD" download="jb-pickle-game.png">Save</a><button class="btn" style="flex:2" id="gimgS">Share image</button></div>
+</dialog>
 <dialog id="ios">
  <h2>Add Pickle JB to your Home Screen</h2>
  <p class="sub" style="white-space:normal;margin-bottom:10px">It then opens full screen like an app. On iPhone, alerts also need this (iOS 16.4 or newer). It takes 10 seconds:</p>
@@ -372,6 +377,33 @@ const WA_ICON='<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff" aria-
 function shareGame(c){const g=G.find(x=>x.c===c);if(!g)return;
  const txt=`🏓 ${g.n.replace(/\s+/g,' ').trim()}\n${dLabel(g.day)}, ${fmtT(g.s)} at ${g.v}\n${g.joined}/${g.cap} joined${g.left?` · ${g.left} spot${g.left>1?'s':''} left`:' · full'} · ${g.f==null?'fee in notes':g.f===0?'free':'RM'+g.f}\nJoin: https://reclub.co/m/${g.c}\n\nMore JB games: ${location.origin}${location.pathname}`;
  track('share','game');if(navigator.share)navigator.share({text:txt}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+// Share as an image: a 1080x1350 card (good for WhatsApp status / Instagram) with a QR code to the Reclub game
+let QR=null;function loadQR(){return QR||(QR=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';sc.onload=()=>ok(window.qrcode);sc.onerror=no;document.head.appendChild(sc)}).catch(()=>null))}
+function wrapText(x,t,w,max){const out=[];let line='';for(const word of t.split(' ')){const tr=line?line+' '+word:word;if(x.measureText(tr).width>w&&line){out.push(line);line=word;if(out.length===max)break}else line=tr}if(out.length<max&&line)out.push(line);
+ if(out.length===max&&x.measureText(t).width>w*max*0.98){let l=out[max-1];while(l.length&&x.measureText(l+'…').width>w)l=l.slice(0,-1);out[max-1]=l.replace(/\s+\S*$/,'')+'…'}return out}
+async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+ try{await document.fonts.load('800 80px Archivo');await document.fonts.load('600 40px Inter')}catch(e){}
+ const hue=clubHue(g.cl||g.v),F=(w,s,f)=>`${w} ${s}px ${f||'Inter'}, system-ui, sans-serif`;
+ const bg=x.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#123a8f');bg.addColorStop(1,'#0b1f52');x.fillStyle=bg;x.fillRect(0,0,W,H);
+ x.globalAlpha=.07;x.strokeStyle='#fff';x.lineWidth=10;x.strokeRect(70,960,W-140,600);x.beginPath();x.moveTo(W/2,960);x.lineTo(W/2,H);x.stroke();x.globalAlpha=1;  // faint court lines
+ x.fillStyle='#d7f23c';x.beginPath();x.arc(W-120,120,46,0,7);x.fill();x.fillStyle='#123a8f';for(const [a,b] of [[-14,-14],[14,-10],[-8,14],[16,16],[0,0]]){x.beginPath();x.arc(W-120+a,120+b,5,0,7);x.fill()}
+ x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('JB PICKLE FINDER',72,110);
+ let y=190;if(g.cl){x.font=F(700,34);const cw=Math.min(x.measureText(g.cl).width+48,W-144);x.fillStyle=`hsl(${hue} 70% 60%)`;x.beginPath();x.roundRect(72,y-44,cw,62,31);x.fill();x.fillStyle='#08142f';let c=g.cl;while(x.measureText(c).width>cw-48)c=c.slice(0,-1);x.fillText(c,96,y);y+=40}
+ y+=90;x.fillStyle='#fff';x.font=F(800,92,'Archivo');x.fillText(new Date(g.day+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}),72,y);y+=104;x.fillStyle='#d7f23c';x.fillText(fmtT(g.s)+(g.du?` · ${Math.round(g.du/60*10)/10}h`:''),72,y);
+ y+=86;x.fillStyle='#fff';x.font=F(600,46);for(const l of wrapText(x,g.n.replace(/\s+/g,' ').trim(),W-144,3)){x.fillText(l,72,y);y+=60}
+ y+=18;x.fillStyle='#c9d6f5';x.font=F(500,38);for(const l of wrapText(x,'📍 '+g.v,W-144,2)){x.fillText(l,72,y);y+=50}
+ y+=40;const pct=g.cap?Math.min(1,g.joined/g.cap):0;x.fillStyle='#ffffff22';x.beginPath();x.roundRect(72,y,W-144,34,17);x.fill();x.fillStyle=pct>=1?'#ff8a7a':'#d7f23c';x.beginPath();x.roundRect(72,y,Math.max(34,(W-144)*pct),34,17);x.fill();
+ y+=86;x.fillStyle='#fff';x.font=F(800,48,'Archivo');x.fillText(`${g.joined}/${g.cap} joined`,72,y);x.textAlign='right';x.fillStyle=g.left?'#d7f23c':'#ff8a7a';x.fillText(g.left?`${g.left} spot${g.left>1?'s':''} left`:'Full · waitlist',W-72,y);x.textAlign='left';
+ y+=40;let px=72;x.font=F(600,34);for(const t of [g.f==null?'Fee in notes':g.f===0?'Free':'RM'+g.f,g.lv==='social'?null:LV[g.lv],g.avg!=null?'DUPR '+g.avg.toFixed(2):null].filter(Boolean)){const w=x.measureText(t).width+44;if(px+w>W-72)break;x.fillStyle='#ffffff1f';x.beginPath();x.roundRect(px,y,w,60,30);x.fill();x.fillStyle='#fff';x.fillText(t,px+22,y+42);px+=w+14}
+ const qr=await loadQR(),QS=250,qy=H-QS-110;x.fillStyle='#fff';x.beginPath();x.roundRect(72,qy,QS,QS,22);x.fill();
+ if(qr){const q=qr(0,'M');q.addData('https://reclub.co/m/'+g.c);q.make();const n=q.getModuleCount(),cs=(QS-36)/n;x.fillStyle='#0b1f52';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(72+18+c*cs,qy+18+r*cs,cs+.5,cs+.5)}
+ x.fillStyle='#fff';x.font=F(800,46,'Archivo');x.fillText(qr?'Scan to join':'Join on Reclub',72+QS+40,qy+100);x.fillStyle='#d7f23c';x.font=F(600,38);x.fillText('reclub.co/m/'+g.c,72+QS+40,qy+160);
+ x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('More JB games: oscarmyn.github.io/jb-pickle-finder',72,H-56);
+ return new Promise(ok=>cv.toBlob(ok,'image/png'))}
+async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
+ I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
+ const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent=can?'Share image':'Download';D.style.display=can?'':'none';
+ S.onclick=()=>{if(can)navigator.share({files:[file],text:`🏓 Join: https://reclub.co/m/${g.c}`}).catch(()=>{});else D.click()}}
 // "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
 function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today()))return'';
  const now=Date.now()/1000,L=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.left>0&&g.lv!=='train').sort((a,b)=>b.joined-a.joined).slice(0,4);
@@ -469,6 +501,7 @@ document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');i
  const rt=e.target.closest('[data-rt]');if(rt){const t=rt.dataset.rt,i=RATING.tags.indexOf(t);i>=0?RATING.tags.splice(i,1):RATING.tags.length<4&&RATING.tags.push(t);drawRate();return}
  const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
  const mc=e.target.closest('[data-mine]');if(mc){e.preventDefault();st.mine=!st.mine;games();return}
+ const gi=e.target.closest('[data-gimg]');if(gi){e.preventDefault();e.stopPropagation();shareImage(gi.dataset.gimg);return}
  const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareGame(sh.dataset.gshare);return}
  const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
  if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
@@ -522,7 +555,7 @@ function card(g){
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
   ${pl.length?`<ul class="who">${pl.map(p=>`<li class="${p.st===2||p.st===4?'notin':''}"><span>${esc(p.n)}${p.h?' <span class="tagp th">⭐ host</span>':''}${p.st===2?' <span class="tagp tw">⏳ waitlist</span>':p.st===4?' <span class="tagp ta">🙋 asked to join</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul>`:''}
-  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
+  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-gimg="${esc(g.c)}" title="Share as a picture">🖼️ Image</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
  </div>`:''}
 </article>`;
 }

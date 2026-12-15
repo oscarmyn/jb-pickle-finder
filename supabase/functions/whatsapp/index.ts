@@ -125,10 +125,13 @@ function matchPlace(q, names) {
   // The names (venues, clubs, areas) the message mentions, using only words that pick out a few places
   // ("friends", "permas", "76"), or null for anywhere. label = the words matched, for the reply's heading.
   names = [...new Set(names.filter(Boolean))];
-  const ini = (n) => { const b = (n.split(/[@|(\-]/)[0].toLowerCase().match(/[a-z0-9]+/g) || []).filter((w) => !['johor', 'bahru', 'jb', 'the'].includes(w)); const i = b.map((w) => w[0]).join(''); return i.length >= 3 && i.length <= 4 ? [i] : []; };  // "D Pickle Zone" -> dpz
-  const toks = (n) => [...new Set([...words(n), ...ini(n)])];
+  const ini = (n) => { const b = (n.split(/[@|(\-]/)[0].toLowerCase().match(/[a-z0-9]+/g) || []).filter((w) => !['johor', 'bahru', 'jb', 'the'].includes(w)); const i = b.map((w) => w[0]).join(''); const out = i.length >= 3 && i.length <= 4 ? [i] : [];
+    const parts = n.split(/\s+x\s+/i); if (parts.length > 1) for (const pt of parts) { const j = (pt.toLowerCase().match(/[a-z0-9]+/g) || []).map((w) => w[0]).join(''); if (j.length >= 2 && j.length <= 4) out.push(j); }  // collabs: "KN" for Kitchen Nightmares
+    return out; };  // "D Pickle Zone" -> dpz
+  const stem = (w) => w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w;   // "nightmare" finds Nightmares
+  const toks = (n) => [...new Set([...words(n).map(stem), ...ini(n)])];
   const freq = {}; for (const n of names) for (const w of toks(n)) freq[w] = (freq[w] || 0) + 1;
-  const used = q.words.filter((w) => freq[w] && freq[w] <= Math.max(3, names.length / 6));
+  const used = [...new Set(q.words.map(stem))].filter((w) => freq[w] && freq[w] <= Math.max(3, names.length / 6));
   if (!used.length) return null;
   const score = (n) => toks(n).filter((w) => used.includes(w)).length;
   const best = Math.max(...names.map(score));            // "kitchen nightmares" picks Kitchen Nightmares, not every "Kitchen" club
@@ -296,6 +299,9 @@ export async function answerOpinion(q, D, now = Date.now()) {
       return `${['🥇', '🥈', '🥉'][i]} *${fmtMin(minOf(x.m.s))}* ${x.m.n.replace(/\s+/g, ' ').trim().slice(0, 55)}\n📍 ${x.m.v.slice(0, 34)} · ${feeTxt(x.m)}\n${why}\nreclub.co/m/${x.m.c}`; }).join('\n\n') +
       `\n\nWant ones for your level? Try *best game tonight dupr 3.0* or *beginner*.`;
   }
+  const clubsHit = [...place].filter((n) => up.some((m) => m.cl === n));
+  const short = (n) => n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim();
+  if (new Set(clubsHit.map(short)).size >= 2) return `Which one do you mean? 🤔 ${[...new Set(clubsHit.map(short))].slice(0, 4).map((n) => '*' + n + '*').join(' or ')}?\n\nReply with the full name and I'll tell you what I think.`;
   const names = [...place], isClub = up.some((m) => names.includes(m.cl));
   const games = up.filter((m) => names.includes(m.cl) || names.includes(m.v) || (!isClub && venueFor(D, m.v) && names.includes(venueFor(D, m.v).n)));
   const H = await clubHistory();
@@ -512,7 +518,7 @@ export function withContext(q, ctx, now = Date.now()) {
   if (!q.days && days) q.days = days;   // the day carries over unless a new one is named
   return q;
 }
-export const contextOf = (q, now = Date.now()) => q.kind === 'compare' ? { kind: 'games', compare: q.compare, words: [], at: now } : q.kind === 'mine' ? (q.un ? { kind: 'games', un: q.un, at: now } : null) : ['games', 'courts'].includes(q.kind)
+export const contextOf = (q, now = Date.now()) => q.kind === 'opinion' ? { kind: 'opinion', words: q.placeHit ? q.words : [], at: now } : q.kind === 'compare' ? { kind: 'games', compare: q.compare, words: [], at: now } : q.kind === 'mine' ? (q.un ? { kind: 'games', un: q.un, at: now } : null) : ['games', 'courts'].includes(q.kind)
   ? { un: q.un, kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.placeHit ? q.words : [], at: now } : null;
 
 export async function answer(text, D, now = Date.now(), ctx = null) {
@@ -524,7 +530,10 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   // chit-chat wins unless the message also asks about games or courts ("thanks, any games tomorrow?")
   const explicit = /\b(games?|courts?|slots?|tournaments?|playing|join|book|booking|sessions?)\b|reclub\.co\//.test(normalise(text).toLowerCase());
   if (talk && (!signal || (talk.strong && !explicit))) return { q: { ...p0, kind: 'chat' }, reply: talk.reply, menu: talk.menu, chat: true };
-  if (!signal && !(ctx && now - ctx.at < 30 * 60e3 && p0.words.length === 0) && p0.kind !== 'help') return { q: { ...p0, kind: 'unknown' }, reply: UNSURE() };
+  // general pickleball questions ("can I volley in the kitchen?", "how does DUPR work?") go to the AI brain when it's on
+  const general = /\b(can i|can we|how (do|to|does|is)|what is|what's|whats|why|rules?|explain|meaning|tips?|technique|paddles?|serve|serving|scoring|score|volley|dink(ing)?|faults?|beginner tips|improve)\b/.test(normalise(text).toLowerCase()) && !explicit && !p0.days && p0.from == null && !/reclub\.co\//.test(text) && !/\b(good|worth|better|compare|vs)\b/.test(normalise(text).toLowerCase());
+  if (general) { const ai = await askAI(text, D, now); if (ai) return { q: { ...p0, kind: 'ai' }, reply: ai }; }
+  if (!signal && !(ctx && now - ctx.at < 30 * 60e3 && p0.words.length === 0) && p0.kind !== 'help') { const ai = await askAI(text, D, now); return { q: { ...p0, kind: ai ? 'ai' : 'unknown' }, reply: ai || UNSURE() }; }
   const q = withContext(p0, ctx, now);
   if (q.kind === 'help') return { q, reply: HELP, menu: true };
   const t = q.text;
@@ -547,7 +556,8 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
     const list = named.length >= 2 ? named : ctx.compare, reply = await answerCompare(list, D, now);
     if (reply) return { q: { ...q, kind: 'compare', compare: list }, reply };
   }
-  if (/\b(good|worth|recommend|recommended|should i|any good|nice to|fun|how is|hows|how's|review|reviews|rating of|bagus|best|which game|what game|suggest)\b/.test(t) && !/\b(dupr|level)\s*[1-7]/.test(t) || /好不好|推荐|好玩/.test(text)) return { q: { ...q, kind: 'opinion' }, reply: await answerOpinion(q, D, now) };
+  const followOpinion = ctx && ctx.kind === 'opinion' && q.placeHit && !explicit && !/\b(who|courts?|where|tournaments?)\b/.test(t) && (/^\s*(how about|what about|and|then|hows|how's|how is)\b/.test(t) || q.words.length <= 3);
+  if (followOpinion || /\b(good|worth|recommend|recommended|should i|any good|nice to|fun|how is|hows|how's|review|reviews|rating of|bagus|best|which game|what game|suggest)\b/.test(t) && !/\b(dupr|level)\s*[1-7]/.test(t) || /好不好|推荐|好玩/.test(text)) return { q: { ...q, kind: 'opinion' }, reply: await answerOpinion(q, D, now) };
   if (/\b(who|whos|who's|siapa)\b|\bplayers? (in|at|for|joined)\b/.test(t)) return { q: { ...q, kind: 'who' }, reply: answerWho(q, D, now) };
   if (lv && !pn) return { q: { ...q, kind: 'level' }, reply: answerLevel(q, D, now, +(lv[1] || lv[2])) };
   if (pn) return { q: { ...q, kind: 'player' }, reply: answerPlayer(pn[1], D) };
@@ -558,6 +568,44 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   const upd = D.updated?.meets ? Math.round((now / 1000 - D.updated.meets) / 60) : null;
   const stale = upd != null && upd > 60 ? `\n\n⚠️ Data last updated ${upd >= 120 ? Math.round(upd / 60) + ' hours' : upd + ' min'} ago.` : '';
   return { q, reply: (q.kind === 'courts' ? answerCourts(q, D, now) : answerGames(q, D, now)) + stale };
+}
+
+/* ---------- AI backup brain (optional, free tier of Google Gemini) ---------- */
+// Only used when the rules above don't understand a message, and only if the GEMINI_API_KEY secret is set.
+// Gemini gets the message text and a short summary of public game data. Never the sender's number, name or history.
+const AI_SYSTEM = `You are "JB Pickle Finder", a friendly WhatsApp bot for pickleball players in Johor Bahru, Malaysia.
+Reply like a lively local friend: warm, short (max ~8 lines), a few emojis, WhatsApp formatting (*bold*, _italic_), no markdown headings or tables.
+Reply in the language the person used (English, Malay, Chinese or a mix).
+Use ONLY the DATA below for facts about games, clubs, courts, prices, tournaments and weather. Never invent games, clubs, times, prices or links. When you mention a game, include its link as reclub.co/m/CODE.
+Give a real opinion with a reason when asked (e.g. busiest, friendliest level, cheapest), but be fair to clubs; never say a club is bad.
+General pickleball questions (rules, scoring, DUPR, kitchen, paddles, tips) you may answer from general knowledge, briefly.
+For anything unrelated to pickleball, reply in one friendly line and steer back to pickleball.
+You can't book, pay, or contact clubs. For courts, people book on the venue's link. Money is always RM.
+If the data doesn't answer it, say so honestly and suggest: *games tonight*, *courts 8pm tomorrow*, *compare X and Y*, or *menu*.`;
+export function aiDigest(D, now = Date.now()) {
+  const t0 = now / 1000, up = (D.meets || []).filter((m) => m.s + 600 > t0 && m.s < t0 + 3 * 86400).sort((a, b) => a.s - b.s);
+  const g = up.slice(0, 70).map((m) => { const ps = playersOf(m), j = ps.filter((p) => p.st === 1).length, ds = ps.map((p) => p.d).filter((d) => d != null);
+    return `${fmtDay(dayKey(m.s * 1000)).slice(0, 10)} ${fmtMin(minOf(m.s))} | ${m.n.replace(/\s+/g, ' ').trim().slice(0, 55)} | ${m.v} | club ${m.cl || '-'} | ${feeTxt(m)} | ${j}/${m.cap} | avg DUPR ${ds.length ? (ds.reduce((a, b) => a + b, 0) / ds.length).toFixed(2) : '-'} | reclub.co/m/${m.c}`; });
+  const v = venuesOf(D).slice(0, 30).map((x) => `${x.n} (${x.area || ''}) ${x.in && x.out ? 'indoor+outdoor' : x.out ? 'outdoor' : 'indoor'}${x.pmin ? ` RM${x.pmin}${x.pmax && x.pmax !== x.pmin ? '-' + x.pmax : ''}/h` : ''}`);
+  const c = (D.comps || []).filter((x) => ['jb', 'jo', 'bp', 'kg'].includes(x.rg) && x.s > t0).slice(0, 8).map((x) => `${fmtDay(dayKey(x.s * 1000))} | ${x.n.slice(0, 60)} | ${x.v} | ${x.f ? 'RM' + x.f : 'free'} | reclub.co/c/${x.id}`);
+  const w = D.weather && D.weather.towns && D.weather.towns['Johor Bahru'], wd = w && w.d[dayKey(now)];
+  return `Now: ${fmtDay(dayKey(now))} ${fmtMin(Math.floor(((now / 1000 + 8 * 3600) % 86400) / 60))} (Malaysia time)\n\nGAMES next 3 days (date time | title | venue | club | fee | joined/cap | avg DUPR | link):\n${g.join('\n') || 'none'}\n\nVENUES:\n${v.join('\n')}\n\nJOHOR TOURNAMENTS:\n${c.join('\n') || 'none'}\n\nWEATHER JB today (morning/afternoon/night): ${wd ? wd.map((x) => x[0]).join(' / ') : 'unknown'}`;
+}
+export async function askAI(text, D, now = Date.now()) {
+  const key = env('GEMINI_API_KEY'); if (!key) return null;
+  const model = env('GEMINI_MODEL') || 'gemini-flash-latest';
+  try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 9000);
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: ac.signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM + '\n\nDATA:\n' + aiDigest(D, now) }] },
+        contents: [{ role: 'user', parts: [{ text: String(text).slice(0, 500) }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 400, thinkingConfig: { thinkingBudget: 0 } } }) });
+    clearTimeout(to);
+    if (!r.ok) { console.error('gemini', r.status, (await r.text()).slice(0, 200)); return null; }
+    const j = await r.json(), out = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+    return out ? out.replace(/^#+\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '*$1*').slice(0, 1500) : null;
+  } catch (e) { console.error('gemini', String(e)); return null; }
 }
 
 /* ---------- "watch" a full game ---------- */

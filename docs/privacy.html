@@ -16,7 +16,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 6px}p,li{margin
 <body>
 <main><div class="card">
 <h1>Privacy policy</h1>
-<p class="mute">JB Pickle Finder · website and WhatsApp bot · last updated 15 December 2026 (watching games, location)</p>
+<p class="mute">JB Pickle Finder · website and WhatsApp bot · last updated 15 December 2026 (watching games, location, Gemini answers)</p>
 
 <p>JB Pickle Finder is a free, independent guide to pickleball games, courts and events in Johor Bahru. It is not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR. This page explains what we collect, why, and how to remove it. In short: we keep as little as possible, never sell anything, and never ask for your name.</p>
 
@@ -42,6 +42,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 6px}p,li{margin
 <li>For counting, we keep only the type of question (for example games or courts) and a code made from your number that changes every day and cannot be turned back into your number.</li>
 <li>If you share your location with the bot, we use it once to find what's near you and do not keep it.</li>
 <li>So follow-up questions work ("how about 6pm?" after "courts tomorrow"), the bot remembers the settings of your last question (day, time, venue) for 30 minutes, linked to your WhatsApp number. Not the message itself. It is deleted within an hour.</li>
+<li>When the bot can't understand a question by itself (for example a general pickleball question like "can I volley in the kitchen?"), it may send <b>only the text of that message</b>, together with public game data, to <b>Google Gemini</b> to write the answer. Your phone number, name and other messages are never sent. Google may keep and use such text to improve its services, so please don't write personal details in questions to the bot.</li>
 <li>Meta handles WhatsApp messages under <a href="https://www.whatsapp.com/legal/privacy-policy">WhatsApp's own privacy policy</a>.</li>
 </ul>
 
@@ -50,6 +51,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 6px}p,li{margin
 <li><b>GitHub Pages</b> hosts the website.</li>
 <li><b>Supabase</b> (servers in Singapore) stores the anonymous counts and the alerts, and runs the WhatsApp bot.</li>
 <li><b>Meta (WhatsApp Business Platform)</b> delivers bot messages.</li>
+<li><b>Google (Gemini API)</b> answers some general questions the bot can't handle by itself (message text only, see above).</li>
 </ul>
 <p>We do not sell, rent or share data with anyone else, and we do not use it for advertising profiles. Sponsored events on the site are labelled "Sponsored" and receive only overall tap counts, never information about individuals.</p>
 
