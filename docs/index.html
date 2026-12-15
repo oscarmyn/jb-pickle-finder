@@ -284,7 +284,8 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 <dialog id="gimg">
  <h2>Share this game</h2>
  <img id="gimgI" alt="Game card image" style="display:block;width:100%;max-width:360px;margin:0 auto 14px;border-radius:14px;box-shadow:0 4px 18px #0003">
- <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Close</button><a class="btn" style="flex:1;background:var(--soft);color:var(--ink);text-align:center" id="gimgD" download="jb-pickle-game.png">Save</a><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" id="gimgL">Copy link</button><button class="btn" style="flex:2" id="gimgS">Share image</button></div>
+ <button class="btn" style="width:100%;margin-bottom:8px" id="gimgS">Share image</button>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" id="gimgT">Send as text</button><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" id="gimgL">Copy link</button><a class="btn" style="flex:1;background:var(--soft);color:var(--ink);text-align:center" id="gimgD" download="jb-pickle-game.png">Save</a><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Close</button></div>
 </dialog>
 <dialog id="ios">
  <h2>Add Pickle JB to your Home Screen</h2>
@@ -402,7 +403,7 @@ async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canva
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
- const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent=can?'Share image':'Download';D.style.display=can?'':'none';
+ const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent=can?'Share image':'Download image';D.style.display=can?'':'none';document.getElementById('gimgT').onclick=()=>shareGame(g.c);
  const L=document.getElementById('gimgL'),link=`https://reclub.co/m/${g.c}`;L.textContent='Copy link';L.onclick=async()=>{try{await navigator.clipboard.writeText(link);L.textContent='Copied ✓'}catch(_){prompt('Reclub link',link)}};
  S.onclick=()=>{if(can)navigator.share({files:[file],text:`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`}).catch(()=>{});else D.click()}}
 // "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
@@ -503,7 +504,7 @@ document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');i
  const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
  const mc=e.target.closest('[data-mine]');if(mc){e.preventDefault();st.mine=!st.mine;games();return}
  const gi=e.target.closest('[data-gimg]');if(gi){e.preventDefault();e.stopPropagation();shareImage(gi.dataset.gimg);return}
- const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareGame(sh.dataset.gshare);return}
+ const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareImage(sh.dataset.gshare);return}
  const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
  if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
  const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';games();scrollTo(0,0);return}
@@ -556,7 +557,7 @@ function card(g){
   ${g.rated.length?`<div class="sub" style="white-space:normal">${band(g.avg)}: average ${g.avg.toFixed(2)}, middle ${g.med.toFixed(2)}, from ${g.rated[0].toFixed(2)} to ${g.rated.at(-1).toFixed(2)} (${g.rated.length} of ${g.joined} have a DUPR)</div>
   <div class="dist">${g.rated.map(v=>`<i style="left:${pos(v)}%"></i>`).join('')}${me!=null?`<i class="me" style="left:${pos(me)}%"></i>`:''}</div><div class="ax"><span>${lo}</span><span>${me!=null?'red = you':''}</span><span>${hi}+</span></div>`:'<p class="sub">No one who joined has a DUPR yet.</p>'}
   ${pl.length?`<ul class="who">${pl.map(p=>`<li class="${p.st===2||p.st===4?'notin':''}"><span>${esc(p.n)}${p.h?' <span class="tagp th">⭐ host</span>':''}${p.st===2?' <span class="tagp tw">⏳ waitlist</span>':p.st===4?' <span class="tagp ta">🙋 asked to join</span>':''}</span><span>${p.d!=null?p.d.toFixed(2):'–'}</span></li>`).join('')}</ul>`:''}
-  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-gimg="${esc(g.c)}" title="Share as a picture">🖼️ Image</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
+  <div class="acts"><a class="btn" href="https://reclub.co/m/${encodeURIComponent(g.c)}" target="_blank" rel="noopener">Join on Reclub</a><button class="btn ghost" data-gshare="${esc(g.c)}">Share</button><button class="btn ghost" data-favc="${esc(g.cl)}" title="${isFavC(g.cl)?'Remove from':'Add to'} my clubs">${isFavC(g.cl)?'♥':'♡'} Club</button>${g.left===0&&g.s>Date.now()/1000?bell({kind:'game',target:g.c,label:g.n.slice(0,150)},'Tell me when a spot opens','Watching'):''}${venueOf(g.v)?`<a class="btn alt" href="#courts" data-venue="${venueOf(g.v).id}" data-vday="${g.day}">Courts here</a>`:''}</div>
  </div>`:''}
 </article>`;
 }
