@@ -180,6 +180,10 @@ export function answerGames(q, D, now = Date.now()) {
   const lvTxt = { begin: 'beginner-friendly ', inter: 'intermediate ', strong: 'no-newbie ', train: 'training ', tourn: 'tournament-style ' }[q.level] || '';
   const when = (days.length > 2 ? `${fmtDay(days[0])} – ${fmtDay(days[days.length - 1])}` : days.map(fmtDay).join(' & ')) + (q.from != null ? (q.to != null && !q.night ? `, ${fmtMin(q.from)}–${fmtMin(q.to)}` : `, from ${fmtMin(q.from)}`) : '');
   const where = place ? ` · ${place.label}` : '';
+  if (!open.length && place && !q._widened && days.length < 7) {
+    const wide = answerGames({ ...q, days: [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(dayKey(now), i)), from: null, to: null, night: false, _widened: true }, D, now);
+    if (!/^No /.test(wide)) return `Nothing from ${place.label} ${days.length === 1 && days[0] === dayKey(now) ? 'today' : 'then'}${q.from != null ? ` after ${fmtMin(q.from)}` : ''}, but here's their week 👇\n\n` + wide;
+  }
   if (!open.length) {
     return `No ${lvTxt}games with spots ${when}${where}.` + (full ? ` (${full} full game${full > 1 ? 's' : ''} found; you can join their waitlist on Reclub.)` : '') +
       `\n\nTry another day or time, e.g. *games tomorrow*.\nAll games: ${SITE}`;
@@ -187,7 +191,7 @@ export function answerGames(q, D, now = Date.now()) {
   const fee = (g) => g.f == null ? 'see notes' : g.f === 0 ? 'Free' : 'RM' + g.f;
   const lines = open.slice(0, 8).map((g) =>
     `*${days.length > 1 ? fmtDay(dayKey(g.s * 1000)).slice(0, 3) + ' ' : ''}${fmtMin(g.min)}* ${g.n.replace(/\s+/g, ' ').trim().slice(0, 60)}\n📍 ${g.v.slice(0, 40)} · ${fee(g)} · ${g.j}/${g.cap} joined${g.left <= 2 ? ' ⚡' : ''}\nreclub.co/m/${g.c}`);
-  const opener = open.length >= 10 ? pick(['Plenty happening! 🎉 ', 'Lots to choose from 😄 ', 'Busy day for pickleball! 🏓 ']) : open.length <= 2 ? pick(['Slim pickings, but here you go: ', 'Only a few, so grab a spot quick ⚡ ']) : '';
+  const opener = place ? '' : open.length >= 10 ? pick(['Plenty happening! 🎉 ', 'Lots to choose from 😄 ', 'Busy day for pickleball! 🏓 ']) : open.length <= 2 ? pick(['Slim pickings, but here you go: ', 'Only a few, so grab a spot quick ⚡ ']) : '';
   return `${opener}🏓 *${open.length} ${lvTxt}game${open.length > 1 ? 's' : ''} with spots* · ${when}${where}\n${q.cheap ? '_cheapest per hour first_' : '_busiest first_'}\n\n${lines.join('\n\n')}` +
     (open.length > 8 ? `\n\n…and ${open.length - 8} more at ${SITE}` : `\n\nMore: ${SITE}`);
 }
@@ -218,7 +222,7 @@ export function answerCourts(q, D, now = Date.now()) {
   ok.sort((a, b) => b[1] - a[1]); later.sort((a, b) => a[1] - b[1]);
   const price = (v) => v.pmin ? ` · RM${v.pmin}${v.pmax && v.pmax !== v.pmin ? '–' + v.pmax : ''}/h` : '';
   const head = `${fmtDay(day)}, ${fmtMin(from)}–${fmtMin(from + len)}${need > 1 ? `, ${need} courts` : ''}${place ? ' · ' + place.label : ''}`;
-  let out = ok.length ? (ok.length >= 5 ? pick(['Good news, lots of courts open! ', 'Plenty of choice 👌 ']) : ok.length <= 2 ? 'Courts are tight ⚡ ' : '') + `🎾 *Courts available* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} court${n > 1 ? 's' : ''} available${price(v)}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
+  let out = ok.length ? (place ? '' : ok.length >= 5 ? pick(['Good news, lots of courts open! ', 'Plenty of choice 👌 ']) : ok.length <= 2 ? 'Courts are tight ⚡ ' : '') + `🎾 *Courts available* · ${head}\n\n` + ok.slice(0, 8).map(([v, n]) => `✅ *${v.n}* (${v.area})\n${n} court${n > 1 ? 's' : ''} available${price(v)}\n${(v.book || '').replace(/^https?:\/\//, '')}`).join('\n\n')
     : `No courts available ${head}.`;
   if (later.length && ok.length < 3) out += `\n\n⏰ *Available a bit later:*\n` + later.slice(0, 5).map(([v, s]) => `• ${v.n}: from ${fmtMin(s)}`).join('\n');
   if (listed.length) out += `\n\nAlso check on ${[...new Set(listed.map((v) => v.src || 'their site'))].join(' / ')} (availability not shown here): ` + listed.map((v) => v.n).join(', ');
@@ -430,20 +434,26 @@ export function withContext(q, ctx, now = Date.now()) {
   const days = ctx.days && ctx.days.every((d) => d >= dayKey(now)) ? ctx.days : null;
   const modifies = q.days || q.from != null || q.level || q.nc || q.hr || q.cheap || q.placeHit;
   if (!q.hasKind && !modifies) return q;   // "ok", "thanks": not a follow-up
+  // Naming a club or venue starts a new subject: no day or time carries over, so their whole week is searched
+  // ("how about Kitchen Nightmares?" after "games tonight").
+  // "at DPZ", "in Permas" narrow the previous question; "how about Kitchen Nightmares?" switches to a new subject
+  const narrowing = /\b(at|in|@|near|di|kat)\s+\S/.test(q.text) || q.kind === 'courts' || (ctx.kind === 'courts' && !q.hasKind);
+  const newPlace = q.placeHit && !q.days && q.from == null && !narrowing;
   if (!q.hasKind) {
     q = { ...q, kind: ctx.kind, followUp: true };
     if (q.level == null) q.level = ctx.level;
     if (!q.nc) q.need = ctx.need;
     if (!q.hr && !q.range) q.hours = ctx.hours;
-    if (!q.words.length && ctx.words) q.words = ctx.words;
+    if (!q.placeHit && ctx.words && ctx.words.length) { q.words = ctx.words; q.placeHit = true; q.placeKept = true; }   // the club or venue carries over
   }
-  // same topic and no new time given ("what about saturday", "2 courts"): keep the previous time
-  if (q.kind === ctx.kind && q.from == null && ctx.from != null) { q.from = ctx.from; q.to = ctx.to; q.night = ctx.night; q.range = ctx.range; q.inherited = true; if (!q.hr) q.hours = ctx.hours; }
+  if (newPlace) return q;
+  // same topic, no new time: keep the previous time, except for games when the day changes (a new day means all of it)
+  if (q.kind === ctx.kind && q.from == null && ctx.from != null && !(q.kind === 'games' && q.days)) { q.from = ctx.from; q.to = ctx.to; q.night = ctx.night; q.range = ctx.range; q.inherited = true; if (!q.hr) q.hours = ctx.hours; }
   if (!q.days && days) q.days = days;   // the day carries over unless a new one is named
   return q;
 }
 export const contextOf = (q, now = Date.now()) => q.kind === 'mine' ? (q.un ? { kind: 'games', un: q.un, at: now } : null) : ['games', 'courts'].includes(q.kind)
-  ? { un: q.un, kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.words, at: now } : null;
+  ? { un: q.un, kind: q.kind, days: q.days, from: q.from, to: q.to, night: q.night, range: q.range, hours: q.hours, need: q.need, level: q.level, words: q.placeHit ? q.words : [], at: now } : null;
 
 export async function answer(text, D, now = Date.now(), ctx = null) {
   const p0 = parse(text, now);
