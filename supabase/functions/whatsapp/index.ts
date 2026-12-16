@@ -1,4 +1,4 @@
-// JB Pickle Finder WhatsApp bot (Supabase Edge Function).
+// Pickle Finder WhatsApp bot (Supabase Edge Function).
 // Players message the bot ("games tonight beginner", "court free 8pm tomorrow 2 courts") and get answers from the
 // same data.json the website uses (refreshed every 15 minutes by the GitHub updater).
 //
@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 15:00';
+const VERSION = '2026-12-16 15:30';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -166,7 +166,7 @@ function matchPlace(q, names) {
 }
 
 /* ---------- answers ---------- */
-const HELP = `🏓 *JB Pickle Finder bot: examples*
+const HELP = `🏓 *Pickle Finder bot: examples*
 Ask in your own words (English, Malay or 中文):
 • *games tonight* · *beginner games tomorrow after 7*
 • *games at Pickle Friends saturday* · *kitchen nightmares this week*
@@ -270,7 +270,7 @@ export function smallTalk(text, now = Date.now()) {
   if (/\b(how are (you|u)|how r u|hows it going|apa khabar|you ok)\b|你好吗/.test(t)) return { strong: true, reply: pick(["I'm great, thanks for asking! 😄 Ready to find you a game.", "Doing well! Just watching who's joining tonight's games 👀"]) + '\nTry *games tonight* or *courts at 8pm*.' };
   if (/[\u4e00-\u9fff]/.test(raw0) && /(会|懂|讲|说|看得懂).{0,3}(中文|华语|华文|汉语)|中文(可以|行)?吗|可以(用|讲)?中文/.test(raw0)) return { strong: true, reply: '会的！😄 你可以直接用中文问我，例如：\n• *今晚有什么球局*\n• *明天晚上8点 场地*\n• *DPZ 谁在打*\n• *比较 Tonton 和 KN*\n• *下雨吗*\n\n我用英文回答球局资料，但看得懂中文 👍' };
   if (/\b(boleh|bole|pandai|reti|tahu) (cakap|guna|faham|bahasa)? ?(melayu|bm|bahasa)\b|\bcakap melayu\b|\bspeak (malay|bahasa|chinese|mandarin)\b/.test(t)) return { strong: true, reply: "Boleh! 😄 Tanya saja dalam BM, contoh:\n• *ada game malam ni?*\n• *court esok 8 malam*\n• *siapa main DPZ*\n• *hujan tak hari ni?*\n\nI answer in English, but I understand BM and 中文 too 👍" };
-  if (/\b(who are (you|u)|what are you|what can (you|u) do|are you (a )?(bot|human|real)|siapa (kamu|awak|anda))\b|你是谁/.test(t)) return { strong: true, reply: "I'm the JB Pickle Finder bot 🤖🏓 I check every pickleball game on Reclub in Johor Bahru, plus available courts on AFA and GoodPlay, every 15 minutes, so you don't have to.\n\nAsk me things like *games tonight*, *who's playing DPZ 8pm*, *courts 8pm tomorrow* or *games for dupr 3.2*.", menu: true };
+  if (/\b(who are (you|u)|what are you|what can (you|u) do|are you (a )?(bot|human|real)|siapa (kamu|awak|anda))\b|你是谁/.test(t)) return { strong: true, reply: "I'm the Pickle Finder bot 🤖🏓 I check every pickleball game on Reclub in Johor Bahru, plus available courts on AFA and GoodPlay, every 15 minutes, so you don't have to.\n\nAsk me things like *games tonight*, *who's playing DPZ 8pm*, *courts 8pm tomorrow* or *games for dupr 3.2*.", menu: true };
   if (/\b(joke|funny|make me laugh|lawak)\b|笑话/.test(t)) return { strong: true, reply: pick(JOKES) + '\n\nNow, shall I find you a game? 😄' };
   if (/\b(what('s| is) dupr|dupr (meaning|what))\b/.test(t)) return { strong: true, reply: "DUPR is the pickleball rating most clubs use: about 2.0 for a new player, 3.0 for a solid social player, 3.5–4.0 competitive, and 5+ near pro. It's calculated from your match results.\n\nWant games at your level? Reply like *games for dupr 3.2*." };
   if (/\b(what('s| is) pickleball|how to play|rules)\b/.test(t)) return { strong: true, reply: "Pickleball is a paddle sport that mixes tennis, badminton and ping-pong, usually played in doubles on a small court. Easy to start, hard to stop! 😄\n\nNew? Try *beginner games tomorrow* to find a friendly game." };
@@ -645,7 +645,7 @@ export function answerWeekly(D, now = Date.now()) {
 /* ---------- AI backup brain (optional, free tier of Google Gemini) ---------- */
 // Only used when the rules above don't understand a message, and only if the GEMINI_API_KEY secret is set.
 // Gemini gets the message text and a short summary of public game data. Never the sender's number, name or history.
-const AI_SYSTEM = `You are "JB Pickle Finder", a friendly WhatsApp bot for pickleball players in Johor Bahru, Malaysia.
+const AI_SYSTEM = `You are "Pickle Finder", a friendly WhatsApp bot for pickleball players in Johor Bahru, Malaysia.
 Reply like a lively local friend: warm, short (max ~8 lines), a few emojis, WhatsApp formatting (*bold*, _italic_), no markdown headings or tables.
 Reply in the language the person used (English, Malay, Chinese or a mix); if they wrote in Chinese, answer in Simplified Chinese.
 Use ONLY the DATA below for facts about games, clubs, courts, prices, tournaments and weather. Never invent games, clubs, times, prices or links. When you mention a game, include its link as reclub.co/m/CODE.
@@ -746,7 +746,7 @@ async function setCtx(who, ctx) {
 /* ---------- buttons and lists ---------- */
 const row = (id, title, description) => ({ id, title: title.slice(0, 24), ...(description ? { description: description.slice(0, 72) } : {}) });
 export function menu() {
-  return { type: 'list', body: { text: "🏓 Hi! I'm the *JB Pickle Finder* bot. Pick one below, or just type a question, e.g. *beginner games tomorrow* or *who's playing DPZ 8pm*. Type *examples* for more ideas." },
+  return { type: 'list', body: { text: "🏓 Hi! I'm the *Pickle Finder* bot. Pick one below, or just type a question, e.g. *beginner games tomorrow* or *who's playing DPZ 8pm*. Type *examples* for more ideas." },
     action: { button: 'Choose', sections: [
       { title: 'Games', rows: [row('q:games tonight', "Tonight's games"), row('q:games tomorrow', "Tomorrow's games"), row('pick:g', 'Games on another day'),
         row('near', 'Games near me', 'Share your location'), row('ask:level', 'Games at my level', 'Matched by DUPR')] },
@@ -919,7 +919,7 @@ export async function telegram(req) {
       await note('tg-received');
       if (m.location) { await tgSend(chat, answerNear(+m.location.latitude, +m.location.longitude, await getData())); await count(who, 'near'); return; }
       let text = m.text; if (!text) { await tgSend(chat, 'Send me a question like *games tonight* or *courts 8pm tomorrow*, or tap a button below.'); return; }
-      if (/^\/(start|help|menu)\b/.test(text)) { await tgSend(chat, "🏓 Hi! I'm the *JB Pickle Finder* bot. Ask me anything about pickleball in JB: *games tonight*, *courts 8pm tomorrow*, *who's playing DPZ*, *compare Tonton and KN*, *beginner games Saturday*, *will it rain tonight?* Or tap a button below 👇\n\n🔔 I can also message you when a full game opens up, when a club posts new games, or 1 hour before your games. Tap *🔔 My alerts* to see how."); await count(who, 'help'); return; }
+      if (/^\/(start|help|menu)\b/.test(text)) { await tgSend(chat, "🏓 Hi! I'm the *Pickle Finder* bot. Ask me anything about pickleball in JB: *games tonight*, *courts 8pm tomorrow*, *who's playing DPZ*, *compare Tonton and KN*, *beginner games Saturday*, *will it rain tonight?* Or tap a button below 👇\n\n🔔 I can also message you when a full game opens up, when a club posts new games, or 1 hour before your games. Tap *🔔 My alerts* to see how."); await count(who, 'help'); return; }
       const al = await tgAlerts(chat, text, await getData()); if (al) { await tgSend(chat, al); await count(who, 'tg-alert'); return; }
       text = text.replace(/^\/\w+(@\w+)?\s*/, '') || text;
       const r = await answer(text, await getData(), Date.now(), await getCtx(who));
@@ -972,13 +972,15 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
     if (u.searchParams.get('tgsetup') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_TOKEN')) return new Response('Telegram: secret or token missing or wrong', { status: 403 });
     const fn = u.pathname.split('/').filter(Boolean).pop() || 'swift-task';  // inside Supabase the path is just /<function name>
     const a = await tg('setWebhook', { url: `${(env('SUPABASE_URL') || 'https://nfamgmuuijfgynttiydz.supabase.co').replace(/\/$/, '')}/functions/v1/${fn}`, secret_token: env('TELEGRAM_SECRET'), allowed_updates: ['message', 'edited_message'], drop_pending_updates: true });
+    await tg('setMyName', { name: 'Pickle Finder' });
+    await tg('setMyShortDescription', { short_description: 'Find pickleball games, courts and tournaments. Ask in English, BM or 中文.' });
     const b = await tg('setMyCommands', { commands: [{ command: 'start', description: 'What I can do' }, { command: 'alerts', description: 'Your alerts and how to add them' }, { command: 'menu', description: 'Quick buttons' }] });
     const me = await tg('getMe', {});
     return new Response(a && a.ok ? `Telegram bot @${me?.result?.username} is connected ✅ Open t.me/${me?.result?.username} and say hi.` : 'Telegram setWebhook failed', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
   if (req.method === 'GET') {  // Meta checks the webhook address once when you save it
     const ok = u.searchParams.get('hub.mode') === 'subscribe' && u.searchParams.get('hub.verify_token') === env('WA_VERIFY_TOKEN') && env('WA_VERIFY_TOKEN');
-    return new Response(ok ? u.searchParams.get('hub.challenge') : 'JB Pickle Finder bot', { status: ok ? 200 : 403 });
+    return new Response(ok ? u.searchParams.get('hub.challenge') : 'Pickle Finder bot', { status: ok ? 200 : 403 });
   }
   if (req.method !== 'POST') return new Response('', { status: 405 });
   if (req.headers.has('x-telegram-bot-api-secret-token')) return telegram(req);

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JB Pickle Finder · This week in JB pickleball</title>
+<title>Pickle Finder · This week in JB pickleball</title>
 <meta name="description" content="This week's JB pickleball in one post: busiest games, most active clubs, tournaments and rain outlook.">
 <link rel="icon" href="icons/icon-192.png">
-<meta property="og:type" content="website"><meta property="og:site_name" content="JB Pickle Finder">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Pickle Finder">
 <meta property="og:title" content="This week in JB pickleball">
 <meta property="og:description" content="Busiest games, most active clubs, tournaments and the rain outlook for Johor Bahru this week.">
 <meta property="og:image" content="https://oscarmyn.github.io/jb-pickle-finder/og.jpg"><meta name="twitter:card" content="summary_large_image">
@@ -33,7 +33,7 @@ pre{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:12px;
 </style>
 </head>
 <body>
-<header><a href="./">← JB Pickle Finder</a><h1>This week in JB pickleball</h1><p id="range">Loading…</p></header>
+<header><a href="./">← Pickle Finder</a><h1>This week in JB pickleball</h1><p id="range">Loading…</p></header>
 <main id="main"><div class="card">Loading this week's games…</div></main>
 <script>
 const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
@@ -90,7 +90,7 @@ async function image(w){
  const F=(wt,s,f)=>`${wt} ${s}px ${f||'Inter'}, system-ui, sans-serif`;
  const bg=x.createLinearGradient(0,0,Wd,H);bg.addColorStop(0,'#123a8f');bg.addColorStop(1,'#0b1f52');x.fillStyle=bg;x.fillRect(0,0,Wd,H);
  x.fillStyle='#d7f23c';x.beginPath();x.arc(Wd-120,120,46,0,7);x.fill();x.fillStyle='#123a8f';for(const [a,b] of [[-14,-14],[14,-10],[-8,14],[16,16],[0,0]]){x.beginPath();x.arc(Wd-120+a,120+b,5,0,7);x.fill()}
- x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('JB PICKLE FINDER',72,110);
+ x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('PICKLE FINDER',72,110);
  x.fillStyle='#fff';x.font=F(800,76,'Archivo');x.fillText('This week in',72,220);x.fillText('JB pickleball',72,302);
  x.fillStyle='#c9d6f5';x.font=F(500,34);x.fillText(`${fmtDay(w.from)} – ${fmtDay(w.to)}`,72,358);
  const tiles=[[w.G.length,'games'],[w.joined,'players in'],[w.spots,'spots open']];tiles.forEach(([n,l],i)=>{const tx=72+i*318;x.fillStyle='#ffffff1a';x.beginPath();x.roundRect(tx,400,298,150,22);x.fill();x.fillStyle='#d7f23c';x.font=F(800,64,'Archivo');x.fillText(n,tx+26,478);x.fillStyle='#fff';x.font=F(600,30);x.fillText(l,tx+26,525)});
@@ -112,7 +112,7 @@ async function story(w){
  const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#123a8f');bg.addColorStop(1,'#081639');x.fillStyle=bg;x.fillRect(0,0,Wd,H);
  x.globalAlpha=.06;x.strokeStyle='#fff';x.lineWidth=12;x.strokeRect(80,1380,Wd-160,700);x.beginPath();x.moveTo(Wd/2,1380);x.lineTo(Wd/2,H);x.stroke();x.globalAlpha=1;
  x.fillStyle='#d7f23c';x.beginPath();x.arc(Wd-140,200,60,0,7);x.fill();x.fillStyle='#123a8f';for(const [a,b] of [[-18,-18],[18,-13],[-10,18],[20,20],[0,0]]){x.beginPath();x.arc(Wd-140+a,200+b,7,0,7);x.fill()}
- x.fillStyle='#d7f23c';x.font=F(800,40,'Archivo');x.fillText('JB PICKLE FINDER',80,210);
+ x.fillStyle='#d7f23c';x.font=F(800,40,'Archivo');x.fillText('PICKLE FINDER',80,210);
  x.fillStyle='#fff';x.font=F(800,108,'Archivo');x.fillText('Busiest games',80,380);x.fillText('this week 🔥',80,500);
  x.fillStyle='#c9d6f5';x.font=F(500,40);x.fillText(`${fmtDay(w.from)} – ${fmtDay(w.to)} · ${w.G.length} games in JB`,80,575);
  let y=640;for(const [i,g] of w.busiest.slice(0,5).entries()){x.fillStyle='#ffffff14';x.beginPath();x.roundRect(80,y,Wd-160,165,28);x.fill();

@@ -1,4 +1,4 @@
-# JB Pickle Finder
+# Pickle Finder
 
 A website for pickleball players in Johor Bahru:
 

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Club dashboard · JB Pickle Finder</title>
+<title>Club dashboard · Pickle Finder</title>
 <meta name="description" content="Turnout, best time slots, regulars and how a JB pickleball club compares, from public Reclub games.">
 <link rel="icon" href="icons/icon-192.png">
-<meta property="og:title" content="Club dashboard · JB Pickle Finder"><meta property="og:image" content="https://oscarmyn.github.io/jb-pickle-finder/og.jpg">
+<meta property="og:title" content="Club dashboard · Pickle Finder"><meta property="og:image" content="https://oscarmyn.github.io/jb-pickle-finder/og.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -29,7 +29,7 @@ ul.tips{margin:0;padding-left:20px}ul.tips li{margin:4px 0}
 </style>
 </head>
 <body>
-<header><a href="./">← JB Pickle Finder</a><h1 id="h">Club dashboard</h1><p id="hp">Loading…</p></header>
+<header><a href="./">← Pickle Finder</a><h1 id="h">Club dashboard</h1><p id="hp">Loading…</p></header>
 <main id="out"><div class="card">Loading…</div></main>
 <script>
 const SB='https://nfamgmuuijfgynttiydz.supabase.co',KEY='sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o';
@@ -68,12 +68,12 @@ async function data(){for(const u of SRC){try{const r=await fetch(u+'?t='+Date.n
   <div class="tile"><b>${Math.round(hist.avg_fill*100)}%</b><span>full on average</span></div><div class="tile"><b>${hist.players}</b><span>different players</span></div>
   <div class="tile"><b>${hist.regulars}</b><span>regulars (3+ games)</span></div><div class="tile"><b>${hist.guests}</b><span>+1 guests</span></div></div>
   ${L.length>=2?`<p class="mute" style="margin:14px 0 0">Players per game (dark = joined, light = capacity)</p><div class="bars">${L.map(x=>`<i title="${new Date(x.starts_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}: ${x.joined}/${x.cap}" style="height:${Math.round((x.cap||x.joined)/mx*100)}%"><b style="height:${x.cap?Math.min(100,Math.round(x.joined/x.cap*100)):100}%"></b></i>`).join('')}</div>`:''}</div>`
- :`<div class="card"><h2>📈 History</h2><p>Turnout stats build up as your games are played. JB Pickle Finder started saving finished games on 15 Dec 2026, so check back in a week or two.</p></div>`}
+ :`<div class="card"><h2>📈 History</h2><p>Turnout stats build up as your games are played. Pickle Finder started saving finished games on 15 Dec 2026, so check back in a week or two.</p></div>`}
  ${tips.length?`<div class="card"><h2>💡 Insights</h2><ul class="tips">${tips.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}
  ${hist&&hist.slots&&hist.slots.length?`<div class="card"><h2>🗓️ By day and time</h2><table><tr><th>Slot</th><th class="n">Games</th><th class="n">Players</th><th>How full</th><th class="n">RM/h</th></tr>
   ${hist.slots.map(x=>`<tr><td>${DOW[x.dow]} ${fmtH(x.hr)}</td><td class="n">${x.n}</td><td class="n">${Math.round(x.avg_joined)}</td><td><div class="bar"><i style="width:${Math.round((x.avg_fill||0)*100)}%"></i></div></td><td class="n">${x.rm_h??'–'}</td></tr>`).join('')}</table></div>`:''}
  <div class="card"><h2>📅 Coming up</h2>${mine.length?`<table><tr><th>When</th><th>Venue</th><th class="n">Joined</th></tr>${mine.map(m=>`<tr><td><a href="https://reclub.co/m/${esc(m.c)}" target="_blank" rel="noopener">${fmtDay(m.s)}, ${fmtT(m.s)}</a></td><td>${esc(m.v)}</td><td class="n">${joinedOf(m)}/${m.cap}</td></tr>`).join('')}</table>`:'<p>No upcoming games listed this week.</p>'}</div>
- <div class="card"><h2>🔗 Share</h2><p class="mute">Your club page on JB Pickle Finder, with your games, who's playing and reviews:</p><a class="btn" href="./#club=${encodeURIComponent(c)}">Open club page</a></div>
+ <div class="card"><h2>🔗 Share</h2><p class="mute">Your club page on Pickle Finder, with your games, who's playing and reviews:</p><a class="btn" href="./#club=${encodeURIComponent(c)}">Open club page</a></div>
  <p class="mute">From public Reclub games at JB venues. Totals only: no player names are shown here.</p>`;
 })();
 </script>
