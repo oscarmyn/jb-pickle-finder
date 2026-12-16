@@ -62,7 +62,8 @@ button{cursor:pointer}
 .icon-btn{flex:none;width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;position:relative}
 .icon-btn .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--no)}
 .fbar{display:flex;gap:8px;align-items:center;padding:8px 0 2px}.ftog{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ftog.on{border-color:var(--courtink);color:var(--courtink)}.ftog span{color:var(--mute)}.fbar .mapc{margin-left:0;flex:none}
-#days{flex-wrap:nowrap!important;overflow-x:auto!important;margin:0 -14px!important;padding-inline:14px!important}
+#days{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding-inline:14px}
+@media (hover:hover) and (pointer:fine){#days{flex-wrap:wrap;margin:0;padding-inline:0}}
 #about{margin-top:48px}#about .flinks{font-size:14px}#about details.about summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}#about details.about[open] summary{margin-bottom:6px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 0 2px;margin:0 -14px;padding-inline:14px}
 .chips::-webkit-scrollbar{display:none}
@@ -279,6 +280,12 @@ button{cursor:pointer}
 <style>
 footer{color:var(--mute);font-size:12px;padding:24px 0}
 footer p{margin:6px 0}
+.botfab{position:fixed;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.fab{display:flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:10px 16px 10px 12px;background:var(--court);color:#fff;font:700 14px Inter,sans-serif;box-shadow:0 6px 20px #0004;cursor:pointer}.fab span{white-space:nowrap}
+.fab.small span{display:none}.fab.small{padding:10px 12px;font-size:20px}
+.botmenu{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px #0003;padding:6px;min-width:240px}
+.botmenu a{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;color:var(--ink);text-decoration:none}.botmenu a:hover{background:var(--soft)}
+.botmenu small{display:block;color:var(--mute);font-size:12px}.bi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:var(--soft)}.bi.tg{background:#e3f2fd}.bi.wa{background:#dcf8c6}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs a{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;text-decoration:none;font-size:12px;font-weight:600;color:var(--mute)}
 nav.tabs a[aria-current=page]{color:var(--courtink)}
@@ -305,6 +312,11 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <p id="wafoot"></p>
 </footer>
 
+<div class="botfab" id="botfab"><div class="botmenu" id="botmenu" hidden>
+  <a href="https://t.me/jbpicklefinder_bot" target="_blank" rel="noopener" data-botlink="tg"><span class="bi tg">✈️</span><span><b>Ask on Telegram</b><small>Games, courts, alerts · free</small></span></a>
+  <a id="botwa" href="#" target="_blank" rel="noopener" data-botlink="wa" hidden><span class="bi wa">💬</span><span><b>Ask on WhatsApp</b><small>Same answers on WhatsApp</small></span></a>
+  <a href="https://t.me/jbpickleball" target="_blank" rel="noopener" data-botlink="ch"><span class="bi ch">📣</span><span><b>Daily games channel</b><small>Today's games every 8am</small></span></a>
+ </div><button class="fab" id="fab" aria-label="Ask the JB Pickle Finder bot" aria-expanded="false">🤖<span>Ask the bot</span></button></div>
 <nav class="tabs" aria-label="Sections">
  <a href="#games" id="t-games"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="28" cy="14" r="9"/><circle cx="25" cy="11" r="1" fill="currentColor"/><circle cx="31" cy="12" r="1" fill="currentColor"/><circle cx="27" cy="17" r="1" fill="currentColor"/></svg>Games</a>
  <a href="#courts" id="t-courts"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="17" y="5" width="22" height="18" rx="2"/><path d="M28 5v18M17 14h22"/></svg>Courts</a>
@@ -434,6 +446,10 @@ function toggleFav(kind,key){const L=FAV[kind];const i=L.indexOf(key);i>=0?L.spl
 let BOT=null;
 const botOn=()=>BOT&&BOT.number&&(BOT.live||/[?&]bot\b/.test(location.search));
 const waLink=t=>`https://wa.me/${BOT.number}?text=${encodeURIComponent(t)}`;
+// floating "Ask the bot" button: Telegram (and WhatsApp once it's live) plus the daily channel; shrinks to an icon after scrolling
+$('fab').onclick=()=>{const m=$('botmenu'),o=m.hidden;m.hidden=!o;$('fab').setAttribute('aria-expanded',o);if(o){track('tab','bot-menu');if(botOn()){$('botwa').hidden=false;$('botwa').href=waLink('hi')}}};
+document.addEventListener('click',e=>{if(!e.target.closest('#botfab'))$('botmenu').hidden=true;const b=e.target.closest('[data-botlink]');if(b)track('tab','bot-'+b.dataset.botlink)});
+addEventListener('scroll',()=>$('fab').classList.toggle('small',scrollY>300),{passive:true});
 const WA_ICON='<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>';
 function shareGame(c){const g=G.find(x=>x.c===c);if(!g)return;
  const txt=`🏓 ${g.n.replace(/\s+/g,' ').trim()}\n${dLabel(g.day)}, ${fmtT(g.s)} at ${g.v}\n${g.joined}/${g.cap} joined${g.left?` · ${g.left} spot${g.left>1?'s':''} left`:' · full'} · ${g.f==null?'fee in notes':g.f===0?'free':'RM'+g.f}\nJoin: https://reclub.co/m/${g.c}\n\nMore JB games: ${location.origin}${location.pathname}`;
@@ -724,7 +740,7 @@ function games(){
  // opens on Today; late at night when today's games are over, on the next day with games
  if(st.day==='auto'){const t=today(),ks=[...new Set(base.map(g=>g.day))].sort();st.day=base.some(g=>g.day===t)?t:(ks.find(k=>k>t)||'next')}
  const inDay=g=>st.day==='all'||(st.day==='next'?true:g.day===st.day);
- $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,dLabel(k)])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
+ $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,/^(Today|Tomorrow)$/.test(dLabel(k))?dLabel(k):dLabel(k).replace(/^(\w+), (\d+) \w+$/,'$1 $2')])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
  $('lvls').innerHTML=(FAV.c.length?`<button class="chip mine" data-mine aria-pressed="${!!st.mine}">♥ My clubs<small>${G.filter(g=>isFavC(g.cl)&&inDay(g)).length}</small></button>`:'')+LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
  $('setDot').hidden=!(st.me!=null||st.spots||st.sort!=='time');
  const TOD=[['any','Any time'],['am','Morning'],['pm','Afternoon'],['eve','Evening']];
