@@ -796,14 +796,14 @@ document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');i
  const rt=e.target.closest('[data-rt]');if(rt){const t=rt.dataset.rt,i=RATING.tags.indexOf(t);i>=0?RATING.tags.splice(i,1):RATING.tags.length<4&&RATING.tags.push(t);drawRate();return}
  const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
  const ft=e.target.closest('[data-ftog]');if(ft){e.preventDefault();st.fopen=!st.fopen;games();return}
- const sl=e.target.closest('[data-slot]');if(sl){e.preventDefault();const k=sl.dataset.slot,cur=sl.getAttribute('aria-expanded')==='true';st.slots[k]=!cur;games();return}
+ const sl=e.target.closest('[data-slot]');if(sl){e.preventDefault();const k=sl.dataset.slot,cur=sl.getAttribute('aria-expanded')==='true';st.slots[k]=!cur;if(cur&&st.open&&G.some(g=>g.c===st.open&&g.day+'|'+g.s===k))st.open=null;games();return}
  const mp=e.target.closest('[data-map]');if(mp){e.preventDefault();st.map=!st.map;track('tab',st.map?'map':'list');games();return}
  const cal=e.target.closest('[data-cal]');if(cal){e.preventDefault();e.stopPropagation();addCal(cal.dataset.cal);return}
  const cs=e.target.closest('[data-clubshare]');if(cs){e.preventDefault();shareClub(cs.dataset.clubshare);return}
  const mc=e.target.closest('[data-mine]');if(mc){e.preventDefault();st.mine=!st.mine;games();return}
  const gi=e.target.closest('[data-gimg]');if(gi){e.preventDefault();e.stopPropagation();shareImage(gi.dataset.gimg);return}
  const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareImage(sh.dataset.gshare);return}
- const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
+ const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;{const sg=G.find(g=>g.c===st.open);if(sg)delete st.slots[sg.day+'|'+sg.s]}games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
  if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
  const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';history.replaceState(null,'',st.club?'#club='+encodeURIComponent(st.club):'#games');games();scrollTo(0,0);return}
  const b=e.target.closest('[data-watch]');if(b){e.preventDefault();e.stopPropagation();toggleWatch(b)}
@@ -844,7 +844,7 @@ function games(){
   // next hour (or happening now) open by themselves, as do all groups while searching.
   const nowS=Date.now()/1000,auto=k=>k.split('|')[1]-nowS<=3600;
   $('glist').innerHTML=[...by].map(([k,gs])=>{const slots=new Map();for(const g of gs){const sk=g.day+'|'+g.s;if(!slots.has(sk))slots.set(sk,[]);slots.get(sk).push(g)}
-   return `<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2>`+[...slots].map(([sk,ss])=>{const open=q||ss.some(g=>g.c===st.open)||(st.slots[sk]!=null?st.slots[sk]:auto(sk));
+   return `<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2>`+[...slots].map(([sk,ss])=>{const open=st.slots[sk]!=null?st.slots[sk]:(q||ss.some(g=>g.c===st.open)||auto(sk));
     const spots=ss.reduce((a,g)=>a+g.left,0),pl=ss.reduce((a,g)=>a+g.joined,0),names=[...new Set(ss.map(g=>g.cl||g.v))];
     return `<div class="slot${open?' open':''}"><button class="slothd" data-slot="${esc(sk)}" aria-expanded="${!!open}"><span class="st">${esc(fmtT(ss[0].s))}</span><span class="sn"><b>${ss.length} game${ss.length>1?'s':''}</b> · ${pl} in · ${spots?spots+' spot'+(spots>1?'s':'')+' left':'all full'}${ss[0].s<=nowS?' · <span class="hn">▶ happening now</span>':ss[0].s-nowS<=1800?` · <span class="hn">starts in ${Math.max(1,Math.round((ss[0].s-nowS)/60))} min</span>`:''}<small>${esc(names.slice(0,3).map(n=>n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i,'').trim()).join(' · '))}${names.length>3?` +${names.length-3}`:''}</small></span><span class="chev">${open?'▴':'▾'}</span></button>${open?`<div class="list">${ss.map(card).join('')}</div>`:''}</div>`}).join('')}).join('')}
  else $('glist').innerHTML=`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
