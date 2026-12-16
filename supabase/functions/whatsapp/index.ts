@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-15 17:00';
+const VERSION = '2026-12-16 09:50';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -180,7 +180,7 @@ Ask in your own words (English, Malay or 中文):
 • Send your 📍 location for games and courts near you
 • *menu* for buttons
 
-Answers come from Reclub, AFA and GoodPlay, updated every 15 minutes. Full site: ${SITE}`;
+Answers come from Reclub, AFA and GoodPlay. Who joined updates every 5 minutes for games in the next 36 hours. Full site: ${SITE}`;
 
 function joinedOf(m) { return (m.p || '').split('~').filter((p) => p.split('|')[1] === '1').length; }
 

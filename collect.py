@@ -5,6 +5,7 @@ Run every 15 minutes; each run picks how much to do (see pick_mode):
   live  who joined each listed game, spots left, and AFA courts (every run)
   scan  also look for newly posted games, and tournaments every few hours
   full  once a day: every club JB players belong to, and every player's DUPR re-checked
+  quick (every 5 minutes between those) only who joined the games starting in the next 36 hours; everything else is kept
 Each source is collected separately: if one fails, the last good data for it is kept.
 """
 import asyncio, json, os, re, sys, time, datetime
@@ -34,12 +35,16 @@ def save(path, data):
     os.replace(tmp, path)
 
 
-async def reclub(ctx, mode, old_meets):
+async def reclub(ctx, mode, old_meets, only=None):
     clubs = load(os.path.join(STATE, 'clubs.json'), [])
     cache = load(os.path.join(STATE, 'dupr_cache.json'), {})
     now = int(time.time())
     cache = {k: v for k, v in cache.items() if now - v[1] < 7 * 86400}  # forget ratings older than a week
-    known = [{'c': m['c'], 'cl': m['cl']} for m in old_meets if m['s'] + m['du'] * 60 > now]
+    known = [{'c': m['c'], 'cl': m['cl']} for m in old_meets if m['s'] + m['du'] * 60 > now and (only is None or m['c'] in only)]
+    if only is not None:
+        if not known:
+            return [], 'quick', []
+        mode = 'live'
     if not known and mode == 'live':
         mode = 'scan'
     page = await ctx.new_page()
@@ -49,8 +54,11 @@ async def reclub(ctx, mode, old_meets):
         'days': CFG['days'], 'maxKm': CFG['max_km'], 'center': CFG['center'], 'duprCache': cache, 'now': now})
     await page.close()
     print('reclub:', '; '.join(res['log']))
-    if len(res['meets']) < max(10, len(known) // 2):
+    if len(res['meets']) < (len(known) // 2 if only is not None else max(10, len(known) // 2)):
         raise RuntimeError('too few Reclub games, keeping previous data')
+    if only is not None:  # quick: just the line-ups; the 15-minute update does the rest
+        save(os.path.join(STATE, 'dupr_cache.json'), res['duprCache'])
+        return res['meets'], 'quick', []
     if mode != 'live':  # remember clubs that had JB games so later scans check them too
         keep = set(res['clubsWithGames']) | (set(clubs) if mode == 'scan' else set())
         save(os.path.join(STATE, 'clubs.json'), sorted(keep))
@@ -389,9 +397,30 @@ async def main():
         browser = await p.chromium.launch()
         ctx = await browser.new_context(user_agent=UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur', viewport={'width': 1200, 'height': 900})
         ctx.set_default_timeout(60000)
+        if mode == 'quick':
+            t0 = time.time()
+            try:
+                prev_meets = data['meets']
+                soon = {m['c'] for m in prev_meets if now - 3600 < m['s'] < now + 36 * 3600}
+                got, _, _ = await reclub(ctx, mode, prev_meets, only=soon)
+                fresh_by = {m['c']: m for m in got}
+                # replace the games we re-read; everything else (and any game that couldn't be read) stays as it was until the 15-minute update
+                data['meets'] = [fresh_by.get(m['c'], m) for m in prev_meets]
+                print('history:', archive_started(prev_meets, now))
+                data['updated']['meets'] = int(time.time())
+                print(f'quick: {len(got)} of {len(soon)} games re-read in {time.time() - t0:.0f}s')
+            except Exception as e:
+                print('reclub quick FAILED:', e)
+            await browser.close()
+            data['generated'] = int(time.time())
+            save(os.path.join(DOCS, 'data.json'), data)
+            save(os.path.join(STATE, 'runs.json'), runs)
+            return
         try:
+            t0 = time.time()
             prev_meets = data['meets']
             data['meets'], done, fresh = await reclub(ctx, mode, data['meets'])
+            print(f'reclub took {time.time() - t0:.0f}s')
             print('history:', archive_started(prev_meets, now))
             data['updated']['meets'] = int(time.time())
             data['players'] = merge_players(fresh, now)

@@ -110,7 +110,7 @@ async function render(D){
  document.getElementById('range').textContent=`${fmtDay(w.from)} – ${fmtDay(w.to)} · updated ${new Date((D.updated?.meets||D.generated)*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`;
  document.getElementById('main').innerHTML=`
  <div class="card"><div class="tiles"><div class="tile"><b>${w.G.length}</b><span>games this week</span></div><div class="tile"><b>${w.joined}</b><span>players already in</span></div><div class="tile"><b>${w.spots}</b><span>spots still open</span></div><div class="tile"><b>${w.venues}</b><span>venues</span></div></div></div>
- <div class="card"><h2>Share it</h2><p class="mute">Ready-made post for WhatsApp groups, plus a picture for status or Instagram. Numbers update every 15 minutes.</p>
+ <div class="card"><h2>Share it</h2><p class="mute">Ready-made post for WhatsApp groups, plus a picture for status or Instagram. Numbers update every 5 to 15 minutes.</p>
   <pre id="txt">${esc(t)}</pre>
   <div class="btns"><button class="btn" id="copy">Copy text</button><a class="btn alt" id="wa" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a></div></div>
  <div class="card"><h2>Picture</h2><img id="img" alt="This week in JB pickleball summary image"><div class="btns"><button class="btn" id="share" hidden>Share image</button><a class="btn alt" id="dl" download="jb-pickleball-this-week.png">Save image</a></div></div>

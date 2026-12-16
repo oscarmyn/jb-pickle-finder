@@ -14,6 +14,7 @@ A website for pickleball players in Johor Bahru:
 
 | Run | When | What it refreshes |
 |---|---|---|
+| quick | every 5 minutes between the others | who joined the games starting in the next 36 hours (nothing else) |
 | live | every 15 minutes | who joined each game, spots left, waitlist, AFA court slots |
 | scan | about every hour | also newly posted games; tournaments every 4 hours |
 | full | once a day from 7am | also every club JB players belong to, and every player's DUPR |
