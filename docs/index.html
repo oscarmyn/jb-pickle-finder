@@ -685,7 +685,7 @@ const I18N={
 'Doubles':['Beregu','双打'],'Singles':['Perseorangan','单打'],'No games this week':['Tiada permainan minggu ini','本周无球局'],
 'Show all clubs':['Semua kelab','显示所有俱乐部'],'♡ Add to my clubs':['♡ Tambah ke kelab saya','♡ 加入我的俱乐部'],'♥ In my clubs':['♥ Dalam kelab saya','♥ 已在我的俱乐部'],
 '★ Rate this club':['★ Nilai kelab ini','★ 评价这个俱乐部'],'🔔 New game alerts':['🔔 Makluman permainan baru','🔔 新球局提醒'],'🔗 Share club page':['🔗 Kongsi halaman kelab','🔗 分享俱乐部页面'],
-'No reviews yet':['Belum ada ulasan','暂无评价'],'⏱️ Starting soon':['⏱️ Bermula tak lama lagi','⏱️ 即将开始'],'next 3 hours, busiest first':['3 jam akan datang, paling ramai dahulu','未来3小时，最热门优先'],
+'No reviews yet':['Belum ada ulasan','暂无评价'],'⏱️ Starting soon':['⏱️ Bermula tak lama lagi','⏱️ 即将开始'],'next 3 hours, by start time':['3 jam akan datang, ikut masa mula','未来3小时，按开始时间'],
 '🔔 Alert me about last-minute spots':['🔔 Maklumkan slot saat akhir','🔔 有临时空位时提醒我'],'🔔 Alert me about last-minute spots at my level':['🔔 Maklumkan slot saat akhir tahap saya','🔔 有适合我等级的临时空位时提醒我'],
 'under 40%':['bawah 40%','低于40%'],'75%+ filling fast':['75%+ cepat penuh','75%+ 快满了'],'full':['penuh','已满'],
 'Search game, club or venue':['Cari permainan, kelab atau tempat','搜索球局、俱乐部或场地'],'Loading…':['Memuatkan…','加载中…'],
@@ -709,13 +709,14 @@ function setLang(l){LANG=l;keep('jbpf.lang',l);document.documentElement.lang=l==
 let LQ=0;new MutationObserver(()=>{if(LANG==='en'||LQ)return;LQ=requestAnimationFrame(()=>{LQ=0;applyLang()})}).observe(document.body,{childList:true,subtree:true,characterData:true});
 $('lang').onchange=e=>{track('tab','lang-'+e.target.value);setLang(e.target.value)};
 $('lang').value=LI[LANG]!=null?LANG:'en';
-// "Starting soon": open games in the next 3 hours (busiest first) and how many venues have a court available now
+// "Starting soon": games in the next 3 hours, by start time (full ones too) and how many venues have a court available now
 function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today()))return'';
- const now=Date.now()/1000,L=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.left>0&&g.lv!=='train').sort((a,b)=>b.joined-a.joined).slice(0,4);
+ const now=Date.now()/1000,ALL=G.filter(g=>g.s>now&&g.s<now+3*3600&&g.lv!=='train').sort((a,b)=>a.s-b.s||b.joined-a.joined),L=ALL.slice(0,6);
  if(!L.length)return'';
  const n=new Date(Date.now()+8*3600e3),at=Math.ceil(((n.getUTCHours()*60+n.getUTCMinutes())-G0)/30),day=today();
  const vn=VEN().filter(v=>{const g=grid(v,day);return g&&g.slice(at,at+2).length===2&&g.slice(at,at+2).every(x=>typeof x==='number'&&x>0)}).length;
- return `<div class="soon"><h4>⏱️ Starting soon <small>next 3 hours, busiest first</small></h4>${bell({kind:'soon',target:st.me!=null?String(st.me):'any',label:'Last-minute spots'+(st.me!=null?' near DUPR '+st.me:'')},'Alert me about last-minute spots'+(st.me!=null?' at my level':''),'Last-minute alerts on')}${L.map(g=>`<button class="sg" data-soon="${esc(g.c)}"><span class="tm">${esc(fmtT(g.s))}</span><span class="nm">${esc(g.n)}<small>${g.cl?`<b class="scl" style="--ch:${clubHue(g.cl)}">${esc(g.cl.split(/[@|(（]/)[0].trim())}</b>${g.cl.trim().toLowerCase()===g.v.trim().toLowerCase()?'':' · '+esc(g.v)}`:esc(g.v)}</small></span><span class="jn pill fill f${ftier(g)}"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.joined}/${g.cap}</span></button>`).join('')}
+ return `<div class="soon"><h4>⏱️ Starting soon <small>next 3 hours, by start time</small></h4>${bell({kind:'soon',target:st.me!=null?String(st.me):'any',label:'Last-minute spots'+(st.me!=null?' near DUPR '+st.me:'')},'Alert me about last-minute spots'+(st.me!=null?' at my level':''),'Last-minute alerts on')}${L.map(g=>`<button class="sg" data-soon="${esc(g.c)}"><span class="tm">${esc(fmtT(g.s))}</span><span class="nm">${esc(g.n)}<small>${g.cl?`<b class="scl" style="--ch:${clubHue(g.cl)}">${esc(g.cl.split(/[@|(（]/)[0].trim())}</b>${g.cl.trim().toLowerCase()===g.v.trim().toLowerCase()?'':' · '+esc(g.v)}`:esc(g.v)}</small></span><span class="jn pill fill f${ftier(g)}"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.left===0?'Full':`${g.joined}/${g.cap}`}</span></button>`).join('')}
+ ${ALL.length>L.length?`<a class="cn" href="#games" data-soonall>+ ${ALL.length-L.length} more game${ALL.length-L.length>1?'s':''} in the next 3 hours ›</a>`:''}
  ${vn&&at>=0?`<a class="cn" href="#courts">🎾 ${vn} venue${vn>1?'s':''} with a court available in the next hour ›</a>`:''}</div>`}
 function botCard(){if(!botOn()||load('jbpf.wa.hide',0))return'';
  const q=[['🏓','Games tonight','games tonight'],['🎾','Courts at 8pm','courts 8pm tonight'],['📍','Games near me','near me'],['☰','More options','menu']];
@@ -815,6 +816,7 @@ document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');i
  const mc=e.target.closest('[data-mine]');if(mc){e.preventDefault();st.mine=!st.mine;games();return}
  const gi=e.target.closest('[data-gimg]');if(gi){e.preventDefault();e.stopPropagation();shareImage(gi.dataset.gimg);return}
  const sh=e.target.closest('[data-gshare]');if(sh){e.preventDefault();e.stopPropagation();shareImage(sh.dataset.gshare);return}
+ const sa=e.target.closest('[data-soonall]');if(sa){e.preventDefault();const n=Date.now()/1000;st.day=today();for(const g of G)if(g.s>n&&g.s<n+3*3600)st.slots[g.day+'|'+g.s]=true;games();document.querySelector('.slot.open')?.scrollIntoView({behavior:'smooth',block:'start'});return}
  const so=e.target.closest('[data-soon]');if(so){e.preventDefault();e.stopPropagation();st.day='next';st.lv='any';st.open=so.dataset.soon;{const sg=G.find(g=>g.c===st.open);if(sg)delete st.slots[sg.day+'|'+sg.s]}games();const el=document.querySelector(`[data-open="${CSS.escape(so.dataset.soon)}"]`);if(el)el.scrollIntoView({block:'center'});return}
  if(e.target.closest('[data-wahide]')){keep('jbpf.wa.hide',1);route();return}if(e.target.closest('[data-wa]'))track('share','whatsapp-bot');
  const c=e.target.closest('[data-club],[data-clubclear]');if(c){e.preventDefault();e.stopPropagation();st.club=c.dataset.club||null;if(c.dataset.club)st.day='next';history.replaceState(null,'',st.club?'#club='+encodeURIComponent(st.club):'#games');games();scrollTo(0,0);return}
