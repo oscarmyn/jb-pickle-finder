@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 13:10';
+const VERSION = '2026-12-16 13:30';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -804,6 +804,56 @@ async function count(from, kind) {  // anonymous usage count in the stats table:
   } catch (_) { /* counts must never break replies */ }
 }
 
+/* ---------- livelier replies: a fresh opening line each time ---------- */
+// Gemini writes one short opener that reacts to the question (it may only use facts already in the answer); the facts
+// themselves always come from the rules above. If Gemini is off or slow, a varied built-in opener is used instead.
+const LIVEN_KINDS = new Set(['games', 'courts', 'who', 'events', 'weather', 'compare', 'opinion', 'weekly', 'mine', 'near', 'level', 'player', 'venue']);
+const OLD_INTROS = ['Plenty happening! 🎉 ', 'Lots to choose from 😄 ', 'Busy day for pickleball! 🏓 ', 'Slim pickings, but here you go: ', 'Only a few, so grab a spot quick ⚡ ',
+  'Good news, lots of courts open! ', 'Plenty of choice 👌 ', "Ooh, good matchup! Here's how they stack up 🥊", "Let's compare 👇", "Here's how they compare:",
+  "Here's your week in JB pickleball 🏓", 'This week at a glance 👀', 'Big week coming up! 🔥', 'Here are my top picks 🏓', "If I were you, I'd look at these 👀", 'My picks for you 😄'];
+function openers(kind, now, name) {
+  const h = myt(now).getUTCHours(), dow = myt(now).getUTCDay(), wk = dow === 0 || dow === 6, n = name ? name.split(/\s+/)[0] : '';
+  const tod = h < 11 ? ['Morning! ☀️', 'Rise and dink! 🌅', 'Early bird energy, love it 🐦'] : h < 17 ? ['Afternoon! 🏓', 'Planning ahead, nice 👌', 'Ooh, getting ready for later? 😄'] : h < 21 ? ['Evening session vibes 🌙', 'Prime time for pickleball 🔥', "Let's get you on court tonight 💪"] : ['Night owl mode 🦉', 'Late-night planning, respect 😄', 'Already thinking about the next game? 😆'];
+  const by = {
+    games: ['Here we go 🏓', "Fresh off the courts, here's what's on 👇", 'I had a look around JB for you 👀', 'Good timing, a few nice ones here 😄', 'Your kind of question 😎', ...(wk ? ['Weekend warrior mode activated 💥'] : ['Midweek game? Love the commitment 💪'])],
+    courts: ['Let me check the courts for you 🎾', 'Court hunting, my favourite 😄', "Here's what's still free to book 👇", 'Found some for you 🙌'],
+    who: ['Let me peek at the line-up 👀', "Here's who's in 👇", 'Ooh, curious about the crowd? 😄'],
+    events: ['Tournament mood! 🏆', 'Ready to compete? 🔥', "Here's what's coming up 👇"],
+    weather: ['Let me check the sky for you ☁️', 'Weather check! 🌦️'],
+    compare: ['Ooh, a showdown 🥊', 'Good question, let me weigh them up ⚖️', 'Fun one! Side by side 👇'],
+    opinion: ['Honest take coming up 😄', 'Let me tell you what I see 👀'],
+    weekly: ["Here's the week in a nutshell 🥜", 'Big week in JB pickleball 🔥'],
+  }[kind] || ['Here you go 🏓', 'Got it 👍', 'On it! 😄'];
+  const L = [...by, ...tod]; let o = pick(L);
+  if (n && Math.random() < 0.3) o = pick([`Hey ${n}! `, `${n}, `, `Alright ${n}, `]) + o.charAt(0).toLowerCase() + o.slice(1);
+  return o;
+}
+const OUTROS = { games: ['Tip: reply *who* to see who joined, or *watch* a full game 👀', 'Want ones near your level? Send *dupr 3.0* 😉', 'Say *courts 8pm* if you\'d rather book your own court 🎾', 'Bring a friend, it\'s more fun 😄', 'See you on court! 🏓'],
+  courts: ['Book fast, prime time goes quick ⚡', 'Need players too? Ask *games tonight* 😄', 'Have fun out there! 🎾'], events: ['Need a partner? Tap 🙋 Find a partner on the website 😉', 'Good luck if you sign up! 🍀'] };
+async function aiOpener(question, reply, name) {
+  if (!env('GEMINI_API_KEY')) return null;
+  try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 3500);
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env('GEMINI_MODEL') || 'gemini-flash-lite-latest'}:generateContent`, { method: 'POST', signal: ac.signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: `You write ONE short opening line for a friendly JB (Malaysia) pickleball WhatsApp bot's reply. Max 16 words, at most one emoji, lively and human, like a local friend; a little Manglish is fine.
+Use the person's language (English, Malay or Chinese). React to what they asked or point out ONE thing that stands out in the answer (e.g. something nearly full, a free game, rain). Only use facts that appear in the answer; never invent names, times, numbers or prices.
+${name ? `Their name is ${name.split(/\s+/)[0]}; use it only sometimes.` : ''} Don't start with "Hi" or "Hello". Don't repeat the answer's first line. Output only the line, no quotes.` }] },
+        contents: [{ role: 'user', parts: [{ text: `Question: ${String(question).slice(0, 200)}\n\nAnswer:\n${String(reply).slice(0, 900)}` }] }], generationConfig: { temperature: 1.0, maxOutputTokens: 60 } }) });
+    clearTimeout(to);
+    if (!r.ok) return null;
+    const j = await r.json(); let o = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim().split('\n')[0].replace(/^["'“]|["'”]$/g, '').replace(/\*\*/g, '*');
+    return o && o.length <= 140 ? o : null;
+  } catch (_) { return null; }
+}
+export async function liven(r, question, name, now = Date.now(), useAI = true) {
+  if (!r || !r.reply || !r.q || !LIVEN_KINDS.has(r.q.kind) || r.reply.length < 40) return r && r.reply;
+  let body = r.reply; for (const o of OLD_INTROS) if (body.startsWith(o)) { body = body.slice(o.length).trimStart(); break; }
+  const o = (useAI ? await aiOpener(question, body, name) : null) || openers(r.q.kind, now, name);
+  const out = (OUTROS[r.q.kind] && Math.random() < 0.35 && !/\n(Tip|Want|Try|Reply|Say)\b/.test(body.slice(-160))) ? '\n\n' + pick(OUTROS[r.q.kind]) : '';
+  return `${o}\n\n${body}${out}`;
+}
+
 /* ---------- Telegram: same answers, free, no Meta approval. Secrets: TELEGRAM_TOKEN (from @BotFather), TELEGRAM_SECRET ---------- */
 export function tgHtml(t) {  // WhatsApp-style *bold* and _italic_ to Telegram HTML
   return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -835,7 +885,7 @@ export async function telegram(req) {
       if (r.q.kind === 'watch') { await tgSend(chat, `On Telegram I can't send alerts yet 🙈 Turn them on the website instead: tap 🔔 on a game or a court there.\n${SITE}`); return; }
       if (r.askLocation) { await tgSend(chat, 'Tap *📍 Games near me* below to share your location 👇'); return; }
       if (r.menu && !r.chat) { await tgSend(chat, "Here's what I can do 👇 Tap a button or just type your question."); return; }
-      await tgSend(chat, r.reply);
+      await tgSend(chat, await liven(r, text, m.from?.first_name || ''));
     } catch (e) { console.error(e); await note('tg-error'); await tgSend(chat, `Sorry, I couldn't read the latest games just now. Try again in a minute, or see ${SITE}`); }
   })();
   const ER = globalThis.EdgeRuntime; if (ER && ER.waitUntil) ER.waitUntil(work); else await work;
@@ -848,7 +898,7 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
     let gemini = 'no key', ms = null;
     if (env('GEMINI_API_KEY')) { const t = Date.now(); const out = await askAI('can i volley in the kitchen? one line', await getData(), Date.now()); ms = Date.now() - t; gemini = out ? 'ok: ' + out.slice(0, 120) : AI_ERR || 'no answer'; }
     const wh = env('TELEGRAM_TOKEN') ? (await tg('getWebhookInfo', {}))?.result : null;
-    return new Response(JSON.stringify({ version: VERSION, telegram: env('TELEGRAM_TOKEN') ? (env('TELEGRAM_SECRET') ? 'set up' : 'secret missing') : 'off', tg_hook: wh ? { url: wh.url ? 'set' : 'none', pending: wh.pending_update_count, last_error: wh.last_error_message || null } : null, gemini, ms, model: env('GEMINI_MODEL') || 'gemini-flash-lite-latest' }), { headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ version: VERSION, opener: env('GEMINI_API_KEY') ? await aiOpener('games tonight', '🏓 *3 games with spots* · tonight\n*8pm* Social game 📍 DPZ · RM20 · 22/24 joined', 'Oscar') : null, telegram: env('TELEGRAM_TOKEN') ? (env('TELEGRAM_SECRET') ? 'set up' : 'secret missing') : 'off', tg_hook: wh ? { url: wh.url ? 'set' : 'none', pending: wh.pending_update_count, last_error: wh.last_error_message || null } : null, gemini, ms, model: env('GEMINI_MODEL') || 'gemini-flash-lite-latest' }), { headers: { 'Content-Type': 'application/json' } });
   }
   if (req.method === 'GET' && u.searchParams.get('tgsetup')) {  // one-time: point Telegram at this function (needs TELEGRAM_SECRET)
     if (u.searchParams.get('tgsetup') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_TOKEN')) return new Response('Telegram: secret or token missing or wrong', { status: 403 });
@@ -872,7 +922,7 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
     const contact = (c.value?.contacts || []).find((x) => x.wa_id === m.from || x.user_id === m.from_user_id) || (c.value?.contacts || [])[0] || {};
     // reply to a phone number whenever WhatsApp gives us one (some users with a username still share it); otherwise to their BSUID
     const who = /^\d+$/.test(m.from || '') ? m.from : /^\d+$/.test(contact.wa_id || '') ? contact.wa_id : (m.from_user_id || contact.user_id || m.from);
-    return { ...m, _phone: c.value?.metadata?.phone_number_id, _who: who };
+    return { ...m, _phone: c.value?.metadata?.phone_number_id, _who: who, _name: contact.profile?.name || '' };
   })));
   if (!msgs.length) await note('no-message-in-webhook');
   // Reply in the background and tell Meta "ok" straight away, so a slow answer (Gemini) never makes Meta resend the message
@@ -896,7 +946,7 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
       else if (r.menu) await sendMsg(m._who, { type: 'interactive', interactive: menu() }, m._phone);
       else if (r.askLocation) await sendMsg(m._who, { type: 'interactive', interactive: askLocation() }, m._phone);
       else if (r.q.kind === 'watch') await send(m._who, await watch(m._who, m._phone, r.q.text, await getData()), m._phone);
-      else await send(m._who, r.reply, m._phone);
+      else await send(m._who, await liven(r, text, m._name), m._phone);
     } catch (e) { console.error(e); await note('error'); await send(m._who, `Sorry, I couldn't read the latest games just now. Try again in a minute, or see ${SITE}`, m._phone); }
   } })();
   const ER = globalThis.EdgeRuntime;
