@@ -560,7 +560,7 @@ const I18N={
 '🗺️ Map':['🗺️ Peta','🗺️ 地图'],'☰ List':['☰ Senarai','☰ 列表'],'♥ My clubs':['♥ Kelab saya','♥ 我的俱乐部'],
 'Join on Reclub':['Sertai di Reclub','在 Reclub 报名'],'Share':['Kongsi','分享'],'Courts here':['Gelanggang di sini','这里的场地'],
 '♡ Club':['♡ Kelab','♡ 俱乐部'],'♥ Club':['♥ Kelab','♥ 俱乐部'],'Featured':['Pilihan','推荐'],'See it ›':['Lihat ›','查看 ›'],
-'Find an available court':['Cari gelanggang kosong','找空场'],'Free':['Percuma','免费'],'Indoor':['Dalam','室内'],'Outdoor':['Luar','户外'],
+'Find an available court':['Cari gelanggang kosong','找空场'],'Free':['Percuma','免费'],'▶ Happening now':['▶ Sedang berlangsung','▶ 正在进行'],'Indoor':['Dalam','室内'],'Outdoor':['Luar','户外'],
 'Indoor + outdoor':['Dalam + luar','室内 + 户外'],'Book on AFA':['Tempah di AFA','在 AFA 预订'],'Book on GoodPlay':['Tempah di GoodPlay','在 GoodPlay 预订'],
 'Book on Courtsite':['Tempah di Courtsite','在 Courtsite 预订'],'Directions':['Arah','导航'],'Details and sign up':['Butiran & daftar','详情与报名'],
 'Not rated':['Tiada DUPR','无评分'],'Ladies':['Wanita','女子'],'Men':['Lelaki','男子'],'How long':['Berapa lama','时长'],'Courts needed':['Gelanggang diperlukan','需要场地'],
@@ -717,7 +717,7 @@ function games(){
  if(st.map){drawMap(L);return}
  const me=st.me;
  // Default order: strictly by start time. Games starting at exactly the same time put open games first, then the
- // fuller ones (more likely to go ahead), then full games. Games already under way stay in time order, marked "On now".
+ // fuller ones (more likely to go ahead), then full games. Games already under way stay in time order, marked "Happening now".
  const nowS=Date.now()/1000,begun=g=>g.s<=nowS;
  const S={time:(a,b)=>(a.day<b.day?-1:a.day>b.day?1:0)||a.s-b.s||(a.left===0)-(b.left===0)||b.pct-a.pct,
   joined:(a,b)=>(a.left===0)-(b.left===0)||b.pct-a.pct||a.s-b.s,avgd:(a,b)=>(b.avg??-1)-(a.avg??-1),avga:(a,b)=>(a.avg??99)-(b.avg??99),spots:(a,b)=>b.left-a.left,fee:(a,b)=>(a.ph??999)-(b.ph??999)||a.s-b.s,km:(a,b)=>a.km-b.km,
@@ -740,7 +740,7 @@ function card(g){
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
   <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${isFavC(g.cl)?'<span class="hrt">♥</span> ':''}${esc(g.cl)}</span>${RATE[g.cl]?`<span class="crate">★ ${Number(RATE[g.cl].avg).toFixed(1)}</span>`:''}</div>
-  <div class="pills">${(()=>{const d=g.s-Date.now()/1000;return d<=0?'<span class="pill live">▶ On now</span>':d<=30*60?`<span class="pill soonp">⏱️ Starts in ${Math.max(1,Math.round(d/60))} min</span>`:''})()}${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${fillPill(g)}${(()=>{const v=venueOf(g.v);if(!v||!v.out||v.in)return'';const n=new Date(g.s*1000+8*3600e3),w=wxAt(v.lat,v.lng,g.day,n.getUTCHours()*60+n.getUTCMinutes());return w&&w.lvl>=2?`<span class="pill rain" title="${esc(w.text)} forecast (MET Malaysia)">🌧️ ${esc(w.text.replace('scattered ','').replace('isolated ',''))}</span>`:''})()}${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
+  <div class="pills">${(()=>{const d=g.s-Date.now()/1000;return d<=0?'<span class="pill live">▶ Happening now</span>':d<=30*60?`<span class="pill soonp">⏱️ Starts in ${Math.max(1,Math.round(d/60))} min</span>`:''})()}${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${fillPill(g)}${(()=>{const v=venueOf(g.v);if(!v||!v.out||v.in)return'';const n=new Date(g.s*1000+8*3600e3),w=wxAt(v.lat,v.lng,g.day,n.getUTCHours()*60+n.getUTCMinutes());return w&&w.lvl>=2?`<span class="pill rain" title="${esc(w.text)} forecast (MET Malaysia)">🌧️ ${esc(w.text.replace('scattered ','').replace('isolated ',''))}</span>`:''})()}${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
   <dl class="facts"><dt>When</dt><dd>${esc(dLabel(g.day))}, ${esc(fmtT(g.s))} for ${g.du/60} h</dd><dt>Where</dt><dd>${esc(g.v)} (${g.km} km from JB centre)</dd><dt>Host club</dt><dd>${esc(g.cl)}</dd><dt>Fee</dt><dd>${fee}${g.cu?' (currency as set by host)':''}${g.ph>0?` · ${rm(g.ph)} per hour (${'$'.repeat(g.tier)})`:''}</dd><dt>Players</dt><dd>${g.joined} of ${g.cap} joined${g.wait?`, ${g.wait} on waitlist`:''}${g.req?`, ${g.req} asked to join`:''}</dd></dl>
@@ -849,7 +849,7 @@ function events(){
  const L=T.filter(t=>(est.rg==='all'||t.rg===est.rg)&&!featOf(t)).sort((x,y)=>x.a.localeCompare(y.a));
  $('enote').textContent=L.length+F.length?`${L.length+F.length} tournament${L.length+F.length>1?'s':''} on SportsSync${est.rg==='all'?' in Malaysia':' in '+name}, soonest first.`:'';
  $('elist').innerHTML=F.map(featCard).join('')+(L.length||!F.length?'':'')+(L.length?L.map(t=>`<article class="e">${calBox(t.a)}
-  <div style="flex:1"><div class="pills" style="margin:0 0 6px">${t.live?'<span class="pill live">On now</span>':''}${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
+  <div style="flex:1"><div class="pills" style="margin:0 0 6px">${t.live?'<span class="pill live">▶ Happening now</span>':''}${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
   <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}</div><div class="prize">${esc(t.pz)} <small>prize pool</small></div>${tcats(t.id)}
   <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button>${pfBtn('t:'+t.id,t.n)}</div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
  $('eclub').innerHTML='';
@@ -863,7 +863,7 @@ function comps(){
  const size=c=>!c.ps?'':c.ps[0]===c.ps[1]?(c.ps[0]===1?'Singles':c.ps[0]===2?'Pairs':`${c.ps[0]} per team`):`${c.ps[0]}–${c.ps[1]} per team`;
  $('enote').textContent=L.length?`${L.length} Reclub competition${L.length>1?'s':''}${est.rg==='all'?' in Malaysia':' in '+name}, soonest first.`:'';
  $('elist').innerHTML=L.length?L.map(c=>{const open=c.rd&&now<c.rd&&(!c.rs||now>=c.rs);
-  const reg=c.live?'<span class="pill live">On now</span>':open?`<span class="pill p-go">Registration open · closes ${esc(fmtD(dayKey(c.rd)))}</span>`:'<span class="pill p-no">Registration closed</span>';
+  const reg=c.live?'<span class="pill live">▶ Happening now</span>':open?`<span class="pill p-go">Registration open · closes ${esc(fmtD(dayKey(c.rd)))}</span>`:'<span class="pill p-no">Registration closed</span>';
   return `<article class="e">${calBox(c.day)}<div style="flex:1">
   <div class="pills" style="margin:0 0 6px">${reg}</div>
   <h3>${esc(c.n)}</h3><div class="sub" style="white-space:normal">${esc(fmtT(c.s))} · ${esc(c.v)}${c.loc?' · '+esc(c.loc):''}</div>
