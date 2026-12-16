@@ -237,6 +237,9 @@ button{cursor:pointer}
 .live{background:var(--no);color:#fff}
 </style>
 <style>
+.pwrap{background:var(--card);border:1px solid var(--line);border-radius:14px}.pwrap .prow{border:0;background:none}.pname{color:inherit;text-decoration:none}.pname:hover b{text-decoration:underline}
+.pgames{border:0;background:none;padding:0;font:inherit;color:var(--courtink);font-weight:600;cursor:pointer}
+.pglist{list-style:none;margin:0;padding:0 14px 10px 58px}.pglist li{padding:7px 0;border-top:1px solid var(--line);font-size:14px}.pglist a{color:inherit;text-decoration:none}.pglist small{display:block;color:var(--mute)}
 .prow{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;text-decoration:none}
 .rank{font:800 15px Archivo,sans-serif;color:var(--mute);text-align:center}
 .prow b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -286,7 +289,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <p>Weather: forecasts from MET Malaysia via data.gov.my (CC BY 4.0).</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
  <p id="wafoot"></p>
- <p><a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
+ <p><a href="start.html">🌱 New to pickleball? Start here</a> · <a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
 </footer>
 
 <nav class="tabs" aria-label="Sections">
@@ -606,7 +609,7 @@ const rm=v=>'RM'+(Math.round(v*10)/10).toString();
 function prep(){
  const now=Date.now()/1000;
  G=D.meets.filter(m=>m.s+m.du*60>now).map(m=>{
-  const ps=(m.p?m.p.split('~'):[]).map(s=>{let [n,st,d,h]=s.split('|');if(/^undefined\b/.test(n||''))n='Guest';n=(n||'Player').replace(/ \(\+1 of \?\)$/,'');return {n,st:+st,d:d===''||d==null?null:+d,h:h==='h'}});
+  const ps=(m.p?m.p.split('~'):[]).map(s=>{let [n,st,d,h]=s.split('|');if(/^undefined\b/.test(n||''))n='Guest';n=(n||'Player').replace(/ \(\+1 of \?\)$/,'');const u=s.split('|')[4];return {n,st:+st,d:d===''||d==null?null:+d,h:h==='h',u:u?u.toLowerCase():null}});
   const joined=ps.filter(p=>p.st===1), rated=joined.filter(p=>p.d!=null).map(p=>p.d).sort((a,b)=>a-b);
   const avg=rated.length?rated.reduce((a,b)=>a+b,0)/rated.length:null;
   m={...m,cu:undefined}; // all listed games are in Malaysia; Reclub shows their fees in RM
@@ -872,7 +875,7 @@ function comps(){
 }
 
 /* ---------- players ---------- */
-const pst={type:'d',q:'',f:'all',rg:'all',n:100};
+const pst={type:'d',q:'',f:'all',rg:'all',n:100,open:null};
 const RNAME={jhr:'Johor',sg:'Singapore',kl:'KL & Selangor',pg:'Penang',pr:'Perak',ml:'Melaka',ns:'Negeri Sembilan',ph:'Pahang',kd:'Kedah',kt:'Kelantan',pl:'Perlis',tr:'Terengganu',sb:'Sabah',sw:'Sarawak',lb:'Labuan',vn:'Vietnam',id:'Indonesia',th:'Thailand',phl:'Philippines'};
 // Reclub doesn't record a home region, only the regional communities a player has joined (often several),
 // so each chip means "has joined that community", and a player can appear under more than one.
@@ -894,12 +897,15 @@ function players(){
  const L=ranked.map((p,i)=>[p[col]!=null?i+1:'',p]).filter(([,p])=>!q||p[0].toLowerCase().includes(q));
  const rN=ranked.filter(p=>p[col]!=null).length,nN=ranked.length-rN;
  $('pnote').textContent=`Johor players: ${rN} with a ${pst.type==='d'?'doubles':'singles'} DUPR`+(nN?`, ${nN} not rated playing in JB this week`:'')+(q?` · ${L.length} match "${pst.q.trim()}"`:'');
- $('plist').innerHTML=L.slice(0,pst.n).map(([i,p])=>`<a class="prow" href="https://reclub.co/players/@${encodeURIComponent(p[1])}" target="_blank" rel="noopener">
-  <span class="rank">${i}</span><span style="min-width:0"><b>${esc(p[0])}</b><span class="sub">${p[6]?`${p[6]} game${p[6]>1?'s':''} in JB this week`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
-  <span class="rate">${p[col]!=null?p[col].toFixed(3):'NR'}<small>${p[col]==null?'not rated':pst.type==='d'?(p[3]!=null?'singles '+p[3].toFixed(2):''):(p[2]!=null?'doubles '+p[2].toFixed(2):'')}</small></span></a>`).join('')
+ const gamesOf=u=>G.filter(g=>g.ps.some(x=>x.u===String(u).toLowerCase()&&x.st!==0)).sort((a,b)=>a.s-b.s);
+ $('plist').innerHTML=L.slice(0,pst.n).map(([i,p])=>{const op=pst.open===p[1],gs=op?gamesOf(p[1]):[];return `<div class="pwrap${op?' open':''}"><div class="prow">
+  <span class="rank">${i}</span><span style="min-width:0"><a class="pname" href="https://reclub.co/players/@${encodeURIComponent(p[1])}" target="_blank" rel="noopener"><b>${esc(p[0])}</b></a><span class="sub">${p[6]?`<button class="pgames" data-pg="${esc(p[1])}" aria-expanded="${op}">${p[6]} game${p[6]>1?'s':''} in JB this week ${op?'▴':'▾'}</button>`:'No games this week'}${p[rel]!=null?` · reliability ${Math.round(p[rel])}%`:''}</span></span>
+  <span class="rate">${p[col]!=null?p[col].toFixed(3):'NR'}<small>${p[col]==null?'not rated':pst.type==='d'?(p[3]!=null?'singles '+p[3].toFixed(2):''):(p[2]!=null?'doubles '+p[2].toFixed(2):'')}</small></span></div>
+  ${op?`<ul class="pglist">${gs.length?gs.map(g=>{const me=g.ps.find(x=>x.u===String(p[1]).toLowerCase());return `<li><a href="https://reclub.co/m/${esc(g.c)}" target="_blank" rel="noopener"><b>${esc(dLabel(g.day).replace(/, \d+ \w+$/,''))} ${esc(fmtT(g.s))}</b> ${esc(g.n.replace(/\s+/g,' ').trim().slice(0,60))}</a><small>${esc(g.v)} · ${g.joined}/${g.cap} joined${me&&me.st===2?' · ⏳ on waitlist':me&&me.st===4?' · 🙋 asked to join':''}</small></li>`}).join(''):'<li><small>Their games may have just started or finished.</small></li>'}</ul>`:''}</div>`}).join('')
   +(L.length>pst.n?`<button class="btn alt more" id="pmore">Show more (${L.length-pst.n} left)</button>`:'')
   +(!L.length?'<p class="empty">No players match.</p>':'');
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(!b)return;e.preventDefault();pst.open=pst.open===b.dataset.pg?null:b.dataset.pg;players()});
 const fil=(p,k,col,rel)=>k==='all'||(k==='rel'?(p[rel]??0)>=60:k==='week'?p[6]>0:p[col]==null);
 
 /* ---------- views ---------- */

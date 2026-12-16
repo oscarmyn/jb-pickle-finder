@@ -25,6 +25,7 @@ while :; do
   FIRST=""
   scripts/publish.sh || echo "publish failed"
   python notify.py   # sends any alerts that are now true (skips if alerts aren't set up)
+  python scripts/weekly_post.py   # Monday 9am: weekly summary to the Telegram channel (once a week)
   echo "update ($KIND) took $(( $(date +%s) - START ))s"
   NEXT=$(( ( $(date +%s) / 300 + 1 ) * 300 + 60 ))   # 1 minute past the next 5-minute mark
   if [ $(( (NEXT / 300) % 3 )) -eq 0 ]; then KIND=normal; else KIND=quick; fi   # :00, :15, :30, :45 are normal updates

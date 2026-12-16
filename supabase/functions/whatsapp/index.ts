@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 13:30';
+const VERSION = '2026-12-16 14:00';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -671,7 +671,7 @@ export function faq(text) {
   if (/\bdupr\b/.test(t) && /how|what|work|mean|calculat|improve|get|naik/.test(t)) return "DUPR is pickleball's rating, from 2.0 (new) to 8.0 (pro) 📈 It's worked out from your match results: who you played, and by how much you won or lost. Beating stronger players lifts it most.\n\nRough JB guide: *below 2.5* newer, *2.5–3.2* intermediate, *3.2+* competitive. Many Reclub games now record scores to DUPR, so just keep playing! 😄";
   if (/scor/.test(t)) return "Doubles scoring in a nutshell 🧮\n• Call 3 numbers: *your score, their score, server 1 or 2* (game starts at 0-0-2)\n• Only the serving team scores\n• Games to *11, win by 2*\n\nLots of social games in JB use rally scoring instead (every rally scores); just ask the host 😉";
   if (/serv/.test(t) && /how|rule|can|legal|underhand/.test(t)) return "Serving basics 🎾\n• *Underhand*, contact below your waist\n• Hit diagonally cross-court, past the kitchen line\n• One foot behind the baseline\n• Drop serve (let it bounce first) is legal too\n\nAnd remember the *two-bounce rule*: the return and the 3rd shot must both bounce before anyone volleys.";
-  if (/improve|get better|better at|level up|naik level|tips|how to win|practi[cs]e|drills?\b|tingkatkan|进步|提高/.test(t) || /进步|提高/.test(text)) return "Love that you want to level up! 💪 What works for most players in JB:\n\n1️⃣ *Master the dink and the third-shot drop*: soft game wins more points than power at 2.5–3.5\n2️⃣ *Get to the kitchen line* after the return, and stay there together with your partner\n3️⃣ *Keep the ball low and in*: fewer unforced errors beats fancy shots\n4️⃣ *Drill 15 minutes before games*: dinks cross-court, drops, resets\n5️⃣ *Play people slightly better than you*: try games where the average DUPR is ~0.3 above yours\n6️⃣ *A lesson or clinic* now and then fixes habits fast\n\nWant games to practise in? Try *training sessions this week* or *games at my level dupr 3.0* 🏓";
+  if (/improve|get better|better at|level up|naik level|tips|how to win|practi[cs]e|drills?\b|tingkatkan|进步|提高/.test(t) || /进步|提高/.test(text)) return "Love that you want to level up! 💪 What works for most players in JB:\n\n1️⃣ *Master the dink and the third-shot drop*: soft game wins more points than power at 2.5–3.5\n2️⃣ *Get to the kitchen line* after the return, and stay there together with your partner\n3️⃣ *Keep the ball low and in*: fewer unforced errors beats fancy shots\n4️⃣ *Drill 15 minutes before games*: dinks cross-court, drops, resets\n5️⃣ *Play people slightly better than you*: try games where the average DUPR is ~0.3 above yours\n6️⃣ *A lesson or clinic* now and then fixes habits fast\n\nWant games to practise in? Try *training sessions this week* or *games at my level dupr 3.0* 🏓\n\nNew to the game? Start here: " + SITE + "/start.html";
   if (/dink/.test(t)) return "Dinking = soft shots that land in the opponent's kitchen 🥒 Tips: bend your knees, paddle out in front, lift gently from the shoulder (no wrist flick), and aim low over the net. Patience wins dink rallies! 😄";
   if (/paddle/.test(t)) return "For starting out, a mid-weight (7.6–8.2 oz) polymer-core paddle with a 16mm core is forgiving and comfy 👌 Many JB players start with something around RM150–400. Try friends' paddles at a social game before buying!";
   return null;
@@ -860,7 +860,7 @@ export function tgHtml(t) {  // WhatsApp-style *bold* and _italic_ to Telegram H
     .replace(/(^|[\s(>])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/gm, '$1<b>$2</b>').replace(/(^|[\s(>])_([^_\n]+)_(?=[\s).,!?:;]|$)/gm, '$1<i>$2</i>');
 }
 const TG_KB = { keyboard: [[{ text: 'Games tonight' }, { text: 'Courts tonight' }], [{ text: 'Games tomorrow' }, { text: 'Courts tomorrow' }],
-  [{ text: 'Beginner games' }, { text: 'Tournaments' }], [{ text: 'Weekly summary' }, { text: '📍 Games near me', request_location: true }]], resize_keyboard: true, is_persistent: true };
+  [{ text: 'Beginner games' }, { text: 'Tournaments' }], [{ text: 'Weekly summary' }, { text: '🔔 My alerts' }], [{ text: '📍 Games near me', request_location: true }]], resize_keyboard: true, is_persistent: true };
 async function tg(method, body) {
   if (!env('TELEGRAM_TOKEN')) return null;
   const r = await fetch(`https://api.telegram.org/bot${env('TELEGRAM_TOKEN')}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -868,6 +868,47 @@ async function tg(method, body) {
   return r.ok ? r.json() : null;
 }
 const tgSend = (chat, text, kb = TG_KB) => tg('sendMessage', { chat_id: chat, text: tgHtml(text).slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: kb });
+// Telegram alerts (tg_subs, supabase/telegram.sql); the updater (notify.py) sends them. No 24-hour limit on Telegram.
+export async function tgAlerts(chat, text, D, now = Date.now()) {
+  const t = normalise(text).toLowerCase().replace(/^\/\w+(@\w+)?\s*/, (m) => m.replace('/', '') + ' ').trim();
+  const list = async () => (await sb('GET', `tg_subs?chat=eq.${chat}&select=id,kind,target,label&order=id`)) || [];
+  const add = async (kind, target, label) => { const L = await list(); if (L.some((x) => x.kind === kind && x.target === target)) return 'dup'; if (L.length >= 15) return 'max';
+    await sb('POST', 'tg_subs', { chat, kind, target, label }); return 'ok'; };
+  const ICON = { game: '👀', club: '🆕', remind: '⏰' };
+  try {
+    if (/^(stop|cancel|clear|remove)( all)? (alerts?|watching|reminders?|notifications?)\b|^stop$|^unwatch\b/.test(t)) { await sb('DELETE', `tg_subs?chat=eq.${chat}`); return 'Done, all your alerts are off 👍 Turn them on again any time.'; }
+    if (/^(my )?alerts?\b|^\/?alerts\b|^my (watches|reminders)\b|🔔/.test(t) || /^🔔/.test(text)) {
+      const L = await list();
+      return (L.length ? `🔔 *Your alerts*\n${L.map((x) => `${ICON[x.kind]} ${x.label}`).join('\n')}\n\n` : "You don't have any alerts yet.\n\n") +
+        "Turn on more:\n👀 *watch 91HUEC*: message me when a spot opens in a full game (the 6-letter code from its reclub.co/m/ link)\n🆕 *follow Kitchen Nightmares*: new games from a club\n⏰ *remind me oscarmyn*: 1 hour before every game your Reclub username joins\n\n*stop alerts* turns them all off.";
+    }
+    const code = (text.match(/reclub\.co\/m\/([A-Za-z0-9]{6})/) || [])[1] || (/\b(watch|notify|alert|tell me)\b/.test(t) ? ((text.match(/\b([A-Za-z0-9]{6})\b/g) || []).find((c) => (D.meets || []).some((m) => m.c.toUpperCase() === c.toUpperCase())) || '') : '');
+    if (/\b(watch|notify|alert|tell me)\b/.test(t) && code) {
+      const m = D.meets.find((x) => x.c.toUpperCase() === code.toUpperCase()), j = playersOf(m).filter((p) => p.st === 1).length;
+      if (m.s < now / 1000) return 'That game has already started 😅';
+      if (j < m.cap) return `Good news: it has ${m.cap - j} spot${m.cap - j > 1 ? 's' : ''} right now! Join: reclub.co/m/${m.c}`;
+      const label = `${fmtDay(dayKey(m.s * 1000)).slice(0, 3)} ${fmtMin(minOf(m.s))} ${m.n.replace(/\s+/g, ' ').trim().slice(0, 40)}`;
+      const r = await add('game', m.c, label);
+      return r === 'dup' ? "Already watching that one 👀 I'll tell you the moment a spot opens." : r === 'max' ? 'You have 15 alerts already. Send *stop alerts* to clear them.' : `👀 Watching *${label}* (${j}/${m.cap}). I'll message you here the moment a spot opens!`;
+    }
+    const fm = t.match(/^(follow|subscribe|alerts? for|new games (from|by)|notify me (about|of)? ?(new games (from|by))?)\s+(.{2,60})$/);
+    if (fm) {
+      const up = (D.meets || []).filter((m) => m.s > now / 1000), names = [...new Set(up.map((m) => m.cl).filter(Boolean))];
+      const hit = matchPlace({ words: words(fm[fm.length - 1]), text: fm[fm.length - 1] }, names), club = hit && [...hit][0];
+      if (!club) return "I couldn't find that club in this week's games 🤔 Try the name as it shows on Reclub, e.g. *follow Kitchen Nightmares*.";
+      const short = club.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i, '').trim(), r = await add('club', club, short);
+      return r === 'dup' ? `You're already following *${short}* 👍` : r === 'max' ? 'You have 15 alerts already. Send *stop alerts* to clear them.' : `🆕 Following *${short}*! I'll message you whenever they post a new game.`;
+    }
+    const rm = t.match(/^remind(?: me)?(?: for| of)?\s*@?([a-z0-9_.\-]{2,40})?$/);
+    if (rm) {
+      const un = (rm[1] && rm[1] !== 'me' ? rm[1] : '') ; if (!un) return "Sure! What's your Reclub username? It's the part after reclub.co/players/@ on your profile. Reply like *remind me oscarmyn*.";
+      const known = (D.meets || []).some((m) => (m.p || '').toLowerCase().includes('|' + un.toLowerCase()));
+      const r = await add('remind', un.toLowerCase(), `Reminders for @${un}`);
+      return r === 'dup' ? `Reminders for @${un} are already on ⏰` : r === 'max' ? 'You have 15 alerts already. Send *stop alerts* to clear them.' : `⏰ Done! I'll remind you 1 hour before every game @${un} joins.${known ? '' : "\n\n(I don't see that username in this week's JB games yet, so double-check the spelling.)"}`;
+    }
+  } catch (e) { console.error(e); return "Alerts aren't switched on yet 🙈 Meanwhile the website can alert you: " + SITE; }
+  return null;
+}
 export async function telegram(req) {
   if (req.headers.get('x-telegram-bot-api-secret-token') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_SECRET')) return new Response('no', { status: 401 });
   let u; try { u = await req.json(); } catch { return new Response('ok'); }
@@ -878,11 +919,12 @@ export async function telegram(req) {
       await note('tg-received');
       if (m.location) { await tgSend(chat, answerNear(+m.location.latitude, +m.location.longitude, await getData())); await count(who, 'near'); return; }
       let text = m.text; if (!text) { await tgSend(chat, 'Send me a question like *games tonight* or *courts 8pm tomorrow*, or tap a button below.'); return; }
-      if (/^\/(start|help|menu)\b/.test(text)) { await tgSend(chat, "🏓 Hi! I'm the *JB Pickle Finder* bot. Ask me anything about pickleball in JB: *games tonight*, *courts 8pm tomorrow*, *who's playing DPZ*, *compare Tonton and KN*, *beginner games Saturday*, *will it rain tonight?* Or tap a button below 👇"); await count(who, 'help'); return; }
+      if (/^\/(start|help|menu)\b/.test(text)) { await tgSend(chat, "🏓 Hi! I'm the *JB Pickle Finder* bot. Ask me anything about pickleball in JB: *games tonight*, *courts 8pm tomorrow*, *who's playing DPZ*, *compare Tonton and KN*, *beginner games Saturday*, *will it rain tonight?* Or tap a button below 👇\n\n🔔 I can also message you when a full game opens up, when a club posts new games, or 1 hour before your games. Tap *🔔 My alerts* to see how."); await count(who, 'help'); return; }
+      const al = await tgAlerts(chat, text, await getData()); if (al) { await tgSend(chat, al); await count(who, 'tg-alert'); return; }
       text = text.replace(/^\/\w+(@\w+)?\s*/, '') || text;
       const r = await answer(text, await getData(), Date.now(), await getCtx(who));
       await count(who, r.q.kind); await setCtx(who, contextOf(r.q));
-      if (r.q.kind === 'watch') { await tgSend(chat, `On Telegram I can't send alerts yet 🙈 Turn them on the website instead: tap 🔔 on a game or a court there.\n${SITE}`); return; }
+      if (r.q.kind === 'watch') { await tgSend(chat, await tgAlerts(chat, 'alerts', await getData())); return; }
       if (r.askLocation) { await tgSend(chat, 'Tap *📍 Games near me* below to share your location 👇'); return; }
       if (r.menu && !r.chat) { await tgSend(chat, "Here's what I can do 👇 Tap a button or just type your question."); return; }
       await tgSend(chat, await liven(r, text, m.from?.first_name || ''));
@@ -904,7 +946,7 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
     if (u.searchParams.get('tgsetup') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_TOKEN')) return new Response('Telegram: secret or token missing or wrong', { status: 403 });
     const fn = u.pathname.split('/').filter(Boolean).pop() || 'swift-task';  // inside Supabase the path is just /<function name>
     const a = await tg('setWebhook', { url: `${(env('SUPABASE_URL') || 'https://nfamgmuuijfgynttiydz.supabase.co').replace(/\/$/, '')}/functions/v1/${fn}`, secret_token: env('TELEGRAM_SECRET'), allowed_updates: ['message', 'edited_message'], drop_pending_updates: true });
-    const b = await tg('setMyCommands', { commands: [{ command: 'start', description: 'What I can do' }, { command: 'menu', description: 'Quick buttons' }] });
+    const b = await tg('setMyCommands', { commands: [{ command: 'start', description: 'What I can do' }, { command: 'alerts', description: 'Your alerts and how to add them' }, { command: 'menu', description: 'Quick buttons' }] });
     const me = await tg('getMe', {});
     return new Response(a && a.ok ? `Telegram bot @${me?.result?.username} is connected ✅ Open t.me/${me?.result?.username} and say hi.` : 'Telegram setWebhook failed', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }

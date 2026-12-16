@@ -15,6 +15,7 @@ import urllib.request, urllib.error, urllib.parse
 URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
 KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
 VAPID = os.environ.get('VAPID_PRIVATE_KEY', '')
+TG_TOKEN = os.environ.get('TELEGRAM_TOKEN', '')  # Telegram bot token, for Telegram alerts
 WA_TOKEN = os.environ.get('WA_TOKEN', '')  # WhatsApp bot token, for 'watch' messages
 SITE = 'https://oscarmyn.github.io/jb-pickle-finder/'
 MYT = dt.timezone(dt.timedelta(hours=8))
@@ -101,6 +102,76 @@ def whatsapp_watches(data, now):
             print('whatsapp watch send failed', e.code, e.read()[:200])
         api('DELETE', f"wa_watches?id=eq.{w['id']}")
     return f'{len(rows)} waiting, {sent} sent, {dropped} ended'
+
+
+def tg_send(chat, html):
+    req = urllib.request.Request(f'https://api.telegram.org/bot{TG_TOKEN}/sendMessage', method='POST',
+                                 data=json.dumps({'chat_id': chat, 'text': html[:4000], 'parse_mode': 'HTML', 'disable_web_page_preview': True}).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    try:
+        urllib.request.urlopen(req, timeout=30).read()
+        return True
+    except urllib.error.HTTPError as e:
+        body = e.read()[:200]
+        print('telegram send failed', e.code, body)
+        return 'blocked' if e.code == 403 else False
+
+
+def telegram_alerts(data, now, new_by_club):
+    """Telegram alerts (tg_subs): a spot opens in a full game, new games from a followed club, and a reminder
+    1 hour before each game a Reclub username joined. Telegram has no 24-hour limit, so these stay on until stopped."""
+    if not (URL and KEY and TG_TOKEN):
+        return 'not set up'
+    try:
+        rows = api('GET', 'tg_subs?select=*&limit=5000') or []
+    except Exception as e:
+        return 'table missing' if '404' in str(e) or '42P01' in str(e) else 'error'
+    esc = lambda t: str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    games = {m['c']: m for m in data.get('meets', [])}
+    rem_path = os.path.join('state', 'tg_reminded.json')
+    try:
+        reminded = json.load(open(rem_path))
+    except Exception:
+        reminded = {}
+    joined_of = lambda g: sum(1 for p in (g.get('p') or '').split('~') if p.split('|')[1:2] == ['1'])
+    when_of = lambda g: dt.datetime.fromtimestamp(g['s'], MYT)
+    sent = 0
+    for w in rows:
+        res, done = None, False
+        if w['kind'] == 'game':
+            g = games.get(w['target'])
+            if not g or g['s'] <= now:
+                done = True
+            elif joined_of(g) < g['cap']:
+                j, wh = joined_of(g), when_of(g)
+                res = tg_send(w['chat'], f"🎉 <b>A spot opened!</b>\n{esc(g['n'].strip()[:70])}\n{wh:%a %-d %b}, {hm(wh.hour * 60 + wh.minute)} · {esc(g['v'])}\n"
+                                         f"{j}/{g['cap']} joined. Grab it quick: reclub.co/m/{g['c']}")
+                done = True
+        elif w['kind'] == 'club':
+            new = sorted(new_by_club.get(w['target'], []), key=lambda m: m['s'])[:3]
+            if new:
+                lines = [f"• {when_of(g):%a %-d %b}, {hm(when_of(g).hour * 60 + when_of(g).minute)}: {esc(g['n'].strip()[:55])}\n  reclub.co/m/{g['c']}" for g in new]
+                res = tg_send(w['chat'], f"🆕 <b>New from {esc(w['target'])}</b>\n" + '\n'.join(lines))
+        elif w['kind'] == 'remind':
+            u = w['target'].lower()
+            done_codes = set(reminded.get(str(w['id']), []))
+            for g in data.get('meets', []):
+                if g['c'] in done_codes or not (now + 40 * 60 <= g['s'] <= now + 75 * 60):
+                    continue
+                me = next((p.split('|') for p in (g.get('p') or '').split('~') if p and (p.split('|') + [''] * 5)[4].lower() == u), None)
+                if not me or me[1] != '1':
+                    continue
+                wh = when_of(g)
+                res = tg_send(w['chat'], f"⏰ <b>Game in about an hour!</b>\n{esc(g['n'].strip()[:70])}\n{hm(wh.hour * 60 + wh.minute)} at {esc(g['v'])} · {joined_of(g)}/{g['cap']} joined\n"
+                                         f"reclub.co/m/{g['c']}\nHave a great game 🏓")
+                reminded.setdefault(str(w['id']), []).append(g['c'])
+        if res is True:
+            sent += 1
+        if done or res == 'blocked':  # one-off alert sent / game gone, or the person blocked the bot
+            api('DELETE', f"tg_subs?id=eq.{w['id']}")
+    live = {str(w['id']) for w in rows}
+    json.dump({k: v[-20:] for k, v in reminded.items() if k in live}, open(rem_path, 'w'))
+    return f'{len(rows)} on, {sent} sent'
 
 
 def verify_reviews(now):
@@ -245,14 +316,15 @@ def main():
                        'url': v.get('book') or SITE, 'tag': f"c-{v['id']}-{day}-{w['start_min']}"}
         if msg:
             push(w, msg)
+    tg = telegram_alerts(data, now, new_by_club)
     json.dump({c: [m['c'] for m in ms] for c, ms in by_club.items()}, open(seen_path, 'w'))
     live_ids = {str(w['id']) for w in watches if w['kind'] == 'soon'}
     json.dump({k: v for k, v in soon_sent.items() if k in live_ids}, open(soon_path, 'w'))
     wa = whatsapp_watches(data, now)
     rv = verify_reviews(now)
     sent, dead = counts['sent'], counts['dead']
-    status(ok=True, waiting=len(watches) - gone, sent=sent, expired=gone, phones_gone=dead, whatsapp=wa, reviews=rv)
-    print(f'alerts: {len(watches)} waiting, {sent} sent, {gone} expired, {dead} phones gone; whatsapp: {wa}; reviews: {rv}')
+    status(ok=True, waiting=len(watches) - gone, sent=sent, expired=gone, phones_gone=dead, whatsapp=wa, reviews=rv, telegram=tg)
+    print(f'alerts: {len(watches)} waiting, {sent} sent, {gone} expired, {dead} phones gone; whatsapp: {wa}; telegram: {tg}; reviews: {rv}')
 
 
 if __name__ == '__main__':

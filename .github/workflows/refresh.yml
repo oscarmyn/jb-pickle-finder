@@ -74,4 +74,5 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           WA_TOKEN: ${{ secrets.WA_TOKEN }}   # WhatsApp bot token, for 'a spot opened' messages
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}   # Telegram bot token, for Telegram alerts and the weekly channel post
         run: scripts/loop.sh
