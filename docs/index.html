@@ -469,7 +469,7 @@ $('pfF').onsubmit=async e=>{e.preventDefault();const dv=parseFloat($('pfD').valu
  try{const r=await rpc('partner_add',{p_comp:PFK,p_event:$('pfE').value,p_name:$('pfN').value,p_username:$('pfU').value,p_dupr:isNaN(dv)?null:dv,p_note:$('pfO').value,p_contact:$('pfC').value});
   if(!r||!r.id)throw 0;const m=PFT();m[r.id]=r.token;keep('jbpf.pf',m);keep('jbpf.name',$('pfN').value);if($('pfU').value)keep('jbpf.un',$('pfU').value.replace(/^.*@/,''));
   delete PF[PFK];await rpc('partner_list',{p_comps:[PFK]}).then(L=>{PF[PFK]=L||[]});pfList(PFK);route();$('pfM').textContent='Posted! 🙌 You can remove it here any time from this phone.';$('pfO').value='';track('tab','partner-post')}
- catch(_){$('pfM').textContent='Could not post just now, please try again.'}};
+ catch(err){$('pfM').textContent=/PGRST202|partner_add/.test(String(err&&err.message))?'The partner finder is still being switched on. Please try again in a little while.':'Could not post just now, please try again.'}};
 // Tournament results and photos (shown once approved)
 let RES=null;
 function resultsBox(){if(!SB_KEY)return'';if(RES===null){RES=[];rpc('results_list',{days:60}).then(L=>{RES=L||[];if(view()==='events')events()}).catch(()=>{})}
@@ -810,7 +810,7 @@ function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComp
 const featCard=t=>`<article class="e feat">${calBox(t.a)}
   <div style="flex:1"><div class="pills" style="margin:0 0 6px"><span class="pill feat">★ Featured</span><span class="pill p-go">${soon(t.a)}</span>${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}<span class="tag-ad">Sponsored</span></div>
   <h3>${esc(t.n)}</h3>${t.f.tagline?`<div class="sub" style="white-space:normal;color:var(--ink)">${esc(t.f.tagline)}</div>`:''}<div class="sub" style="white-space:normal">${esc(t.v)}</div>${t.pz?`<div class="prize">${esc(t.pz)} <small>prize pool</small></div>`:''}
-  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button></div></div></article>`;
+  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button>${pfBtn('t:'+t.id,t.n)}</div></div></article>`;
 function events(){
  for(const b of $('etype').children)b.setAttribute('aria-pressed',b.dataset.v===est.type);
  if(est.type==='c')return comps();
