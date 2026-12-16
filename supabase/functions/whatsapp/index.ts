@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 12:00';
+const VERSION = '2026-12-16 12:15';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -659,6 +659,7 @@ export function faq(text) {
   if (/\bdupr\b/.test(t) && /how|what|work|mean|calculat|improve|get|naik/.test(t)) return "DUPR is pickleball's rating, from 2.0 (new) to 8.0 (pro) 📈 It's worked out from your match results: who you played, and by how much you won or lost. Beating stronger players lifts it most.\n\nRough JB guide: *below 2.5* newer, *2.5–3.2* intermediate, *3.2+* competitive. Many Reclub games now record scores to DUPR, so just keep playing! 😄";
   if (/scor/.test(t)) return "Doubles scoring in a nutshell 🧮\n• Call 3 numbers: *your score, their score, server 1 or 2* (game starts at 0-0-2)\n• Only the serving team scores\n• Games to *11, win by 2*\n\nLots of social games in JB use rally scoring instead (every rally scores); just ask the host 😉";
   if (/serv/.test(t) && /how|rule|can|legal|underhand/.test(t)) return "Serving basics 🎾\n• *Underhand*, contact below your waist\n• Hit diagonally cross-court, past the kitchen line\n• One foot behind the baseline\n• Drop serve (let it bounce first) is legal too\n\nAnd remember the *two-bounce rule*: the return and the 3rd shot must both bounce before anyone volleys.";
+  if (/improve|get better|better at|level up|naik level|tips|how to win|practi[cs]e|drills?\b|tingkatkan|进步|提高/.test(t) || /进步|提高/.test(text)) return "Love that you want to level up! 💪 What works for most players in JB:\n\n1️⃣ *Master the dink and the third-shot drop*: soft game wins more points than power at 2.5–3.5\n2️⃣ *Get to the kitchen line* after the return, and stay there together with your partner\n3️⃣ *Keep the ball low and in*: fewer unforced errors beats fancy shots\n4️⃣ *Drill 15 minutes before games*: dinks cross-court, drops, resets\n5️⃣ *Play people slightly better than you*: try games where the average DUPR is ~0.3 above yours\n6️⃣ *A lesson or clinic* now and then fixes habits fast\n\nWant games to practise in? Try *training sessions this week* or *games at my level dupr 3.0* 🏓";
   if (/dink/.test(t)) return "Dinking = soft shots that land in the opponent's kitchen 🥒 Tips: bend your knees, paddle out in front, lift gently from the shoulder (no wrist flick), and aim low over the net. Patience wins dink rallies! 😄";
   if (/paddle/.test(t)) return "For starting out, a mid-weight (7.6–8.2 oz) polymer-core paddle with a 16mm core is forgiving and comfy 👌 Many JB players start with something around RM150–400. Try friends' paddles at a social game before buying!";
   return null;
@@ -673,7 +674,7 @@ export async function askAI(text, D, now = Date.now()) {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM + '\n\nDATA:\n' + aiDigest(D, now) }] },
         contents: [{ role: 'user', parts: [{ text: String(text).slice(0, 500) }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 400, thinkingConfig: { thinkingBudget: 0 } } }) });
+        generationConfig: { temperature: 0.7, maxOutputTokens: 500 } }) });
     clearTimeout(to);
     if (!r.ok) { AI_ERR = `error ${r.status}: ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`; console.error('gemini', AI_ERR); return null; }
     const j = await r.json(), out = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
