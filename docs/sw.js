@@ -1,4 +1,4 @@
-// Pickle Finder background script: shows alerts, and keeps the app opening when offline.
+// Pickle Kaki background script: shows alerts, and keeps the app opening when offline.
 // Pages and data always come from the network first, so nobody sees stale games; the saved copy is only for offline.
 const CACHE = 'jbpf-v1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'];
@@ -19,8 +19,8 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => {
   let m = {};
-  try { m = e.data.json(); } catch { m = {title: 'Pickle Finder', body: e.data && e.data.text()}; }
-  e.waitUntil(self.registration.showNotification(m.title || 'Pickle Finder', {
+  try { m = e.data.json(); } catch { m = {title: 'Pickle Kaki', body: e.data && e.data.text()}; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Pickle Kaki', {
     body: m.body || '', tag: m.tag, data: {url: m.url || './'},
     icon: 'icons/icon-192.png', badge: 'icons/badge-96.png'
   }));

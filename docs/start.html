@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>New to pickleball in JB? Start here · Pickle Finder</title>
+<title>New to pickleball in JB? Start here · Pickle Kaki</title>
 <meta name="description" content="New to pickleball in Johor Bahru? The rules in 60 seconds, what to bring, how to join a game on Reclub, what DUPR means, and beginner-friendly games this week.">
 <link rel="icon" href="icons/icon-192.png">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Pickle Finder">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Pickle Kaki">
 <meta property="og:title" content="New to pickleball in JB? Start here">
 <meta property="og:description" content="Rules in 60 seconds, what to bring, and beginner-friendly games in Johor Bahru this week.">
 <meta property="og:image" content="https://oscarmyn.github.io/jb-pickle-finder/og.jpg"><meta name="twitter:card" content="summary_large_image">
@@ -31,7 +31,7 @@ details{border-top:1px solid var(--line);padding:10px 0}details:first-of-type{bo
 </style>
 </head>
 <body>
-<header><a href="./">← Pickle Finder</a><h1>New to pickleball? 🏓<br>Start here.</h1><p>Everything you need for your first game in Johor Bahru, in 5 minutes.</p></header>
+<header><a href="./">← Pickle Kaki</a><h1>New to pickleball? 🏓<br>Start here.</h1><p>Everything you need for your first game in Johor Bahru, in 5 minutes.</p></header>
 <main>
  <div class="card"><h2>⚡ The rules in 60 seconds</h2>
   <svg class="court" viewBox="0 0 440 220" role="img" aria-label="Pickleball court: the kitchen is the 7-foot zone on each side of the net">
@@ -59,7 +59,7 @@ details{border-top:1px solid var(--line);padding:10px 0}details:first-of-type{bo
  <div class="card"><h2>📲 How to join a game in JB</h2>
   <ol class="steps">
    <li><span><b>Get the Reclub app</b> (free). Almost every JB club posts its games there.</span></li>
-   <li><span><b>Pick a beginner-friendly game</b> on <a href="./">Pickle Finder</a>: tap the <b>Beginner OK</b> filter. Avoid games marked "No newbie".</span></li>
+   <li><span><b>Pick a beginner-friendly game</b> on <a href="./">Pickle Kaki</a>: tap the <b>Beginner OK</b> filter. Avoid games marked "No newbie".</span></li>
    <li><span><b>Join and pay on Reclub.</b> Social games usually cost <b>RM8–15 an hour</b>. Some are free.</span></li>
    <li><span><b>Turn up 10 minutes early</b> and tell the host it's your first time. JB players are friendly, and someone will show you the ropes 😄</span></li>
   </ol></div>
@@ -67,7 +67,7 @@ details{border-top:1px solid var(--line);padding:10px 0}details:first-of-type{bo
  <div class="card" id="beg"><h2>🌱 Beginner-friendly games this week</h2><p class="mute">Loading…</p></div>
 
  <div class="card"><h2>📈 What's DUPR?</h2>
-  <p style="margin:0">DUPR is pickleball's rating, from <b>2.0</b> (brand new) to <b>8.0</b> (pro). It's worked out from match results, and you get one by playing games that record scores. On Pickle Finder each game shows the average DUPR of who joined, so you can find people at your level:</p>
+  <p style="margin:0">DUPR is pickleball's rating, from <b>2.0</b> (brand new) to <b>8.0</b> (pro). It's worked out from match results, and you get one by playing games that record scores. On Pickle Kaki each game shows the average DUPR of who joined, so you can find people at your level:</p>
   <div class="grid" style="margin-top:10px"><div class="tile"><b>Below 2.6</b><span>New and casual: perfect to start</span></div><div class="tile"><b>2.6 – 3.2</b><span>Intermediate: steady rallies</span></div><div class="tile"><b>3.2+</b><span>Competitive: fast and tactical</span></div></div></div>
 
  <div class="card"><h2>🤝 Court manners</h2>
@@ -77,7 +77,7 @@ details{border-top:1px solid var(--line);padding:10px 0}details:first-of-type{bo
   <details><summary>Say thanks</summary><p>Tap paddles at the net after the game. It's the pickleball handshake 🙌</p></details>
  </div>
 
- <div class="card"><h2>❓ Questions?</h2><p style="margin:0 0 6px">Ask the Pickle Finder bot: "beginner games Saturday", "courts 8pm tomorrow", "can I volley in the kitchen?"</p>
+ <div class="card"><h2>❓ Questions?</h2><p style="margin:0 0 6px">Ask the Pickle Kaki bot: "beginner games Saturday", "courts 8pm tomorrow", "can I volley in the kitchen?"</p>
   <a class="btn" href="https://t.me/jbpicklefinder_bot">Ask on Telegram</a><a class="btn alt" href="./">Find a game</a></div>
 </main>
 <script>
@@ -88,7 +88,7 @@ const fmtT=t=>{const d=myt(t),h=d.getUTCHours(),m=d.getUTCMinutes();return `${h%
 const NONEW=/no\s*-?\s*newbie|no\s*beginner|❌\s*(newbie|beginner)|newbie\s*❌|nonewbie|not for (complete |total )?beginners|🚫\s*(newbie|beginner)/i;
 const BEGIN=/beginner|newbie|novice|first.?timer|no experience needed|all\s*levels?|open to all|everyone welcome|basic/i;
 (async()=>{let D=null;for(const u of SRC){try{const r=await fetch(u+'?t='+Date.now());if(r.ok){D=await r.json();break}}catch(e){}}
- const el=document.getElementById('beg');if(!D){el.innerHTML='<h2>🌱 Beginner-friendly games this week</h2><p>See them on <a href="./">Pickle Finder</a> with the <b>Beginner OK</b> filter.</p>';return}
+ const el=document.getElementById('beg');if(!D){el.innerHTML='<h2>🌱 Beginner-friendly games this week</h2><p>See them on <a href="./">Pickle Kaki</a> with the <b>Beginner OK</b> filter.</p>';return}
  const now=Date.now()/1000,L=(D.meets||[]).filter(m=>m.s>now&&m.s<now+7*86400&&BEGIN.test(m.n)&&!NONEW.test(m.n)).map(m=>{const j=(m.p||'').split('~').filter(x=>x.split('|')[1]==='1').length;return{...m,j}}).filter(m=>m.j<m.cap).sort((a,b)=>a.s-b.s).slice(0,8);
  el.innerHTML=`<h2>🌱 Beginner-friendly games this week</h2>${L.length?`<ul class="g">${L.map(m=>`<li><a href="https://reclub.co/m/${esc(m.c)}" target="_blank" rel="noopener">${esc(m.n.replace(/\s+/g,' ').trim().slice(0,80))}</a><small>${fmtDay(m.s)}, ${fmtT(m.s)} · ${esc(m.v)} · ${m.f===0?'Free':m.f!=null?'RM'+m.f:'fee in notes'} · ${m.j}/${m.cap} joined</small></li>`).join('')}</ul>`:'<p>None listed right now. Check again later, new games are posted every day.</p>'}<a class="btn alt" href="./">See all games</a>`})();
 </script>

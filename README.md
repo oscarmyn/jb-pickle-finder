@@ -1,4 +1,4 @@
-# Pickle Finder
+# Pickle Kaki
 
 A website for pickleball players in Johor Bahru:
 
