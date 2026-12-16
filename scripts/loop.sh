@@ -25,6 +25,7 @@ while :; do
   FIRST=""
   scripts/publish.sh || echo "publish failed"
   python notify.py   # sends any alerts that are now true (skips if alerts aren't set up)
+  python scripts/daily_post.py    # from 8am: today's games to the Telegram channel (once a day)
   python scripts/weekly_post.py   # Monday 9am: weekly summary to the Telegram channel (once a week)
   echo "update ($KIND) took $(( $(date +%s) - START ))s"
   NEXT=$(( ( $(date +%s) / 300 + 1 ) * 300 + 60 ))   # 1 minute past the next 5-minute mark
