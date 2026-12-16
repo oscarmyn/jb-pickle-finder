@@ -271,14 +271,14 @@ async def afa(ctx):
 
 
 def pick_mode(runs, now):
-    """full once a day from 7am, scan if no scan for ~an hour, otherwise a quick live update."""
+    """full once a day at 7-9am, scan if no scan for ~an hour, otherwise a quick live update."""
     forced = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--mode=')), None)
     if '--expand' in sys.argv:
         forced = 'full'
     if forced:
         return forced
     local = datetime.datetime.fromtimestamp(now, MYT)
-    if now - runs.get('full', 0) > 20 * 3600 and local.hour >= 7:
+    if now - runs.get('full', 0) > 20 * 3600 and 7 <= local.hour < 9:  # the long daily check runs first thing in the morning only
         return 'full'
     if now - runs.get('scan', 0) > CFG['scan_every_min'] * 60 - 300:
         return 'scan'
