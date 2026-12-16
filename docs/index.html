@@ -210,6 +210,12 @@ button{cursor:pointer}
 .clubp .bt a.cdash{background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;text-decoration:none}
 .pill.p-hot{background:light-dark(#fff1e6,#3a2414);color:light-dark(#b45309,#fdba74)}
 .tc{margin-top:8px;font-size:13px}.tc summary{cursor:pointer;font-weight:600;color:light-dark(#15803d,#86efac)}.tc.full summary{color:light-dark(#b91c1c,#fca5a5)}.tc.some summary{color:light-dark(#b45309,#fdba74)}.tc:not(.full):not(.some) summary{color:var(--mute)}.tc ul{margin:6px 0 0;padding:0;list-style:none}.tc li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line)}.tc small{color:var(--mute)}.tc .cf{color:light-dark(#b91c1c,#fca5a5)}.tc .co{color:light-dark(#15803d,#86efac)}
+.pfchips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}.pfchips:empty{display:none}
+.pfc{display:flex;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;margin-top:10px;background:var(--card)}.pfc.me{border-color:var(--courtink)}
+.pfa{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:800 18px Archivo,sans-serif;color:#fff;background:hsl(var(--h) 55% 45%)}
+.pfn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pfev{margin-left:auto;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:light-dark(#eef7d0,#2b3510);color:light-dark(#4d6b00,#d7f23c)}
+.pfnote{margin-top:4px;font-size:14px}.pfact{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}.pfact .btn{flex:none;width:auto;padding:6px 12px;font-size:13px;background:var(--soft);color:var(--ink)}.pfcon{font-size:13px}.pfdel{font-size:13px;color:var(--mute);margin-left:auto}
+.pfempty{text-align:center;padding:18px 8px 4px;font-size:30px}.pfempty p{font-size:15px;margin:6px 0 0}
 .pf li{padding:10px 0;border-top:1px solid var(--line);list-style:none}.pf ul{margin:0;padding:0}.pf li:first-child{border-top:0}
 .clubp .bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.clubp .bt button{border:0;background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;cursor:pointer}
 .clubp .bt .btn.bell{flex-basis:auto;order:0;padding:8px 12px;font-size:13px}
@@ -301,17 +307,19 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  </form>
 </dialog>
 <dialog id="pf" class="pf">
- <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="pfT" style="margin:0;font-size:18px">Find a partner</h2><button type="button" aria-label="Close" onclick="this.closest('dialog').close()" style="border:0;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer;flex:none">×</button></div>
- <div id="pfL" style="margin:10px 0 14px"></div>
- <form id="pfF">
-  <h3 style="margin:0 0 8px;font-size:15px">🙋 I'm looking for a partner</h3>
+ <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 id="pfT" style="margin:0;font-size:18px">Find a partner</h2><p class="sub" id="pfS" style="margin:2px 0 0;white-space:normal"></p></div><button type="button" aria-label="Close" onclick="this.closest('dialog').close()" style="border:0;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer;flex:none">×</button></div>
+ <div class="pfchips" id="pfX"></div>
+ <div id="pfL"></div>
+ <button type="button" class="btn" id="pfOpen" style="width:100%;margin-top:12px">🙋 I'm looking for a partner too</button>
+ <form id="pfF" hidden>
+  <h3 style="margin:14px 0 8px;font-size:15px">Your post</h3>
   <div><label for="pfN">Your name</label><input id="pfN" required maxlength="40" autocomplete="name"></div>
-  <div style="display:flex;gap:8px"><div style="flex:1"><label for="pfE">Event</label><select id="pfE"><option>Any</option><option>MD</option><option>WD</option><option>XD</option></select></div><div style="flex:1"><label for="pfD">Your DUPR (optional)</label><input id="pfD" inputmode="decimal" placeholder="e.g. 2.45" maxlength="5"></div></div>
-  <div><label for="pfU">Reclub username (optional)</label><input id="pfU" placeholder="the part after reclub.co/players/@" maxlength="40" autocomplete="username"></div>
-  <div><label for="pfC">How to reach you (optional, shown publicly)</label><input id="pfC" placeholder="e.g. Telegram @you, or message me on Reclub" maxlength="60"></div>
-  <div><label for="pfO">Note (optional)</label><input id="pfO" placeholder="e.g. 2.4, steady at the kitchen, free on Saturday" maxlength="160"></div>
+  <div style="display:flex;gap:8px"><div style="flex:1"><label for="pfE">Event</label><select id="pfE"><option value="Any">Any</option><option>MD</option><option>WD</option><option>XD</option><option value="Singles">Singles</option></select></div><div style="flex:1"><label for="pfD">Your DUPR (optional)</label><input id="pfD" inputmode="decimal" placeholder="e.g. 2.45" maxlength="5"></div></div>
+  <div><label for="pfU">Reclub username</label><input id="pfU" placeholder="the part after reclub.co/players/@" maxlength="40" autocomplete="username"></div>
+  <div><label for="pfC">Or another way to reach you (shown publicly)</label><input id="pfC" placeholder="e.g. Telegram @you, IG @you" maxlength="60"></div>
+  <div><label for="pfO">About you (optional)</label><input id="pfO" placeholder="e.g. steady at the kitchen, lefty, free all day" maxlength="160"></div>
   <p class="sub" id="pfM" style="white-space:normal;margin:0"></p>
-  <button class="btn" style="width:100%">Post</button>
+  <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" id="pfCancel">Cancel</button><button class="btn" style="flex:2">Post</button></div>
  </form>
 </dialog>
 <dialog id="gimg">
@@ -474,15 +482,25 @@ function loadPartners(keys){if(!SB_KEY||!keys.length)return;const need=keys.filt
  rpc('partner_list',{p_comps:need}).then(L=>{(L||[]).forEach(x=>(PF[x.comp]=PF[x.comp]||[]).push(x));route()}).catch(()=>{})}
 let PFQ=new Set(),PFT0=0;
 function pfBtn(k,n){if(!SB_KEY)return'';if(!(k in PF)){PFQ.add(k);clearTimeout(PFT0);PFT0=setTimeout(()=>{const ks=[...PFQ];PFQ.clear();loadPartners(ks)},50)}const c=(PF[k]||[]).length;return `<button class="btn ghost" data-pf="${esc(k)}" data-pfn="${esc(n)}">🙋 Find a partner${c?` (${c})`:''}</button>`}
-function pfList(k){const L=PF[k]||[],mine=PFT();
- $('pfL').innerHTML=L.length?`<ul>${L.map(x=>`<li><b>${esc(x.name)}</b>${x.dupr!=null?` · DUPR ${(+x.dupr).toFixed(2)}`:''} · <span class="pill p-lv" style="padding:1px 8px">${esc(x.event||'Any')}</span>${x.note?`<div class="sub" style="white-space:normal">${esc(x.note)}</div>`:''}
-  <div class="sub" style="white-space:normal">${x.username?`<a href="https://reclub.co/players/@${encodeURIComponent(x.username)}" target="_blank" rel="noopener">Reclub profile</a>`:''}${x.username&&x.contact?' · ':''}${x.contact?esc(x.contact):''}${mine[x.id]?` · <a href="#" data-pfdel="${x.id}">Remove my post</a>`:''}</div></li>`).join('')}</ul>`:'<p class="sub" style="white-space:normal">No one has posted yet. Be the first, and people looking for a partner can find you.</p>'}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(b){e.preventDefault();PFK=b.dataset.pf;$('pfT').textContent='🙋 Partners: '+b.dataset.pfn.slice(0,60);pfList(PFK);$('pfM').textContent='';$('pfN').value=load('jbpf.name','')||'';$('pfU').value=load('jbpf.un','')||'';$('pf').showModal();track('tab','partner-open');return}
+let PFE='All';
+function pfList(k){const all=PF[k]||[],mine=PFT(),ev=['All',...new Set(all.map(x=>x.event||'Any'))];if(!ev.includes(PFE))PFE='All';
+ const L=all.filter(x=>PFE==='All'||(x.event||'Any')===PFE);
+ $('pfS').textContent=all.length?`${all.length} player${all.length>1?'s':''} looking for a partner`:'';
+ $('pfX').innerHTML=all.length>1&&ev.length>2?ev.map(e=>`<button type="button" class="chip" data-pfe="${esc(e)}" aria-pressed="${e===PFE}">${esc(e)}${e==='All'?'':` <small>${all.filter(x=>(x.event||'Any')===e).length}</small>`}</button>`).join(''):'';
+ $('pfL').innerHTML=L.length?L.map(x=>{const me=!!mine[x.id];const ini=(x.name||'?').trim()[0].toUpperCase();
+  return `<div class="pfc${me?' me':''}"><div class="pfa" style="--h:${clubHue(x.name)}">${esc(ini)}</div><div style="flex:1;min-width:0">
+   <div class="pfn"><b>${esc(x.name)}</b>${me?' <span class="pill p-lv" style="padding:0 7px">You</span>':''}<span class="pfev">${esc(x.event||'Any')}</span></div>
+   <div class="sub">${x.dupr!=null?`DUPR ${(+x.dupr).toFixed(3).replace(/0$/,'')} · `:''}${ago(Date.parse(x.created_at)/1000)}</div>
+   ${x.note?`<div class="pfnote">“${esc(x.note)}”</div>`:''}
+   <div class="pfact">${x.username?`<a class="btn ghost" href="https://reclub.co/players/@${encodeURIComponent(x.username)}" target="_blank" rel="noopener">👤 Reclub profile</a>`:''}${x.contact?`<span class="pfcon">📩 ${esc(x.contact)}</span>`:''}${me?`<a href="#" class="pfdel" data-pfdel="${x.id}">Remove</a>`:''}</div></div></div>`}).join('')
+  :`<div class="pfempty">🤝<p>${all.length?'No one for this event yet.':'No one has posted yet.'}<br><span class="sub">Be the first: anyone checking this tournament can find you.</span></p></div>`}
+$('pfOpen').onclick=()=>{$('pfF').hidden=false;$('pfOpen').hidden=true;$('pfN').focus()};$('pfCancel').onclick=()=>{$('pfF').hidden=true;$('pfOpen').hidden=false};
+document.addEventListener('click',e=>{const fe=e.target.closest('[data-pfe]');if(fe){PFE=fe.dataset.pfe;pfList(PFK);return}const b=e.target.closest('[data-pf]');if(b){e.preventDefault();PFK=b.dataset.pf;PFE='All';$('pfT').textContent='🤝 '+b.dataset.pfn.slice(0,60);pfList(PFK);$('pfM').textContent='';$('pfF').hidden=true;$('pfOpen').hidden=false;$('pfN').value=load('jbpf.name','')||'';$('pfU').value=load('jbpf.un','')||'';$('pf').showModal();track('tab','partner-open');return}
  const d=e.target.closest('[data-pfdel]');if(d){e.preventDefault();const id=+d.dataset.pfdel,t=PFT()[id];rpc('partner_remove',{p_id:id,p_token:t}).then(()=>{PF[PFK]=(PF[PFK]||[]).filter(x=>x.id!==id);const m=PFT();delete m[id];keep('jbpf.pf',m);pfList(PFK);route()})}});
-$('pfF').onsubmit=async e=>{e.preventDefault();const dv=parseFloat($('pfD').value);$('pfM').textContent='Posting…';
+$('pfF').onsubmit=async e=>{e.preventDefault();const dv=parseFloat($('pfD').value);if(!$('pfU').value.trim()&&!$('pfC').value.trim()){$('pfM').textContent='Add your Reclub username or another way to reach you, so partners can contact you.';return}$('pfM').textContent='Posting…';
  try{const r=await rpc('partner_add',{p_comp:PFK,p_event:$('pfE').value,p_name:$('pfN').value,p_username:$('pfU').value,p_dupr:isNaN(dv)?null:dv,p_note:$('pfO').value,p_contact:$('pfC').value});
   if(!r||!r.id)throw 0;const m=PFT();m[r.id]=r.token;keep('jbpf.pf',m);keep('jbpf.name',$('pfN').value);if($('pfU').value)keep('jbpf.un',$('pfU').value.replace(/^.*@/,''));
-  delete PF[PFK];await rpc('partner_list',{p_comps:[PFK]}).then(L=>{PF[PFK]=L||[]});pfList(PFK);route();$('pfM').textContent='Posted! 🙌 You can remove it here any time from this phone.';$('pfO').value='';track('tab','partner-post')}
+  delete PF[PFK];await rpc('partner_list',{p_comps:[PFK]}).then(L=>{PF[PFK]=L||[]});pfList(PFK);route();$('pfF').hidden=true;$('pfOpen').hidden=false;$('pfS').textContent='Posted! 🙌 You can remove it here any time from this phone.';$('pfO').value='';track('tab','partner-post')}
  catch(err){$('pfM').textContent=/PGRST202|partner_add/.test(String(err&&err.message))?'The partner finder is still being switched on. Please try again in a little while.':'Could not post just now, please try again.'}};
 // Add a Reclub competition by its link: Reclub only lists far-ahead competitions in its app, so people can add them here
 function addCompBox(){return `<div class="addc"><h3>➕ Missing a competition?</h3><p class="sub" style="white-space:normal">In the Reclub app open the competition, tap Share, copy the link and paste it here. Public pickleball competitions in Malaysia show up here within about 15 minutes.</p>
