@@ -37,6 +37,14 @@ button{cursor:pointer}
 .rply{display:block;margin-top:6px;padding:6px 10px;background:#f1f5fd;border-radius:8px;font-size:13px}
 .scl{font-weight:600;color:hsl(var(--ch) 55% 34%)}@media (prefers-color-scheme:dark){.scl{color:hsl(var(--ch) 70% 72%)}}
 .livebar{display:flex;align-items:center;gap:10px;background:#e5372b;color:#fff;text-decoration:none;border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:600}.livebar b{font:800 13px Archivo,sans-serif;letter-spacing:.05em;display:inline-flex;align-items:center;gap:6px}.livebar b i{width:8px;height:8px;border-radius:50%;background:#fff;animation:lvp 1.4s infinite}.livebar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@keyframes lvp{50%{opacity:.25}}
+nav.tabs .lvl{position:relative}nav.tabs .lvl i{position:absolute;top:-1px;right:-10px;width:8px;height:8px;border-radius:50%;background:#e5372b;animation:lvp 1.4s infinite}
+.lvc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}.lvc h2{font:800 18px Archivo,sans-serif;margin:0 0 4px}.lvc .mute{margin:0}
+.lvg{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}.lvg .lvc{margin:0}
+.lvb{display:inline-flex;align-items:center;gap:6px;font:800 12px Archivo,sans-serif;letter-spacing:.04em;padding:3px 10px;border-radius:99px;vertical-align:middle;margin-right:8px;background:var(--soft);color:var(--courtink)}.lvb.on{background:#e5372b;color:#fff}.lvb.on i{width:8px;height:8px;border-radius:50%;background:#fff;animation:lvp 1.4s infinite}
+.lvp{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin-top:12px}.lvp iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.lvbtn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:0 16px;min-height:44px;font:600 15px Inter,sans-serif;background:var(--court);color:#fff;text-decoration:none;margin-top:12px}.lvbtn.alt{background:var(--soft);color:var(--ink)}
+.lvl2{list-style:none;margin:8px 0 0;padding:0}.lvl2 li{padding:10px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}.lvl2 li:first-child{border-top:0}.lvl2 small{display:block;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){nav.tabs .lvl i,.lvb.on i{animation:none}}
 </style>
 </head>
 <body>
@@ -268,6 +276,7 @@ button{cursor:pointer}
 .more{width:100%;margin:12px 0}
 .topseg{margin-top:10px}
 </style>
+<main class="wrap" id="v-live" hidden><div id="lout"><p class="mute">Loading…</p></div></main>
 <main class="wrap" id="v-players" hidden>
  <div class="tools">
   <div class="search"><input id="pq" type="search" placeholder="Search a player" aria-label="Search players"></div>
@@ -320,7 +329,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 .hint{font-size:12px;color:var(--mute);margin-top:4px}
 </style>
 <footer class="wrap" id="about">
- <p class="flinks"><a href="start.html">🌱 New to pickleball? Start here</a> · <a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="live.html">📺 Live</a> · <a href="privacy.html">Privacy policy</a> · Pickle Kaki is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
+ <p class="flinks"><a href="start.html">🌱 New to pickleball? Start here</a> · <a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="privacy.html">Privacy policy</a> · Pickle Kaki is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
  <details class="about"><summary>About the data</summary>
   <div class="legend"><span class="pill f1">under 40%</span><span class="pill f2">40–74%</span><span class="pill f3">75%+ filling fast</span><span class="pill f4">full</span><span>· $ under RM8/h, $$ RM8–12/h, $$$ over RM12/h</span></div>
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 5 minutes for games in the next 36 hours (every 15 minutes for later games), 7am to midnight; new games about hourly.</p>
@@ -348,6 +357,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <a href="#courts" id="t-courts"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="17" y="5" width="22" height="18" rx="2"/><path d="M28 5v18M17 14h22"/></svg>Courts</a>
  <a href="#events" id="t-events"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 5h14v6a7 7 0 0 1-14 0zM21 7h-3a3 3 0 0 0 3 5M35 7h3a3 3 0 0 1-3 5M28 18v4M23 23h10"/></svg>Events</a>
  <a href="#players" id="t-players"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 22v-5M28 22V7M36 22v-9"/></svg>Players</a>
+ <a href="#live" id="t-live"><svg viewBox="0 0 56 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="17" y="7" width="22" height="15" rx="2"/><path d="M24 3l4 4 4-4M25 11.5v6l5-3z"/></svg><span class="lvl">Live<i id="lvdot" hidden></i></span></a>
 </nav>
 
 <dialog id="rate">
@@ -1033,11 +1043,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(!
 const fil=(p,k,col,rel)=>k==='all'||(k==='rel'?(p[rel]??0)>=60:k==='week'?p[6]>0:p[col]==null);
 
 /* ---------- views ---------- */
-function view(){const h=location.hash.replace('#','');if(h.startsWith('club=')){const c=decodeURIComponent(h.slice(5));if(st.club!==c){st.club=c;st.day='next'}return'games'}return h==='courts'?'courts':h==='players'?'players':(h==='events'||h==='tournaments')?'events':'games'}
+function view(){const h=location.hash.replace('#','');if(h.startsWith('club=')){const c=decodeURIComponent(h.slice(5));if(st.club!==c){st.club=c;st.day='next'}return'games'}return h==='courts'?'courts':h==='players'?'players':h==='live'?'live':(h==='events'||h==='tournaments')?'events':'games'}
 function route(){if(BOT){const f=$('wafoot');if(f)f.innerHTML=botOn()?`💬 <a href="${waLink('help')}" target="_blank" rel="noopener" data-wa>Ask Pickle Kaki on WhatsApp</a> · <a href="whatsapp.html">QR code poster</a>`:''}
- const v=view();if(v!==lastTab){lastTab=v;track('tab',v)}for(const k of ['games','courts','players','events']){$('v-'+k).hidden=k!==v;const t=$('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
- if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
-addEventListener('hashchange',()=>{if(!location.hash.startsWith('#club='))st.club=null;route();scrollTo(0,0)});
+ const v=view();if(v!==lastTab){lastTab=v;track('tab',v)}for(const k of ['games','courts','players','events','live']){$('v-'+k).hidden=k!==v;const t=$('t-'+k);v===k?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
+ if(v==='live'){setTimeout(()=>liveView(),0);return}if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
+addEventListener('hashchange',()=>{if(!location.hash.startsWith('#club='))st.club=null;route();scrollTo(0,0);if(typeof liveBar==='function')liveBar()});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-feat]');if(f){est.type='t';est.rg='all'}
  const sh=e.target.closest('[data-share]');if(sh){const t=(D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).find(x=>x.id===sh.dataset.share);if(t)shareT({...t,f:featOf(t)})}});
 
@@ -1081,12 +1091,34 @@ const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)thro
 function refresh(){loadRatings();get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[],j.bot||null]);if(n!==JSON.stringify([FEAT,FCLUBS,BOT])){FEAT=j.items||[];FCLUBS=j.clubs||[];BOT=j.bot||null;if(D)route()}}).catch(()=>{});
  return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
-// 🔴 LIVE banner when a tournament stream is on (live.json, shown on live.html)
-function liveBar(){fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/live.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():fetch('live.json?t='+Date.now()).then(r=>r.json())).catch(()=>fetch('live.json').then(r=>r.json())).then(j=>{const now=Date.now();
- const L=(j.streams||[]).filter(s=>s&&s.url&&s.start&&Date.parse(s.start)<=now&&now<=(s.end?Date.parse(s.end):Date.parse(s.start)+10*3600e3));let b=document.getElementById('livebar');
- if(!L.length){document.getElementById('livewrap')?.remove();return}
- if(!b){const w=document.createElement('div');w.className='wrap';w.id='livewrap';b=document.createElement('a');b.id='livebar';b.className='livebar';b.href='live.html';w.append(b);(document.querySelector('header.top')||document.body.firstElementChild).after(w)}
- const ev=[...new Set(L.map(s=>s.event||'Live pickleball'))];b.innerHTML=`<b><i></i>LIVE</b><span>${esc(ev.join(' · '))}${L.length>1?` · ${L.length} courts`:''}</span>Watch ›`}).catch(()=>{})}
+// 📺 Live tab: tournament streams from live.json (YouTube and public Facebook play here; other links get a button)
+var STREAMS=[];var lvNow=s=>{const a=Date.parse(s.start),b=s.end?Date.parse(s.end):a+10*3600e3,n=Date.now();return n<a?'soon':n<=b?'live':'rep'};
+function lvEmbed(u){try{const x=new URL(u),h=x.hostname.replace(/^www\.|^m\./,'');
+  if(h==='youtu.be')return 'https://www.youtube.com/embed/'+x.pathname.slice(1).split('/')[0]+'?autoplay=1&mute=1&playsinline=1';
+  if(h.endsWith('youtube.com')){const id=x.searchParams.get('v')||(x.pathname.match(/^\/(?:live|embed|shorts)\/([\w-]{6,})/)||[])[1];if(id)return 'https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1';
+   const ch=(x.pathname.match(/^\/channel\/(UC[\w-]+)/)||[])[1];return ch?'https://www.youtube.com/embed/live_stream?channel='+ch+'&autoplay=1&mute=1':null}
+  if(h.endsWith('facebook.com')||h==='fb.watch')return 'https://www.facebook.com/plugins/video.php?href='+encodeURIComponent(u)+'&show_text=false&autoplay=true&mute=true';}catch(e){}return null}
+var lvSite=u=>{try{const h=new URL(u).hostname;return /youtu/.test(h)?'YouTube':/facebook|fb\.watch/.test(h)?'Facebook':/tiktok/.test(h)?'TikTok':/instagram/.test(h)?'Instagram':h.replace(/^www\./,'')}catch(e){return'the stream'}};
+var lvWhen=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Kuala_Lumpur'});
+function liveLoad(){return fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/live.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('live.json?t='+Date.now()).then(r=>r.json())).then(j=>{STREAMS=(j.streams||[]).filter(s=>s&&s.url&&s.start)}).catch(()=>{})}
+function liveBar(){liveLoad().then(()=>{const L=STREAMS.filter(s=>lvNow(s)==='live');$('lvdot').hidden=!L.length;let b=document.getElementById('livebar');
+ if(!L.length||view()==='live'){document.getElementById('livewrap')?.remove()}
+ else{if(!b){const w=document.createElement('div');w.className='wrap';w.id='livewrap';b=document.createElement('a');b.id='livebar';b.className='livebar';b.href='#live';w.append(b);(document.querySelector('header.top')||document.body.firstElementChild).after(w)}
+  const ev=[...new Set(L.map(s=>s.event||'Live pickleball'))];b.innerHTML=`<b><i></i>LIVE</b><span>${esc(ev.join(' · '))}${L.length>1?` · ${L.length} courts`:''}</span>Watch ›`}
+ if(view()==='live')liveView(true)})}
+var LVKEY='';
+function liveView(fromTimer){if(!fromTimer&&!STREAMS.length&&!LVKEY){liveLoad().then(()=>liveView(true))}
+ const live=STREAMS.filter(s=>lvNow(s)==='live'),soon=STREAMS.filter(s=>lvNow(s)==='soon').sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)),rep=STREAMS.filter(s=>lvNow(s)==='rep').sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)).slice(0,12);
+ const key=JSON.stringify([live,soon,rep]);if(fromTimer&&key===LVKEY)return;LVKEY=key;  // don't reload playing videos every minute
+ document.getElementById('livewrap')?.remove();
+ const head=s=>`${esc(s.event||'Live pickleball')}${s.title?` <span style="font-weight:600;color:var(--mute)">· ${esc(s.title)}</span>`:''}`;
+ const player=s=>{const e=lvEmbed(s.url);return e?`<div class="lvp"><iframe src="${esc(e)}" title="${esc((s.event||'')+' '+(s.title||''))} live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><a class="lvbtn alt" href="${esc(s.url)}" target="_blank" rel="noopener">Open on ${lvSite(s.url)}</a>`:`<a class="lvbtn" href="${esc(s.url)}" target="_blank" rel="noopener">▶ Watch on ${lvSite(s.url)}</a>`};
+ $('lout').innerHTML=`
+ ${live.length?`<div class="lvg">${live.map(s=>`<div class="lvc"><h2><span class="lvb on"><i></i>LIVE</span>${head(s)}</h2><p class="mute">Started ${lvWhen(s.start)}. Sound starts muted: tap the video to unmute.</p>${player(s)}</div>`).join('')}</div>`
+  :`<div class="lvc" style="text-align:center;padding:28px 16px"><h2>Nothing live right now</h2><p class="mute">${soon.length?`Next: ${esc(soon[0].event||'')} · ${lvWhen(soon[0].start)}`:'When a JB tournament streams, you can watch it here.'}</p></div>`}
+ ${soon.length?`<div class="lvc"><h2>🗓️ Coming up</h2><ul class="lvl2">${soon.map(s=>`<li><span><span class="lvb">SOON</span>${head(s)}<small>${lvWhen(s.start)} on ${lvSite(s.url)}</small></span></li>`).join('')}</ul></div>`:''}
+ ${rep.length?`<div class="lvc"><h2>⏮️ Replays</h2><ul class="lvl2">${rep.map(s=>`<li><span>${head(s)}<small>${lvWhen(s.start)}</small></span><a class="lvbtn alt" style="margin:0" href="${esc(s.url)}" target="_blank" rel="noopener">Watch</a></li>`).join('')}</ul></div>`:''}
+ <div class="lvc"><h2>📣 Streaming a JB tournament?</h2><p class="mute">Stream on YouTube Live or a public Facebook Page and send us the link: it shows here while you're live, for free.</p><a class="lvbtn" href="https://t.me/jbpicklefinder_bot" target="_blank" rel="noopener">Send us the link</a></div>`}
 liveBar();setInterval(liveBar,60000);
 refresh().catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data. Check your connection and reopen the page.</p>`});
 // pick up new data while the page stays open, and when the person comes back to it
