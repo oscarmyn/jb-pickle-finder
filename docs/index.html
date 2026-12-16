@@ -273,6 +273,8 @@ nav.tabs a[aria-current=page] svg{background:var(--soft);border-radius:99px}
 nav.tabs svg{width:52px;height:28px;padding:3px 0}
 dialog{border:0;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:720px;margin:auto auto 0;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#0008}
+dialog{max-height:88vh;overflow:auto;overscroll-behavior:contain}
+@media (min-width:640px){dialog{margin:auto;border-radius:20px;max-width:560px;padding:22px 22px 22px;box-shadow:0 20px 60px #0005}}
 dialog h2{font:800 18px Archivo,sans-serif;margin-bottom:12px}
 dialog .field{margin-bottom:14px}
 dialog input,dialog select{height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;width:100%}
