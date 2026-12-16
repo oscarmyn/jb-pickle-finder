@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 12:40';
+const VERSION = '2026-12-16 13:00';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -263,11 +263,13 @@ const JOKES = ["Why are pickleball players great at keeping secrets? They never 
   "What's a pickleball player's favourite drink? Dink-water. 💧", "My doctor said I need more fibre, so now I play pickleball… with a wooden paddle. 🌾", "Why did the pickleball go to therapy? It had too many issues with being lobbed. 🎾"];
 // Replies to messages that aren't about games or courts, so the bot feels like someone you can talk to.
 export function smallTalk(text, now = Date.now()) {
-  const t = ' ' + normalise(text).toLowerCase() + ' ', h = myt(now).getUTCHours();
+  const t = ' ' + normalise(text).toLowerCase() + ' ', h = myt(now).getUTCHours(), raw0 = String(text);
   const hello = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   if (/\b(thank|thanks|thx|tq|tqvm|ty|terima kasih|tenkiu)\b|谢谢|多谢|感谢/.test(t)) return { strong: true, reply: pick(["You're welcome! Have a great game 🏓", 'Anytime! See you on court 😄', 'No problem! Enjoy your game 🙌', 'Happy to help! Go win some rallies 💪']) };
   if (/\b(good ?(morning|afternoon|evening|night)|selamat (pagi|petang|malam)|morning|早安|早上好|晚安)\b/.test(t)) return { strong: true, reply: /night|malam|晚安/.test(t) && h >= 21 ? 'Good night! 🌙 Rest well for tomorrow\'s games. Type *games tomorrow* to plan ahead.' : `${(() => { const said = (t.match(/good ?(morning|afternoon|evening)|selamat (pagi|petang|malam)/) || [])[0]; const want = said ? said.replace(/good ?/, 'Good ').replace(/^selamat/, 'Selamat') : hello; return want.toLowerCase().replace(/\s/g, '') === hello.toLowerCase().replace(/\s/g, '') || !said ? want : `${want} (${hello.toLowerCase()} here, actually 😄)`; })()}${/\(/.test('') ? '' : ''}! ☀️ What are you looking for today?`, menu: true };
   if (/\b(how are (you|u)|how r u|hows it going|apa khabar|you ok)\b|你好吗/.test(t)) return { strong: true, reply: pick(["I'm great, thanks for asking! 😄 Ready to find you a game.", "Doing well! Just watching who's joining tonight's games 👀"]) + '\nTry *games tonight* or *courts at 8pm*.' };
+  if (/[\u4e00-\u9fff]/.test(raw0) && /(会|懂|讲|说|看得懂).{0,3}(中文|华语|华文|汉语)|中文(可以|行)?吗|可以(用|讲)?中文/.test(raw0)) return { strong: true, reply: '会的！😄 你可以直接用中文问我，例如：\n• *今晚有什么球局*\n• *明天晚上8点 场地*\n• *DPZ 谁在打*\n• *比较 Tonton 和 KN*\n• *下雨吗*\n\n我用英文回答球局资料，但看得懂中文 👍' };
+  if (/\b(boleh|bole|pandai|reti|tahu) (cakap|guna|faham|bahasa)? ?(melayu|bm|bahasa)\b|\bcakap melayu\b|\bspeak (malay|bahasa|chinese|mandarin)\b/.test(t)) return { strong: true, reply: "Boleh! 😄 Tanya saja dalam BM, contoh:\n• *ada game malam ni?*\n• *court esok 8 malam*\n• *siapa main DPZ*\n• *hujan tak hari ni?*\n\nI answer in English, but I understand BM and 中文 too 👍" };
   if (/\b(who are (you|u)|what are you|what can (you|u) do|are you (a )?(bot|human|real)|siapa (kamu|awak|anda))\b|你是谁/.test(t)) return { strong: true, reply: "I'm the JB Pickle Finder bot 🤖🏓 I check every pickleball game on Reclub in Johor Bahru, plus available courts on AFA and GoodPlay, every 15 minutes, so you don't have to.\n\nAsk me things like *games tonight*, *who's playing DPZ 8pm*, *courts 8pm tomorrow* or *games for dupr 3.2*.", menu: true };
   if (/\b(joke|funny|make me laugh|lawak)\b|笑话/.test(t)) return { strong: true, reply: pick(JOKES) + '\n\nNow, shall I find you a game? 😄' };
   if (/\b(what('s| is) dupr|dupr (meaning|what))\b/.test(t)) return { strong: true, reply: "DUPR is the pickleball rating most clubs use: about 2.0 for a new player, 3.0 for a solid social player, 3.5–4.0 competitive, and 5+ near pro. It's calculated from your match results.\n\nWant games at your level? Reply like *games for dupr 3.2*." };
@@ -584,6 +586,10 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   if (general) { const ai = await askAI(text, D, now); if (ai) return { q: { ...p0, kind: 'ai' }, reply: ai }; const f = faq(text); if (f) return { q: { ...p0, kind: 'faq' }, reply: f }; if (!p0.placeHit) return { q: { ...p0, kind: 'unknown' }, reply: UNSURE() }; }
   if (!signal && !(ctx && now - ctx.at < 30 * 60e3 && p0.words.length === 0) && p0.kind !== 'help') { const ai = (await askAI(text, D, now)) || faq(text); return { q: { ...p0, kind: ai ? 'ai' : 'unknown' }, reply: ai || UNSURE() }; }
   const q = withContext(p0, ctx, now);
+  if (q.kind === 'help' && /[\u4e00-\u9fff]/.test(text) && !/帮助|菜单|功能/.test(text) && text.trim().length > 1) {  // Chinese we couldn't read: let Gemini answer in Chinese
+    const ai = await askAI(text, D, now); if (ai) return { q: { ...q, kind: 'ai' }, reply: ai };
+    return { q, reply: '不好意思，这句我没看懂 😅 你可以这样问：\n• *今晚有什么球局*\n• *明天晚上8点 场地*\n• *DPZ 谁在打*\n• *下雨吗*\n或输入 *menu* 看按钮。' };
+  }
   if (q.kind === 'help') return { q, reply: HELP, menu: true };
   const t = q.text;
   if (/\bexamples?\b/.test(t)) return { q: { ...q, kind: 'help' }, reply: HELP };
@@ -641,7 +647,7 @@ export function answerWeekly(D, now = Date.now()) {
 // Gemini gets the message text and a short summary of public game data. Never the sender's number, name or history.
 const AI_SYSTEM = `You are "JB Pickle Finder", a friendly WhatsApp bot for pickleball players in Johor Bahru, Malaysia.
 Reply like a lively local friend: warm, short (max ~8 lines), a few emojis, WhatsApp formatting (*bold*, _italic_), no markdown headings or tables.
-Reply in the language the person used (English, Malay, Chinese or a mix).
+Reply in the language the person used (English, Malay, Chinese or a mix); if they wrote in Chinese, answer in Simplified Chinese.
 Use ONLY the DATA below for facts about games, clubs, courts, prices, tournaments and weather. Never invent games, clubs, times, prices or links. When you mention a game, include its link as reclub.co/m/CODE.
 Never judge how popular a club is from how full its upcoming games are (they are still filling up); only say games are filling fast or full.
 Give a real opinion with a reason when asked (e.g. busiest, friendliest level, cheapest), but be fair to clubs; never say a club is bad.
@@ -841,7 +847,8 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   if (req.method === 'GET' && u.searchParams.has('check')) {  // health check: version and whether Gemini answers (no secrets shown)
     let gemini = 'no key', ms = null;
     if (env('GEMINI_API_KEY')) { const t = Date.now(); const out = await askAI('can i volley in the kitchen? one line', await getData(), Date.now()); ms = Date.now() - t; gemini = out ? 'ok: ' + out.slice(0, 120) : AI_ERR || 'no answer'; }
-    return new Response(JSON.stringify({ version: VERSION, telegram: env('TELEGRAM_TOKEN') ? (env('TELEGRAM_SECRET') ? 'set up' : 'secret missing') : 'off', gemini, ms, model: env('GEMINI_MODEL') || 'gemini-flash-lite-latest' }), { headers: { 'Content-Type': 'application/json' } });
+    const wh = env('TELEGRAM_TOKEN') ? (await tg('getWebhookInfo', {}))?.result : null;
+    return new Response(JSON.stringify({ version: VERSION, telegram: env('TELEGRAM_TOKEN') ? (env('TELEGRAM_SECRET') ? 'set up' : 'secret missing') : 'off', tg_hook: wh ? { url: wh.url ? 'set' : 'none', pending: wh.pending_update_count, last_error: wh.last_error_message || null } : null, gemini, ms, model: env('GEMINI_MODEL') || 'gemini-flash-lite-latest' }), { headers: { 'Content-Type': 'application/json' } });
   }
   if (req.method === 'GET' && u.searchParams.get('tgsetup')) {  // one-time: point Telegram at this function (needs TELEGRAM_SECRET)
     if (u.searchParams.get('tgsetup') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_TOKEN')) return new Response('Telegram: secret or token missing or wrong', { status: 403 });

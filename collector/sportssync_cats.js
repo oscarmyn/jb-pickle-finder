@@ -20,7 +20,7 @@ async (ids) => {
       c.m = +((it.querySelector('.accordion-count-max')?.textContent || '').replace(/\D/g, '')) || c.m || null;
       cats.set(cid, c);
     }
-    if (cats.size) out[id] = [...cats.values()].filter(c => c.n).map(c => [c.n, c.j, c.m, c.f, c.d]);
+    if (cats.size) out[id] = [...cats.values()].filter(c => c.n && !/admin only|donat/i.test(c.n)).map(c => [c.n, c.j, c.m, c.f, c.d]);
   }
   return out;
 }
