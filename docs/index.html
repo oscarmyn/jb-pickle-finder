@@ -61,6 +61,9 @@ button{cursor:pointer}
 .search input{flex:1;height:46px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:0 14px}
 .icon-btn{flex:none;width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;position:relative}
 .icon-btn .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--no)}
+.fbar{display:flex;gap:8px;align-items:center;padding:8px 0 2px}.ftog{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ftog.on{border-color:var(--courtink);color:var(--courtink)}.ftog span{color:var(--mute)}.fbar .mapc{margin-left:0;flex:none}
+#days{flex-wrap:nowrap!important;overflow-x:auto!important;margin:0 -14px!important;padding-inline:14px!important}
+#about{margin-top:48px}#about .flinks{font-size:14px}#about details.about summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}#about details.about[open] summary{margin-bottom:6px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 0 2px;margin:0 -14px;padding-inline:14px}
 .chips::-webkit-scrollbar{display:none}
 @media (hover:hover) and (pointer:fine){.chips{flex-wrap:wrap;overflow:visible;margin:0;padding-inline:0}}
@@ -78,8 +81,11 @@ button{cursor:pointer}
    <button class="icon-btn" id="openSet" aria-label="Sort and my DUPR"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="dot" id="setDot" hidden></span></button>
   </div>
   <div class="chips" id="days" role="group" aria-label="Day"></div>
-  <div class="chips" id="lvls" role="group" aria-label="Level"></div>
-  <div class="chips" id="tods" role="group" aria-label="Time of day"></div>
+  <div class="fbar" id="fbar"></div>
+  <div id="fpanel" hidden>
+   <div class="chips" id="lvls" role="group" aria-label="Level"></div>
+   <div class="chips" id="tods" role="group" aria-label="Time of day"></div>
+  </div>
  </div>
  <div id="fban"></div>
  <div id="glist"></div>
@@ -288,12 +294,15 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 .hint{font-size:12px;color:var(--mute);margin-top:4px}
 </style>
 <footer class="wrap" id="about">
+ <p class="flinks"><a href="start.html">🌱 New to pickleball? Start here</a> · <a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
+ <details class="about"><summary>About the data</summary>
+  <div class="legend"><span class="pill f1">under 40%</span><span class="pill f2">40–74%</span><span class="pill f3">75%+ filling fast</span><span class="pill f4">full</span><span>· $ under RM8/h, $$ RM8–12/h, $$$ over RM12/h</span></div>
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 5 minutes for games in the next 36 hours (every 15 minutes for later games), 7am to midnight; new games about hourly.</p>
  <p>Player ratings: the DUPR each player has linked on their Reclub profile (doubles and singles), checked daily, for players who joined a JB game in the last 30 days. Reliability is DUPR's own score of how settled a rating is. The list shows players in Reclub's Johor community; players with no DUPR (NR) are listed while they have a JB game this week.</p>
  <p>Weather: forecasts from MET Malaysia via data.gov.my (CC BY 4.0).</p>
  <p>Courts, prices and facilities: each venue's own AFA listing and booking page. Tournaments: SportsSync. Reclub comps: Reclub has no public list of upcoming competitions, so this shows ones linked in JB game posts, ones added to the list, and any starting in the next day or two. Level labels are read from each game's title and description; always check with the host.</p>
+ </details>
  <p id="wafoot"></p>
- <p><a href="start.html">🌱 New to pickleball? Start here</a> · <a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="privacy.html">Privacy policy</a> · JB Pickle Finder is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
 </footer>
 
 <nav class="tabs" aria-label="Sections">
@@ -690,6 +699,7 @@ document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');i
  const rs=e.target.closest('[data-rs]');if(rs){RATING.stars=+rs.dataset.rs;drawRate();return}
  const rt=e.target.closest('[data-rt]');if(rt){const t=rt.dataset.rt,i=RATING.tags.indexOf(t);i>=0?RATING.tags.splice(i,1):RATING.tags.length<4&&RATING.tags.push(t);drawRate();return}
  const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
+ const ft=e.target.closest('[data-ftog]');if(ft){e.preventDefault();st.fopen=!st.fopen;games();return}
  const sl=e.target.closest('[data-slot]');if(sl){e.preventDefault();const k=sl.dataset.slot,cur=sl.getAttribute('aria-expanded')==='true';st.slots[k]=!cur;games();return}
  const mp=e.target.closest('[data-map]');if(mp){e.preventDefault();st.map=!st.map;track('tab',st.map?'map':'list');games();return}
  const cal=e.target.closest('[data-cal]');if(cal){e.preventDefault();e.stopPropagation();addCal(cal.dataset.cal);return}
@@ -718,7 +728,9 @@ function games(){
  $('lvls').innerHTML=(FAV.c.length?`<button class="chip mine" data-mine aria-pressed="${!!st.mine}">♥ My clubs<small>${G.filter(g=>isFavC(g.cl)&&inDay(g)).length}</small></button>`:'')+LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
  $('setDot').hidden=!(st.me!=null||st.spots||st.sort!=='time');
  const TOD=[['any','Any time'],['am','Morning'],['pm','Afternoon'],['eve','Evening']];
- $('tods').innerHTML=TOD.map(([k,l])=>`<button class="chip" data-tod="${k}" aria-pressed="${st.tod===k}">${l}${k==='any'?'':`<small>${base.filter(g=>inDay(g)&&lvMatch(g,st.lv)&&todOf(g)===k).length}</small>`}</button>`).join('')+`<button class="chip mapc" data-map aria-pressed="${!!st.map}">${st.map?'☰ List':'🗺️ Map'}</button>`;
+ $('tods').innerHTML=TOD.map(([k,l])=>`<button class="chip" data-tod="${k}" aria-pressed="${st.tod===k}">${l}${k==='any'?'':`<small>${base.filter(g=>inDay(g)&&lvMatch(g,st.lv)&&todOf(g)===k).length}</small>`}</button>`).join('')+''; {const LVN=Object.fromEntries(LVCHIPS),TODN=Object.fromEntries(TOD),act=st.lv!=='any'||st.tod!=='any'||st.mine;
+  $('fbar').innerHTML=`<button class="ftog${act?' on':''}" data-ftog aria-expanded="${!!st.fopen}">🎚️ ${st.mine?'♥ My clubs · ':''}${st.lv==='any'?'All levels':esc(LVN[st.lv]||st.lv)} · ${esc(TODN[st.tod]||'Any time')} <span>${st.fopen?'▴':'▾'}</span></button><button class="chip mapc" data-map aria-pressed="${!!st.map}">${st.map?'☰ List':'🗺️ Map'}</button>`;
+  $('fpanel').hidden=!st.fopen}
  let L=base.filter(g=>inDay(g)&&lvMatch(g,st.lv)&&(st.tod==='any'||todOf(g)===st.tod));
  if(st.map){drawMap(L);return}
  const me=st.me;
@@ -735,11 +747,11 @@ function games(){
   // Within each day, games are grouped by start time and folded: tap "8:00pm · 4 games" to open. Games starting within the
   // next hour (or happening now) open by themselves, as do all groups while searching.
   const nowS=Date.now()/1000,auto=k=>k.split('|')[1]-nowS<=3600;
-  $('glist').innerHTML=LEG+[...by].map(([k,gs])=>{const slots=new Map();for(const g of gs){const sk=g.day+'|'+g.s;if(!slots.has(sk))slots.set(sk,[]);slots.get(sk).push(g)}
+  $('glist').innerHTML=[...by].map(([k,gs])=>{const slots=new Map();for(const g of gs){const sk=g.day+'|'+g.s;if(!slots.has(sk))slots.set(sk,[]);slots.get(sk).push(g)}
    return `<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2>`+[...slots].map(([sk,ss])=>{const open=q||ss.some(g=>g.c===st.open)||(st.slots[sk]!=null?st.slots[sk]:auto(sk));
     const spots=ss.reduce((a,g)=>a+g.left,0),pl=ss.reduce((a,g)=>a+g.joined,0),names=[...new Set(ss.map(g=>g.cl||g.v))];
     return `<div class="slot${open?' open':''}"><button class="slothd" data-slot="${esc(sk)}" aria-expanded="${!!open}"><span class="st">${esc(fmtT(ss[0].s))}</span><span class="sn"><b>${ss.length} game${ss.length>1?'s':''}</b> · ${pl} in · ${spots?spots+' spot'+(spots>1?'s':'')+' left':'all full'}${ss[0].s<=nowS?' · <span class="hn">▶ happening now</span>':ss[0].s-nowS<=1800?` · <span class="hn">starts in ${Math.max(1,Math.round((ss[0].s-nowS)/60))} min</span>`:''}<small>${esc(names.slice(0,3).map(n=>n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i,'').trim()).join(' · '))}${names.length>3?` +${names.length-3}`:''}</small></span><span class="chev">${open?'▴':'▾'}</span></button>${open?`<div class="list">${ss.map(card).join('')}</div>`:''}</div>`}).join('')}).join('')}
- else $('glist').innerHTML=LEG+`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
+ else $('glist').innerHTML=`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
 }
 const lo=1.8,hi=4.6,pos=v=>Math.min(100,Math.max(0,(v-lo)/(hi-lo)*100));
 function card(g){
@@ -940,7 +952,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data
  if(b.dataset.open){st.open=st.open===b.dataset.open?null:b.dataset.open;view()==='events'?events():games();return}
  if(b.dataset.day){st.day=b.dataset.day;games();return}
  if(b.dataset.lv){st.lv=b.dataset.lv;games();return}
- if(b.dataset.tod){st.tod=b.dataset.tod;games();return}
+ if(b.dataset.tod){st.tod=b.dataset.tod;st.fopen=false;games();return}
  if(b.dataset.cday){cst.day=b.dataset.cday;courts();return}
  if(b.dataset.rg){est.rg=b.dataset.rg;events();return}
  if(b.parentElement.id==='len'){cst.len=+b.dataset.v;saveC();courts();return}
