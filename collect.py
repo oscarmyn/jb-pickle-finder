@@ -99,6 +99,20 @@ def merge_players(fresh, now):
     return rows
 
 
+def comp_links():
+    """Competition links people added on the website or through the WhatsApp bot (Supabase comp_links)."""
+    url, key = os.environ.get('SUPABASE_URL', '').rstrip('/'), os.environ.get('SUPABASE_SERVICE_KEY', '')
+    if not (url and key):
+        return set()
+    hdr = {'apikey': key, **({'Authorization': 'Bearer ' + key} if key.startswith('eyJ') else {})}
+    try:
+        rows = json.loads(urllib.request.urlopen(urllib.request.Request(f'{url}/rest/v1/comp_links?select=id&limit=2000', headers=hdr), timeout=30).read())
+        return {r['id'] for r in rows}
+    except Exception as e:
+        print('comp links:', repr(e)[:120])
+        return set()
+
+
 async def competitions(ctx):
     known = load(os.path.join(STATE, 'comps.json'), {})
     listed = set()
@@ -109,6 +123,7 @@ async def competitions(ctx):
                 listed.add(m.group(0))
     except FileNotFoundError:
         pass
+    listed |= comp_links()
     page = await ctx.new_page()
     await page.goto('https://reclub.co/', wait_until='domcontentloaded')
     res = await page.evaluate(JS['comps'], {'ids': sorted(set(known) | listed), 'now': int(time.time())})

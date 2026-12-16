@@ -117,6 +117,7 @@ button{cursor:pointer}
 .who li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .who .w{color:var(--mute);font-size:12px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
+.addc{margin-top:18px;background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:14px}.addc h3{margin:0 0 4px;font:800 16px Archivo,sans-serif}.addcf{display:flex;gap:8px;margin-top:10px}.addcf .btn{flex:0 0 auto;width:auto;padding:0 20px}.addc .sub{white-space:normal}.addcf input{flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0 12px;font:inherit}
 .gmap{isolation:isolate;z-index:0;height:62vh;min-height:360px;border-radius:16px;overflow:hidden;border:1px solid var(--line);position:relative;background:var(--soft)}
 .mapc{margin-left:auto}
 .cchart{margin-top:10px}.bars{display:flex;align-items:flex-end;gap:3px;height:64px;margin-top:6px}.bars i{flex:1;background:light-dark(#dbe4f7,#24304a);border-radius:4px 4px 0 0;position:relative;display:flex;align-items:flex-end;overflow:hidden}.bars i b{display:block;width:100%;background:var(--courtink);opacity:.85}
@@ -419,6 +420,12 @@ async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=doc
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
  const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent='Share';const link=`https://reclub.co/m/${g.c}`;
  S.onclick=()=>{const text=`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`;if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
+// Add a Reclub competition by its link: Reclub only lists far-ahead competitions in its app, so people can add them here
+function addCompBox(){return `<div class="addc"><h3>➕ Missing a competition?</h3><p class="sub" style="white-space:normal">In the Reclub app open the competition, tap Share, copy the link and paste it here. Public pickleball competitions in Malaysia show up here within about an hour.</p>
+ <form id="addcF" class="addcf"><input id="addcI" placeholder="https://reclub.co/c/…" autocomplete="off" aria-label="Reclub competition link"><button class="btn">Add</button></form><p class="sub" id="addcM" aria-live="polite"></p></div>`}
+document.addEventListener('submit',async e=>{if(e.target.id!=='addcF')return;e.preventDefault();const v=$('addcI').value.trim(),M=$('addcM');
+ if(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(v)){M.textContent='That doesn\'t look like a Reclub competition link (it should contain reclub.co/c/…).';return}
+ M.textContent='Adding…';try{const r=await rpc('comp_add',{link:v,via:'site'});M.textContent=r==='ok'?'Thanks! 🙌 We\'ll check it on Reclub and it will appear here within about an hour.':r==='busy'?'Lots of links today, please try again tomorrow.':'Something went wrong, please try again.';if(r==='ok'){$('addcI').value='';track('tab','comp-add')}}catch(_){M.textContent='Something went wrong, please try again.'}});
 // Time of day: morning before 12pm, afternoon 12–5pm, evening from 5pm (Malaysia time)
 function todOf(g){const h=new Date(g.s*1000+8*3600e3).getUTCHours();return h<12?'am':h<17?'pm':'eve'}
 // Add to calendar: Google Calendar on Android, an .ics file (Apple / Outlook) elsewhere; reminder 1 hour before
@@ -771,7 +778,7 @@ function comps(){
   ${c.host?`<div class="sub">By ${esc(c.host)}</div>`:''}
   <div class="acts" style="margin-top:10px"><a class="btn" href="https://reclub.co/c/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${open?'Register on Reclub':'View on Reclub'}</a></div></div></article>`}).join(''):`<p class="empty">No Reclub competitions found${est.rg==='all'?'':' in '+esc(name)} right now. Reclub doesn't publish a full list, so some may be missing.</p>`;
  const club=(est.rg==='jb'||est.rg==='all')?G.filter(g=>g.lv==='tourn').sort((a,b)=>a.s-b.s):[];
- $('eclub').innerHTML=club.length?`<h2 class="day">Tournament-style games on Reclub this week</h2><div class="list">${club.map(card).join('')}</div>`:'';
+ $('eclub').innerHTML=(club.length?`<h2 class="day">Tournament-style games on Reclub this week</h2><div class="list">${club.map(card).join('')}</div>`:'')+addCompBox();
 }
 
 /* ---------- players ---------- */

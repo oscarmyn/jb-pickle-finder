@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 09:50';
+const VERSION = '2026-12-16 10:30';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -575,7 +575,7 @@ export async function answer(text, D, now = Date.now(), ctx = null) {
   if (link) return { q: { ...q, kind: 'who' }, reply: answerWho(q, D, now, link[1].toUpperCase()) };
   const clink = String(text).match(/reclub\.co\/c\/([0-9a-f-]{36})/i);
   if (clink) { const c = (D.comps || []).find((x) => x.id === clink[1]);
-    return { q: { ...q, kind: 'events' }, reply: c ? `🏆 *${c.n}*\n${fmtDay(dayKey(c.s * 1000))}, ${fmtMin(minOf(c.s))} · ${c.v}\n${c.f ? (c.cu && c.cu !== 'MYR' ? c.cu + ' ' : 'RM') + c.f + (c.ps && c.ps[1] > 1 ? ' per team' : '') : 'Free entry'}${c.prize ? ' · prizes ' + c.prize : ''}${c.max ? ' · max ' + c.max + ' teams' : ''}\nreclub.co/c/${c.id}` : `I don't have that competition in my list. Open it on Reclub: reclub.co/c/${clink[1]}` }; }
+    return { q: { ...q, kind: 'events' }, reply: c ? `🏆 *${c.n}*\n${fmtDay(dayKey(c.s * 1000))}, ${fmtMin(minOf(c.s))} · ${c.v}\n${c.f ? (c.cu && c.cu !== 'MYR' ? c.cu + ' ' : 'RM') + c.f + (c.ps && c.ps[1] > 1 ? ' per team' : '') : 'Free entry'}${c.prize ? ' · prizes ' + c.prize : ''}${c.max ? ' · max ' + c.max + ' teams' : ''}\nreclub.co/c/${c.id}` : (await addComp(clink[1])) ? `Thanks for the link! 🙌 I'll check it on Reclub. If it's a public pickleball competition in Malaysia it'll be in the Events list (and in my answers) within about an hour.\n\nreclub.co/c/${clink[1]}` : `I couldn't save that link just now 🙈 You can open it on Reclub: reclub.co/c/${clink[1]}` }; }
   const lv = t.match(/\b(?:dupr|level|rating|lvl)\s*(?:is|of|=)?\s*([1-7](?:\.\d{1,3})?)\b|\b([1-7]\.\d{1,3})\s*(?:dupr|level)\b/);
   const pn = t.match(/^\s*(?:dupr|rating)\s+(?:of\s+|for\s+)?([^\d].{1,40})$/);
   const mine = t.match(/\bmy games?\b(?:\s+(?:for|of|is)?\s*@?([a-z0-9_.\-]{2,40}))?|\b(?:i am|im|i'm|my reclub is)\s+@([a-z0-9_.\-]{2,40})/);
@@ -674,6 +674,10 @@ export async function askAI(text, D, now = Date.now()) {
 // Stored in wa_watches (supabase/whatsapp-watch.sql) only while the watch is active. The updater (notify.py) checks every
 // 15 minutes and messages the person when a spot opens. WhatsApp only allows free replies within 24 hours of the person's
 // last message, so a watch ends 24 hours after they last wrote to the bot; every new message extends it.
+async function addComp(id) {  // a competition link sent to the bot: saved for the updater to check (Supabase comp_add)
+  try { const r = await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/comp_add', { method: 'POST', headers: { apikey: 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o', 'Content-Type': 'application/json' }, body: JSON.stringify({ link: id, via: 'bot' }) });
+    return r.ok && (await r.json()) === 'ok'; } catch (_) { return false; }
+}
 async function sb(method, path, body) {
   const url = env('SUPABASE_URL'), key = env('SUPABASE_SERVICE_ROLE_KEY'); if (!url || !key) throw new Error('no db');
   const r = await fetch(`${url}/rest/v1/${path}`, { method, headers: { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}), 'Content-Type': 'application/json', Prefer: 'return=representation' + (path.startsWith('wa_context?on_conflict') ? ',resolution=merge-duplicates' : '') }, body: body ? JSON.stringify(body) : undefined });
