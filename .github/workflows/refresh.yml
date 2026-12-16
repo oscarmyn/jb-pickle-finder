@@ -8,7 +8,7 @@ on:
     - cron: '7,37 23,0-15 * * *'
   push:
     branches: [main]
-    paths: ['docs/**', 'competitions.txt', 'collect.py', 'notify.py', 'collector/**', 'config.json', 'scripts/**', 'requirements.txt', '.github/workflows/**']
+    paths: ['competitions.txt', 'collect.py', 'notify.py', 'collector/**', 'config.json', 'scripts/**', 'requirements.txt', '.github/workflows/**']
   workflow_dispatch:
     inputs:
       mode:
