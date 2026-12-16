@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 14:10';
+const VERSION = '2026-12-16 15:00';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -934,8 +934,34 @@ export async function telegram(req) {
   return new Response('ok');
 }
 
+/* ---------- website chat: same answers, called from the site (CORS) ---------- */
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
+const WEB_RATE = new Map();
+export async function webChat(req) {
+  const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  let b; try { b = await req.json(); } catch { return J({ reply: 'Sorry, something went wrong 🙈' }, 400); }
+  const sid = String(b.sid || ''); if (!/^[a-z0-9]{8,40}$/.test(sid)) return J({ reply: 'Please reload the page 🙏' }, 400);
+  const now = Date.now(), hits = (WEB_RATE.get(sid) || []).filter((t) => now - t < 60e3); hits.push(now); WEB_RATE.set(sid, hits);
+  if (WEB_RATE.size > 5000) WEB_RATE.clear();
+  if (hits.length > 15) return J({ reply: "Whoa, that's a lot of questions 😅 Give me a few seconds and try again." }, 429);
+  const who = 'web:' + sid, D = await getData();
+  try {
+    await note('web-received');
+    if (typeof b.lat === 'number' && typeof b.lng === 'number') { await count(who, 'near'); return J({ reply: answerNear(b.lat, b.lng, D) }); }
+    const text = String(b.text || '').slice(0, 300).trim(); if (!text) return J({ reply: 'Ask me anything about pickleball in JB 🏓' });
+    const r = await answer(text, D, now, await getCtx(who));
+    await count(who, r.q.kind); await setCtx(who, contextOf(r.q));
+    if (r.q.kind === 'watch') return J({ reply: "On the website, tap 🔔 on a game (open it first) and I'll alert you when a spot opens. On Telegram you can also send *watch* + the game code to @jbpicklefinder_bot 😉" });
+    if (r.askLocation) return J({ reply: 'Tap *📍 Near me* below and allow location, and I\'ll find games close to you.', askLocation: true });
+    if (r.menu && !r.chat) return J({ reply: HELP.replace(/\n*Type \*menu\*[^\n]*$/, '') });
+    return J({ reply: await liven(r, text, '') });
+  } catch (e) { console.error(e); await note('web-error'); return J({ reply: "Sorry, I couldn't read the latest games just now. Try again in a minute 🙏" }); }
+}
+
 if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   const u = new URL(req.url);
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (req.method === 'POST' && u.searchParams.has('web')) return webChat(req);
   if (req.method === 'GET' && u.searchParams.has('check')) {  // health check: version and whether Gemini answers (no secrets shown)
     let gemini = 'no key', ms = null;
     if (env('GEMINI_API_KEY')) { const t = Date.now(); const out = await askAI('can i volley in the kitchen? one line', await getData(), Date.now()); ms = Date.now() - t; gemini = out ? 'ok: ' + out.slice(0, 120) : AI_ERR || 'no answer'; }

@@ -283,6 +283,17 @@ footer p{margin:6px 0}
 .botfab{position:fixed;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .fab{display:flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:10px 16px 10px 12px;background:var(--court);color:#fff;font:700 14px Inter,sans-serif;box-shadow:0 6px 20px #0004;cursor:pointer}.fab span{white-space:nowrap}
 .fab.small span{display:none}.fab.small{padding:10px 12px;font-size:20px}
+.chatp{position:fixed;z-index:40;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));width:380px;max-width:calc(100vw - 28px);height:min(600px,calc(100vh - 120px));background:var(--bg);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 60px #0005;display:flex;flex-direction:column;overflow:hidden}
+.chatp[hidden]{display:none}
+@media (max-width:560px){.chatp{inset:0;width:auto;max-width:none;height:auto;border-radius:0;bottom:0}}
+.chatp header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--court);color:#fff}.chatp header small{display:block;color:#c9d6f5;font-size:12px}.chatp header div{flex:1}
+.chatp header button{border:0;background:#ffffff22;color:#fff;width:34px;height:34px;border-radius:50%;font-size:20px;cursor:pointer}.cav{width:36px;height:36px;border-radius:50%;background:var(--ball);display:grid;place-items:center;font-size:20px}
+.chatlog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}.msg.bot{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px;align-self:flex-start}.msg.me{background:var(--court);color:#fff;border-bottom-right-radius:4px;align-self:flex-end}
+.msg a{color:var(--courtink);font-weight:600}.msg.typing{color:var(--mute)}
+.chatq{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scrollbar-width:none}.chatq button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
+#chatF{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}#chatF input{flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:99px;padding:0 16px;background:var(--bg);color:var(--ink);font:inherit}
+#chatF button{width:44px;height:44px;border:0;border-radius:50%;background:var(--court);color:#fff;font-size:18px;cursor:pointer}
 .botmenu{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px #0003;padding:6px;min-width:240px}
 .botmenu a{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;color:var(--ink);text-decoration:none}.botmenu a:hover{background:var(--soft)}
 .botmenu small{display:block;color:var(--mute);font-size:12px}.bi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:var(--soft)}.bi.tg{background:#e3f2fd}.bi.wa{background:#dcf8c6}
@@ -312,7 +323,14 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
  <p id="wafoot"></p>
 </footer>
 
+<section class="chatp" id="chatp" hidden aria-label="Chat with the JB Pickle Finder bot">
+ <header><span class="cav">🤖</span><div><b>JB Pickle Finder bot</b><small>Games, courts, tournaments · EN / BM / 中文</small></div><button type="button" id="chatX" aria-label="Close chat">×</button></header>
+ <div class="chatlog" id="chatlog" aria-live="polite"></div>
+ <div class="chatq" id="chatq"></div>
+ <form id="chatF"><input id="chatI" placeholder="Ask anything, e.g. beginner games tonight" autocomplete="off" maxlength="300" aria-label="Your question"><button aria-label="Send">➤</button></form>
+</section>
 <div class="botfab" id="botfab"><div class="botmenu" id="botmenu" hidden>
+  <a href="#" data-botlink="web" id="chatOpen"><span class="bi">💬</span><span><b>Chat here</b><small>Ask without leaving the site</small></span></a>
   <a href="https://t.me/jbpicklefinder_bot" target="_blank" rel="noopener" data-botlink="tg"><span class="bi tg">✈️</span><span><b>Ask on Telegram</b><small>Games, courts, alerts · free</small></span></a>
   <a id="botwa" href="#" target="_blank" rel="noopener" data-botlink="wa" hidden><span class="bi wa">💬</span><span><b>Ask on WhatsApp</b><small>Same answers on WhatsApp</small></span></a>
   <a href="https://t.me/jbpickleball" target="_blank" rel="noopener" data-botlink="ch"><span class="bi ch">📣</span><span><b>Daily games channel</b><small>Today's games every 8am</small></span></a>
@@ -446,6 +464,28 @@ function toggleFav(kind,key){const L=FAV[kind];const i=L.indexOf(key);i>=0?L.spl
 let BOT=null;
 const botOn=()=>BOT&&BOT.number&&(BOT.live||/[?&]bot\b/.test(location.search));
 const waLink=t=>`https://wa.me/${BOT.number}?text=${encodeURIComponent(t)}`;
+// Website chat: the same bot brain as WhatsApp and Telegram (Supabase function swift-task?web)
+const BOT_URL='https://nfamgmuuijfgynttiydz.supabase.co/functions/v1/swift-task?web=1';
+const CHAT_SID=(()=>{let v=load('jbpf.sid','');if(!/^[a-z0-9]{8,40}$/.test(v)){v=Math.random().toString(36).slice(2)+Date.now().toString(36);keep('jbpf.sid',v)}return v})();
+let CHAT=(()=>{try{return JSON.parse(sessionStorage.getItem('jbpf.chat'))||[]}catch(e){return[]}})();
+const fmtMsg=t=>esc(t).replace(/(^|[\s(>])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/gm,'$1<b>$2</b>').replace(/(^|[\s(>])_([^_\n]+)_(?=[\s).,!?:;]|$)/gm,'$1<i>$2</i>')
+ .replace(/\b((?:https?:\/\/)?(?:reclub\.co|sportssync\.asia|oscarmyn\.github\.io|t\.me)\/[^\s<]*[^\s<.,!?)])/g,m=>`<a href="${m.startsWith('http')?m:'https://'+m}" target="_blank" rel="noopener">${m.replace(/^https?:\/\//,'')}</a>`);
+function chatDraw(typing){$('chatlog').innerHTML=CHAT.map(m=>`<div class="msg ${m.me?'me':'bot'}">${m.me?esc(m.t):fmtMsg(m.t)}</div>`).join('')+(typing?'<div class="msg bot typing">typing…</div>':'');$('chatlog').scrollTop=1e9;
+ try{sessionStorage.setItem('jbpf.chat',JSON.stringify(CHAT.slice(-40)))}catch(e){}}
+const QUICK=['Games tonight','Courts 8pm tonight','Beginner games tomorrow','Tournaments','Will it rain tonight?','📍 Near me'];
+async function chatSend(text,extra){if(!text&&!extra)return;if(text)CHAT.push({me:1,t:text});chatDraw(true);track('tab','web-chat');
+ try{const r=await fetch(BOT_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:CHAT_SID,text,...extra})});const j=await r.json();CHAT.push({t:j.reply||'Hmm, no answer 🤔'})}
+ catch(e){CHAT.push({t:'Sorry, I can\'t reach the bot right now 🙈 Try again in a moment.'})}chatDraw()}
+function chatOpen(){$('botmenu').hidden=true;$('chatp').hidden=false;$('botfab').hidden=true;
+ if(!CHAT.length)CHAT.push({t:"Hi! 👋 I'm the JB Pickle Finder bot. Ask me about games, courts or tournaments in JB, e.g. *beginner games tonight*, *courts 8pm tomorrow*, *compare Tonton and KN*. English, BM or 中文 all OK 😄"});
+ $('chatq').innerHTML=QUICK.map(q=>`<button type="button" data-cq="${esc(q)}">${esc(q)}</button>`).join('');chatDraw();setTimeout(()=>$('chatI').focus(),50)}
+$('chatOpen').onclick=e=>{e.preventDefault();chatOpen()};
+$('chatX').onclick=()=>{$('chatp').hidden=true;$('botfab').hidden=false};
+$('chatF').onsubmit=e=>{e.preventDefault();const t=$('chatI').value.trim();$('chatI').value='';chatSend(t)};
+document.addEventListener('click',e=>{const q=e.target.closest('[data-cq]');if(!q)return;const t=q.dataset.cq;
+ if(t.startsWith('📍')){CHAT.push({me:1,t});chatDraw(true);if(!navigator.geolocation){CHAT.push({t:'Location isn\'t available on this device 🙈'});return chatDraw()}
+  navigator.geolocation.getCurrentPosition(p=>{CHAT.pop();chatSend(t,{lat:p.coords.latitude,lng:p.coords.longitude})},()=>{CHAT.push({t:'No problem! Tell me an area instead, e.g. *games near Mount Austin*.'});chatDraw()},{timeout:10000});return}
+ chatSend(t)});
 // floating "Ask the bot" button: Telegram (and WhatsApp once it's live) plus the daily channel; shrinks to an icon after scrolling
 $('fab').onclick=()=>{const m=$('botmenu'),o=m.hidden;m.hidden=!o;$('fab').setAttribute('aria-expanded',o);if(o){track('tab','bot-menu');if(botOn()){$('botwa').hidden=false;$('botwa').href=waLink('hi')}}};
 document.addEventListener('click',e=>{if(!e.target.closest('#botfab'))$('botmenu').hidden=true;const b=e.target.closest('[data-botlink]');if(b)track('tab','bot-'+b.dataset.botlink)});
