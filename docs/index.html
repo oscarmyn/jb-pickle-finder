@@ -10,9 +10,9 @@
 <meta property="og:site_name" content="Pickle Kaki">
 <meta property="og:title" content="Pickle Kaki · pickleball games &amp; courts in Johor Bahru">
 <meta property="og:description" content="Every Reclub game in JB with who's playing and their DUPR, available courts, tournaments and rain warnings. Updated every 5 minutes.">
-<meta property="og:image" content="https://oscarmyn.github.io/jb-pickle-finder/og.jpg">
+<meta property="og:image" content="https://picklekaki.com/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:url" content="https://oscarmyn.github.io/jb-pickle-finder/">
+<meta property="og:url" content="https://picklekaki.com/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -519,7 +519,7 @@ async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canva
  const qr=await loadQR(),QS=250,qy=H-QS-110;x.fillStyle='#fff';x.beginPath();x.roundRect(72,qy,QS,QS,22);x.fill();
  if(qr){const q=qr(0,'M');q.addData('https://reclub.co/m/'+g.c);q.make();const n=q.getModuleCount(),cs=(QS-36)/n;x.fillStyle='#0b1f52';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(72+18+c*cs,qy+18+r*cs,cs+.5,cs+.5)}
  x.fillStyle='#fff';x.font=F(800,46,'Archivo');x.fillText(qr?'Scan to join':'Join on Reclub',72+QS+40,qy+100);x.fillStyle='#d7f23c';x.font=F(600,38);x.fillText('reclub.co/m/'+g.c,72+QS+40,qy+160);
- x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('More JB games: oscarmyn.github.io/jb-pickle-finder',72,H-56);
+ x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('More JB games: picklekaki.com',72,H-56);
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 async function openShare(make,fname,text){const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await make(),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=fname;S.disabled=false;
@@ -549,7 +549,7 @@ async function tournImage(t){const W=1080,H=1350,cv=document.createElement('canv
  const qr=await loadQR(),QS=230,qy=H-QS-100;x.fillStyle='#fff';x.beginPath();x.roundRect(72,qy,QS,QS,22);x.fill();
  if(qr){const q=qr(0,'M');q.addData(url);q.make();const n=q.getModuleCount(),cs=(QS-32)/n;x.fillStyle='#0b1f52';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(72+16+c*cs,qy+16+r*cs,cs+.5,cs+.5)}
  x.fillStyle='#fff';x.font=F(800,46,'Archivo');x.fillText(qr?'Scan to sign up':'Sign up on SportsSync',72+QS+40,qy+96);x.fillStyle='#d7f23c';x.font=F(600,32);x.fillText(`sportssync.asia/tournament/${t.id}`,72+QS+40,qy+150);
- x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('More JB events: oscarmyn.github.io/jb-pickle-finder',72,H-50);
+ x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('More JB events: picklekaki.com',72,H-50);
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 // "Usually full N hours before": from finished games (game_history.full_before_h); needs 3+ games, most of them full
 function fillPill(g){const f=FILL[g.cl];if(!f||f.games<3||!f.filled||f.filled/f.games<0.6||g.left===0||f.median_h==null)return'';const h=+f.median_h;

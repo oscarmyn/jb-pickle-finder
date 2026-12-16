@@ -7,7 +7,7 @@ MYT = datetime.timezone(datetime.timedelta(hours=8))
 TOKEN = os.environ.get('TELEGRAM_TOKEN', '')
 CHANNEL = json.load(open(os.path.join(ROOT, 'config.json'))).get('telegram_channel', '')
 STATE = os.path.join(ROOT, 'state', 'daily_post.json')
-SITE = 'https://oscarmyn.github.io/jb-pickle-finder'
+SITE = 'https://picklekaki.com'
 TRAIN = re.compile(r'drill|training|coach|clinic|academy', re.I)
 NONEW = re.compile(r'no\s*-?\s*newbie|no\s*beginner|❌\s*(newbie|beginner)|newbie\s*❌|not for (complete |total )?beginners|🚫\s*(newbie|beginner)', re.I)
 BEGIN = re.compile(r'beginner|newbie|novice|first.?timer|all\s*levels?|open to all|everyone welcome', re.I)

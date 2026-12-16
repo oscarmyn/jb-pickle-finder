@@ -32,7 +32,7 @@ async def grab():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         pg = await b.new_page(viewport={'width': 420, 'height': 900})
-        await pg.goto('https://oscarmyn.github.io/jb-pickle-finder/weekly.html', wait_until='domcontentloaded')
+        await pg.goto('https://picklekaki.com/weekly.html', wait_until='domcontentloaded')
         await pg.wait_for_function("document.getElementById('img') && document.getElementById('img').src.startsWith('blob:')", timeout=60000)
         text = await pg.inner_text('#txt')
         img = await pg.evaluate("fetch(document.getElementById('img').src).then(r=>r.blob()).then(b=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.readAsDataURL(b)}))")

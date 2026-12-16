@@ -17,7 +17,7 @@ KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
 VAPID = os.environ.get('VAPID_PRIVATE_KEY', '')
 TG_TOKEN = os.environ.get('TELEGRAM_TOKEN', '')  # Telegram bot token, for Telegram alerts
 WA_TOKEN = os.environ.get('WA_TOKEN', '')  # WhatsApp bot token, for 'watch' messages
-SITE = 'https://oscarmyn.github.io/jb-pickle-finder/'
+SITE = 'https://picklekaki.com/'
 MYT = dt.timezone(dt.timedelta(hours=8))
 
 

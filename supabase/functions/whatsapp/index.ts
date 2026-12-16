@@ -10,8 +10,8 @@
 // Deploy with "Verify JWT" switched OFF: WhatsApp can't send a Supabase login token.
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
-const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 16:00';
+const SITE = 'picklekaki.com';
+const VERSION = '2026-12-16 16:30';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 

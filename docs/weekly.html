@@ -9,7 +9,7 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="Pickle Kaki">
 <meta property="og:title" content="This week in JB pickleball">
 <meta property="og:description" content="Busiest games, most active clubs, tournaments and the rain outlook for Johor Bahru this week.">
-<meta property="og:image" content="https://oscarmyn.github.io/jb-pickle-finder/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://picklekaki.com/og.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -80,7 +80,7 @@ function text(w){
  if(w.free.length){L.push('🆓 *Free games*');w.free.forEach(g=>L.push(`• ${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.v)}\n   reclub.co/m/${g.c}`));L.push('')}
  if(w.comps.length){L.push('🏆 *Coming up in Johor*');w.comps.forEach(c=>L.push(`• ${fmtDay(c.day||dayKey(c.s))} · ${c.n.slice(0,60)}\n   ${c.url.replace('https://','')}`));L.push('')}
  L.push(w.wet.length>=5?'🌧️ Rainy week ahead: wet evenings most days. Indoor courts are your friend!':w.wet.length?`🌧️ Rain likely in the evening on ${w.wet.join(', ')}. Indoor courts are your friend!`:'☀️ Evenings look mostly dry this week. Enjoy!');
- L.push('','All games, courts and alerts: oscarmyn.github.io/jb-pickle-finder');
+ L.push('','All games, courts and alerts: picklekaki.com');
  return L.join('\n');
 }
 
@@ -100,7 +100,7 @@ async function image(w){
  y+=92;x.fillStyle='#fff';x.font=F(800,40,'Archivo');x.fillText('👑 Most active clubs',72,y);y+=20;
  x.font=F(600,32);w.topClubs.slice(0,3).forEach((c,i)=>{y+=56;x.fillStyle='#fff';x.fillText(`${['🥇','🥈','🥉'][i]} ${fit(c.n,620)}`,72,y);x.textAlign='right';x.fillStyle='#c9d6f5';x.fillText(`${c.games} game${c.games>1?'s':''} · ${c.j} players`,Wd-72,y);x.textAlign='left'});
  y+=80;x.fillStyle=w.wet.length?'#ffd0c7':'#d7f23c';x.font=F(600,32);x.fillText(w.wet.length>=5?'🌧️ Rainy week: play indoors most evenings':w.wet.length?`🌧️ Evening rain likely: ${w.wet.join(', ')}`:'☀️ Evenings look mostly dry',72,Math.min(y,H-120));
- x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('All games & courts: oscarmyn.github.io/jb-pickle-finder',72,H-56);
+ x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('All games & courts: picklekaki.com',72,H-56);
  return new Promise(ok=>cv.toBlob(ok,'image/png'));
 }
 
@@ -121,7 +121,7 @@ async function story(w){
   const pct=g.cap?Math.min(1,g.j/g.cap):0;x.fillStyle='#ffffff26';x.beginPath();x.roundRect(210,y+136,560,12,6);x.fill();x.fillStyle=pct>=1?'#ff8a7a':'#d7f23c';x.beginPath();x.roundRect(210,y+136,Math.max(12,560*pct),12,6);x.fill();
   x.textAlign='right';x.fillStyle='#fff';x.font=F(800,52,'Archivo');x.fillText(`${g.j}/${g.cap}`,Wd-120,y+100);x.textAlign='left';y+=185}
  y+=50;if(w.topClubs[0]){x.fillStyle='#fff';x.font=F(800,44,'Archivo');x.fillText('👑 Most active club',80,y);x.fillStyle='#d7f23c';x.font=F(700,44);x.fillText(fit(w.topClubs[0].n,900),80,y+64);y+=130}
- x.fillStyle='#d7f23c';x.beginPath();x.roundRect(80,H-230,Wd-160,150,40);x.fill();x.fillStyle='#0b1f52';x.textAlign='center';x.font=F(800,48,'Archivo');x.fillText('Find your game 👉',Wd/2,H-162);x.font=F(600,34);x.fillText('oscarmyn.github.io/jb-pickle-finder',Wd/2,H-112);x.textAlign='left';
+ x.fillStyle='#d7f23c';x.beginPath();x.roundRect(80,H-230,Wd-160,150,40);x.fill();x.fillStyle='#0b1f52';x.textAlign='center';x.font=F(800,48,'Archivo');x.fillText('Find your game 👉',Wd/2,H-162);x.font=F(600,34);x.fillText('picklekaki.com',Wd/2,H-112);x.textAlign='left';
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 const li=g=>`<li><a href="https://reclub.co/m/${esc(g.c)}" target="_blank" rel="noopener">${esc(clean(g.n).slice(0,70))}</a><small>${esc(fmtDay(dayKey(g.s)))}, ${fmtT(g.s)} · ${esc(g.v)} · ${g.j}/${g.cap} joined</small></li>`;
 async function render(D){
@@ -144,7 +144,7 @@ async function render(D){
  if(navigator.canShare&&navigator.canShare({files:[sf]})){const s=document.getElementById('sshare');s.hidden=false;s.onclick=()=>navigator.share({files:[sf]}).catch(()=>{})}
  const b=await image(w),u=URL.createObjectURL(b),file=new File([b],'jb-pickleball-this-week.png',{type:'image/png'});
  document.getElementById('img').src=u;document.getElementById('dl').href=u;
- if(navigator.canShare&&navigator.canShare({files:[file]})){const s=document.getElementById('share');s.hidden=false;s.onclick=()=>navigator.share({files:[file],text:'This week in JB pickleball 🏓 oscarmyn.github.io/jb-pickle-finder'}).catch(()=>{})}
+ if(navigator.canShare&&navigator.canShare({files:[file]})){const s=document.getElementById('share');s.hidden=false;s.onclick=()=>navigator.share({files:[file],text:'This week in JB pickleball 🏓 picklekaki.com'}).catch(()=>{})}
 }
 (async()=>{for(const u of SRC){try{const r=await fetch(u+'?t='+Date.now());if(r.ok){await render(await r.json());return}}catch(e){}}document.getElementById('main').innerHTML='<div class="card">Could not load the games right now. Please try again in a minute.</div>'})();
 </script>
