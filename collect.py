@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, 'docs')
 STATE = os.path.join(ROOT, 'state')
 CFG = json.load(open(os.path.join(ROOT, 'config.json'), encoding='utf-8'))
-JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync', 'comps', 'goodplay')}
+JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync', 'comps', 'goodplay', 'sportssync_cats')}
 MYT = datetime.timezone(datetime.timedelta(hours=8))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 JBPickleFinder/1.0'
 
@@ -201,6 +201,19 @@ async def sportssync(ctx):
     if not out:
         raise RuntimeError('no tournaments parsed, keeping previous data')
     return out
+
+
+async def tourn_cats(ctx, tourn):
+    """Categories and entries left for Johor tournaments (SportsSync), refreshed every normal update."""
+    ids = [t[0] for t in tourn if t[5] in ('jb', 'jo', 'bp', 'kg')][:15]
+    if not ids:
+        return {}
+    page = await ctx.new_page()
+    await page.goto('https://www.sportssync.asia/tournament/index', wait_until='domcontentloaded')
+    res = await page.evaluate(JS['sportssync_cats'], ids)
+    await page.close()
+    print('sportssync categories:', {k: len(v) for k, v in res.items()})
+    return res
 
 
 AFA_DIR = 'https://community.afa-sports.com/directory/v1/sports_complex'
@@ -430,7 +443,7 @@ async def main():
     do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
-            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather')}
+            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {})}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -479,6 +492,10 @@ async def main():
             except Exception as e:
                 print('tournaments FAILED:', e)
         new_links = listed_comps() - set(load(os.path.join(STATE, 'comps.json'), {}))  # a newly added link shows within 15 minutes
+        try:
+            data['tcats'] = await tourn_cats(ctx, data['tourn'])
+        except Exception as e:
+            print('sportssync categories FAILED:', e)
         if mode != 'live' or not data.get('comps') or new_links:
             try:
                 data['comps'] = await competitions(ctx)

@@ -79,7 +79,6 @@ function text(w){
  if(w.value.length){L.push('💰 *Best value (busy and cheap)*');w.value.forEach(g=>L.push(`• ${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.v)} · ~RM${g.ph.toFixed(1)}/h\n   reclub.co/m/${g.c}`));L.push('')}
  if(w.free.length){L.push('🆓 *Free games*');w.free.forEach(g=>L.push(`• ${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.v)}\n   reclub.co/m/${g.c}`));L.push('')}
  if(w.comps.length){L.push('🏆 *Coming up in Johor*');w.comps.forEach(c=>L.push(`• ${fmtDay(c.day||dayKey(c.s))} · ${c.n.slice(0,60)}\n   ${c.url.replace('https://','')}`));L.push('')}
- if(w.results&&w.results.length){L.push('🏅 *Recent results*');w.results.slice(0,3).forEach(x=>L.push(`• ${x.event}: ${x.winners.split('\n')[0]}`));L.push('')}
  L.push(w.wet.length>=5?'🌧️ Rainy week ahead: wet evenings most days. Indoor courts are your friend!':w.wet.length?`🌧️ Rain likely in the evening on ${w.wet.join(', ')}. Indoor courts are your friend!`:'☀️ Evenings look mostly dry this week. Enjoy!');
  L.push('','All games, courts and alerts: oscarmyn.github.io/jb-pickle-finder');
  return L.join('\n');
@@ -126,7 +125,7 @@ async function story(w){
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 const li=g=>`<li><a href="https://reclub.co/m/${esc(g.c)}" target="_blank" rel="noopener">${esc(clean(g.n).slice(0,70))}</a><small>${esc(fmtDay(dayKey(g.s)))}, ${fmtT(g.s)} · ${esc(g.v)} · ${g.j}/${g.cap} joined</small></li>`;
 async function render(D){
- const w=W=build(D);w.results=RES7;const t=text(w);
+ const w=W=build(D),t=text(w);
  document.getElementById('range').textContent=`${fmtDay(w.from)} – ${fmtDay(w.to)} · updated ${new Date((D.updated?.meets||D.generated)*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`;
  document.getElementById('main').innerHTML=`
  <div class="card"><div class="tiles"><div class="tile"><b>${w.G.length}</b><span>games this week</span></div><div class="tile"><b>${w.joined}</b><span>players already in</span></div><div class="tile"><b>${w.spots}</b><span>spots still open</span></div><div class="tile"><b>${w.venues}</b><span>venues</span></div></div></div>
@@ -147,8 +146,7 @@ async function render(D){
  document.getElementById('img').src=u;document.getElementById('dl').href=u;
  if(navigator.canShare&&navigator.canShare({files:[file]})){const s=document.getElementById('share');s.hidden=false;s.onclick=()=>navigator.share({files:[file],text:'This week in JB pickleball 🏓 oscarmyn.github.io/jb-pickle-finder'}).catch(()=>{})}
 }
-let RES7=[];(async()=>{try{const r=await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/results_list',{method:'POST',headers:{apikey:'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o','Content-Type':'application/json'},body:'{"days":8}'});if(r.ok)RES7=await r.json()}catch(e){}
- for(const u of SRC){try{const r=await fetch(u+'?t='+Date.now());if(r.ok){await render(await r.json());return}}catch(e){}}document.getElementById('main').innerHTML='<div class="card">Could not load the games right now. Please try again in a minute.</div>'})();
+(async()=>{for(const u of SRC){try{const r=await fetch(u+'?t='+Date.now());if(r.ok){await render(await r.json());return}}catch(e){}}document.getElementById('main').innerHTML='<div class="card">Could not load the games right now. Please try again in a minute.</div>'})();
 </script>
 </body>
 </html>

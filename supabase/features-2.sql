@@ -1,4 +1,4 @@
--- JB Pickle Finder: partner finder, "usually full by" predictions, club dashboard, tournament results and photos.
+-- JB Pickle Finder: partner finder, "usually full by" predictions and the club dashboard.
 -- Paste into Supabase > SQL Editor > New query, press Run. Safe to run again.
 
 -- 1. Partner finder: players looking for a doubles partner for a competition or tournament.
@@ -101,50 +101,3 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function club_stats(text, int) from public;
 grant execute on function club_stats(text, int) to anon, authenticated;
-
--- 4. Tournament results and photos. New posts stay hidden until you tick "approved" in Table Editor > results.
-create table if not exists results (
-  id         bigserial primary key,
-  event      text not null,             -- competition / tournament name
-  comp       text,                      -- 'c:<id>' or 't:<id>' when posted from a listed event
-  winners    text not null,
-  photo      text,                      -- path in the public 'results' storage bucket
-  by_name    text,
-  created_at timestamptz not null default now(),
-  approved   boolean not null default false
-);
-alter table results enable row level security;
-grant all on results to service_role;
-
-create or replace function result_add(p_event text, p_comp text, p_winners text, p_photo text, p_by text) returns bigint
-language plpgsql security definer set search_path = public as $$
-declare new_id bigint;
-begin
-  if coalesce(trim(p_event), '') = '' or coalesce(trim(p_winners), '') = '' then raise exception 'bad input'; end if;
-  if p_photo is not null and p_photo !~ '^[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$' then raise exception 'bad photo'; end if;
-  if (select count(*) from results where created_at > now() - interval '1 day') >= 40 then raise exception 'busy'; end if;
-  insert into results (event, comp, winners, photo, by_name)
-  values (left(trim(p_event), 120), left(p_comp, 50), left(trim(p_winners), 600), p_photo, nullif(left(trim(p_by), 40), ''))
-  returning id into new_id;
-  return new_id;
-end $$;
-
-create or replace function results_list(days int default 60)
-returns table (id bigint, event text, comp text, winners text, photo text, by_name text, created_at timestamptz)
-language sql security definer set search_path = public as $$
-  select id, event, comp, winners, photo, by_name, created_at from results
-  where approved and created_at > now() - make_interval(days => least(greatest(days, 1), 365)) order by created_at desc limit 30;
-$$;
-revoke all on function result_add(text, text, text, text, text) from public;
-revoke all on function results_list(int) from public;
-grant execute on function result_add(text, text, text, text, text) to anon, authenticated;
-grant execute on function results_list(int) to anon, authenticated;
-
--- Photo storage: a public bucket, images only, up to 4 MB. Anyone can upload (new file names only, no overwrite or delete);
--- a photo is only shown once you approve its result.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('results', 'results', true, 4194304, array['image/jpeg', 'image/png', 'image/webp'])
-on conflict (id) do update set public = true, file_size_limit = 4194304, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
-drop policy if exists "results photos upload" on storage.objects;
-create policy "results photos upload" on storage.objects for insert to anon, authenticated
-  with check (bucket_id = 'results' and name ~ '^[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$');

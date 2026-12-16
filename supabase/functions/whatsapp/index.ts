@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 12:15';
+const VERSION = '2026-12-16 12:40';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -505,6 +505,12 @@ export function answerVenue(q, D, now = Date.now()) {
 const REGION_WORDS = [['jb', /\b(jb|johor bahru)\b/], ['johor', /\bjohor\b/], ['ml', /\b(melaka|malacca)\b/], ['kl', /\b(kl|kuala lumpur|selangor|klang valley)\b/], ['pg', /\b(penang|pulau pinang)\b/],
   ['bp', /\bbatu pahat\b/], ['pr', /\b(perak|ipoh)\b/], ['ns', /\b(negeri sembilan|seremban)\b/], ['ph', /\b(pahang|kuantan)\b/], ['tr', /\bterengganu\b/], ['kg', /\bkluang\b/]];
 const REGION_NAME = { jb: 'Johor Bahru', johor: 'Johor', ml: 'Melaka', kl: 'KL & Selangor', pg: 'Penang', bp: 'Batu Pahat', pr: 'Perak', ns: 'Negeri Sembilan', ph: 'Pahang', tr: 'Terengganu', kg: 'Kluang' };
+export function catLine(D, id) {  // SportsSync categories: which still have entries left
+  const L = (D.tcats || {})[id]; if (!L || !L.length) return '';
+  const known = L.filter((c) => c[1] != null && c[2]); if (known.length < L.length) return `\n📋 ${L.length} categories`;
+  const open = known.filter((c) => c[1] < c[2]);
+  return !open.length ? '\n⛔ All categories full' : open.length === L.length ? `\n🟢 All ${L.length} categories open` : `\n🟢 Spots left: ${open.map((c) => `${c[0]} (${c[2] - c[1]})`).join(', ')}`;
+}
 export function answerEvents(q, D, now = Date.now()) {
   const today = dayKey(now), rg = (REGION_WORDS.find(([, re]) => re.test(q.text)) || [])[0] || (/\b(all|malaysia|anywhere|everywhere)\b/.test(q.text) ? null : 'jb');  // JB unless another place is named
   const inRg = (r) => !rg || (rg === 'johor' ? ['jb', 'jo', 'bp', 'kg'].includes(r) : r === rg);
@@ -514,7 +520,7 @@ export function answerEvents(q, D, now = Date.now()) {
   const C = (D.comps || []).filter((c) => (c.e || c.s) > now / 1000 && inRg(c.rg) && (!nextMonth || mk(dayKey(c.s * 1000)) === nxt) && (!thisMonth || mk(dayKey(c.s * 1000)) === cur));
   const when = nextMonth ? ' next month' : thisMonth ? ' this month' : '';
   if (!T.length && !C.length) return `No upcoming tournaments${rg ? ' in ' + REGION_NAME[rg] : ''}${when} found.${rg ? ' Try *tournaments in Malaysia* for everywhere.' : ''} All events: ${SITE}/#events`;
-  return `🏆 *Tournaments${rg ? ' · ' + REGION_NAME[rg] : ''}${when}*\n\n` + T.slice(0, 7).map((t) => `*${fmtDay(t.a)}${t.b !== t.a ? ' – ' + fmtDay(t.b) : ''}* ${t.n.slice(0, 60)}\n📍 ${t.v.split(' · ')[0].slice(0, 55)}${t.pz ? ' · ' + t.pz + ' prizes' : ''}\nsportssync.asia/tournament/${t.id}`).join('\n\n') +
+  return `🏆 *Tournaments${rg ? ' · ' + REGION_NAME[rg] : ''}${when}*\n\n` + T.slice(0, 7).map((t) => `*${fmtDay(t.a)}${t.b !== t.a ? ' – ' + fmtDay(t.b) : ''}* ${t.n.slice(0, 60)}\n📍 ${t.v.split(' · ')[0].slice(0, 55)}${t.pz ? ' · ' + t.pz + ' prizes' : ''}${catLine(D, t.id)}\nsportssync.asia/tournament/${t.id}`).join('\n\n') +
     (C.length ? `\n\n🎾 *Reclub comps*\n` + C.slice(0, 4).map((c) => `• ${fmtDay(dayKey(c.s * 1000))}: ${c.n.slice(0, 55)} (${c.v.slice(0, 30)})\n  reclub.co/c/${c.id}`).join('\n') : '') +
     (rg ? `\n\nOther places: *tournaments in KL*, *tournaments in Melaka* or *tournaments in Malaysia*.` : '') + `\nMore: ${SITE}/#events`;
 }
