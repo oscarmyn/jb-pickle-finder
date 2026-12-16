@@ -208,6 +208,9 @@ button{cursor:pointer}
 .clubp .ctop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.clubp .rt{font-size:14px;font-weight:700}.clubp .rt small{color:var(--mute);font-weight:500}
 .clubp .tg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.clubp .tg span{font-size:12px;background:var(--soft);border-radius:99px;padding:2px 9px}
 .clubp .bt a.cdash{background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;text-decoration:none}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:8px 0;overflow:hidden}.slot.open{background:none;border:0;overflow:visible}
+.slothd{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:var(--card);color:var(--ink);padding:12px 14px;cursor:pointer;font:inherit}.slot.open .slothd{border:1px solid var(--line);border-radius:16px;margin-bottom:8px}
+.slothd .st{font:800 20px Archivo,sans-serif;color:var(--courtink);min-width:84px}.slothd .sn{flex:1;min-width:0;font-size:14px}.slothd .sn small{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slothd .chev{color:var(--mute);font-size:18px}.slothd .hn{color:light-dark(#15803d,#86efac);font-weight:600}
 .pill.soonp{background:light-dark(#e8f1ff,#16264a);color:var(--courtink)}
 .pill.p-hot{background:light-dark(#fff1e6,#3a2414);color:light-dark(#b45309,#fdba74)}
 .tc{margin-top:8px;font-size:13px}.tc summary{cursor:pointer;font-weight:600;color:light-dark(#15803d,#86efac)}.tc.full summary{color:light-dark(#b91c1c,#fca5a5)}.tc.some summary{color:light-dark(#b45309,#fdba74)}.tc:not(.full):not(.some) summary{color:var(--mute)}.tc ul{margin:6px 0 0;padding:0;list-style:none}.tc li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line)}.tc small{color:var(--mute)}.tc .cf{color:light-dark(#b91c1c,#fca5a5)}.tc .co{color:light-dark(#15803d,#86efac)}
@@ -388,7 +391,7 @@ function classify(m){
 const band=v=>v==null?'':v<2.5?'Beginner room':v<3?'Intermediate room':v<3.5?'Upper-int room':'Advanced room';
 
 let D, G=[], days=[];
-const st={day:'next',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,tod:'any',map:false,...load('jbpf.g',{})};
+const st={day:'next',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,tod:'any',map:false,...load('jbpf.g',{}),slots:{}};
 const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 
 // Each host club gets its own colour, worked out from its name so it stays the same everywhere.
@@ -687,6 +690,7 @@ document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');i
  const rs=e.target.closest('[data-rs]');if(rs){RATING.stars=+rs.dataset.rs;drawRate();return}
  const rt=e.target.closest('[data-rt]');if(rt){const t=rt.dataset.rt,i=RATING.tags.indexOf(t);i>=0?RATING.tags.splice(i,1):RATING.tags.length<4&&RATING.tags.push(t);drawRate();return}
  const fv=e.target.closest('[data-favc],[data-favv]');if(fv){e.preventDefault();e.stopPropagation();fv.dataset.favc!=null?toggleFav('c',fv.dataset.favc):toggleFav('v',fv.dataset.favv);return}
+ const sl=e.target.closest('[data-slot]');if(sl){e.preventDefault();const k=sl.dataset.slot,cur=sl.getAttribute('aria-expanded')==='true';st.slots[k]=!cur;games();return}
  const mp=e.target.closest('[data-map]');if(mp){e.preventDefault();st.map=!st.map;track('tab',st.map?'map':'list');games();return}
  const cal=e.target.closest('[data-cal]');if(cal){e.preventDefault();e.stopPropagation();addCal(cal.dataset.cal);return}
  const cs=e.target.closest('[data-clubshare]');if(cs){e.preventDefault();shareClub(cs.dataset.clubshare);return}
@@ -726,7 +730,13 @@ function games(){
  const LEG=`<div class="legend"><span class="pill f1">under 40%</span><span class="pill f2">40–74%</span><span class="pill f3">75%+ filling fast</span><span class="pill f4">full</span><span>· $ under RM8/h, $$ RM8–12/h, $$$ over RM12/h</span></div>`;
  if(!L.length){$('glist').innerHTML='<p class="empty">No games match. Try another day, time or level.</p>';return}
  if(st.sort==='time'){const by=new Map();for(const g of L){if(!by.has(g.day))by.set(g.day,[]);by.get(g.day).push(g)}
-  $('glist').innerHTML=LEG+[...by].map(([k,gs])=>`<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2><div class="list">${gs.map(card).join('')}</div>`).join('')}
+  // Within each day, games are grouped by start time and folded: tap "8:00pm · 4 games" to open. Games starting within the
+  // next hour (or happening now) open by themselves, as do all groups while searching.
+  const nowS=Date.now()/1000,auto=k=>k.split('|')[1]-nowS<=3600;
+  $('glist').innerHTML=LEG+[...by].map(([k,gs])=>{const slots=new Map();for(const g of gs){const sk=g.day+'|'+g.s;if(!slots.has(sk))slots.set(sk,[]);slots.get(sk).push(g)}
+   return `<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2>`+[...slots].map(([sk,ss])=>{const open=q||st.slots[sk]!=null?(q||st.slots[sk]):auto(sk);
+    const spots=ss.reduce((a,g)=>a+g.left,0),pl=ss.reduce((a,g)=>a+g.joined,0),names=[...new Set(ss.map(g=>g.cl||g.v))];
+    return `<div class="slot${open?' open':''}"><button class="slothd" data-slot="${esc(sk)}" aria-expanded="${!!open}"><span class="st">${esc(fmtT(ss[0].s))}</span><span class="sn"><b>${ss.length} game${ss.length>1?'s':''}</b> · ${pl} in · ${spots?spots+' spot'+(spots>1?'s':'')+' left':'all full'}${ss[0].s<=nowS?' · <span class="hn">▶ happening now</span>':ss[0].s-nowS<=1800?` · <span class="hn">starts in ${Math.max(1,Math.round((ss[0].s-nowS)/60))} min</span>`:''}<small>${esc(names.slice(0,3).map(n=>n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i,'').trim()).join(' · '))}${names.length>3?` +${names.length-3}`:''}</small></span><span class="chev">${open?'▴':'▾'}</span></button>${open?`<div class="list">${ss.map(card).join('')}</div>`:''}</div>`}).join('')}).join('')}
  else $('glist').innerHTML=LEG+`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
 }
 const lo=1.8,hi=4.6,pos=v=>Math.min(100,Math.max(0,(v-lo)/(hi-lo)*100));
