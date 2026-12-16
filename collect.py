@@ -474,6 +474,11 @@ async def main():
             prev_meets = data['meets']
             data['meets'], done, fresh = await reclub(ctx, mode, data['meets'])
             print(f'reclub took {time.time() - t0:.0f}s')
+            # publish the fresh line-ups straight away; courts, tournaments and weather follow a few minutes later
+            if os.environ.get('GITHUB_ACTIONS'):
+                data['generated'] = int(time.time())
+                save(os.path.join(DOCS, 'data.json'), data)
+                os.system('scripts/publish.sh >/dev/null 2>&1 || echo "early publish failed"')
             track_full(data['meets'], now)
             print('history:', archive_started(prev_meets, now))
             data['updated']['meets'] = int(time.time())
