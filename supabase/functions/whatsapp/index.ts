@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 14:00';
+const VERSION = '2026-12-16 14:10';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -836,8 +836,8 @@ async function aiOpener(question, reply, name) {
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 3500);
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env('GEMINI_MODEL') || 'gemini-flash-lite-latest'}:generateContent`, { method: 'POST', signal: ac.signal,
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: `You write ONE short opening line for a friendly JB (Malaysia) pickleball WhatsApp bot's reply. Max 16 words, at most one emoji, lively and human, like a local friend; a little Manglish is fine.
-Use the person's language (English, Malay or Chinese). React to what they asked or point out ONE thing that stands out in the answer (e.g. something nearly full, a free game, rain). Only use facts that appear in the answer; never invent names, times, numbers or prices.
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: `You write ONE short opening line for a friendly JB (Malaysia) pickleball WhatsApp bot's reply. Max 16 words, at most one emoji, lively and human, like a friendly local.
+Write in the SAME language as the question: an English question gets an English line (a light 'lah' now and then is fine, but no Malay sentences); Malay gets Malay; Chinese gets Simplified Chinese. React to what they asked or point out ONE thing that stands out in the answer (e.g. something nearly full, a free game, rain). Only use facts that appear in the answer; never invent names, times, numbers or prices.
 ${name ? `Their name is ${name.split(/\s+/)[0]}; use it only sometimes.` : ''} Don't start with "Hi" or "Hello". Don't repeat the answer's first line. Output only the line, no quotes.` }] },
         contents: [{ role: 'user', parts: [{ text: `Question: ${String(question).slice(0, 200)}\n\nAnswer:\n${String(reply).slice(0, 900)}` }] }], generationConfig: { temperature: 1.0, maxOutputTokens: 60 } }) });
     clearTimeout(to);
