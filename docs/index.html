@@ -455,7 +455,7 @@ function clubPanel(c){loadReviews(c);const R=RATE[c],V=Array.isArray(REVS[c])?RE
  return `<div class="clubp"><div class="ctop"><span class="club" style="--ch:${clubHue(c)}">${esc(c)}</span>${R?`<span class="rt">★ ${Number(R.avg).toFixed(1)} <small>(${R.n} review${R.n>1?'s':''})</small></span>`:'<span class="rt"><small>No reviews yet</small></span>'}</div>
  ${HIST[c]&&HIST[c].games>0?`<div class="sub" style="white-space:normal;margin-top:6px">📊 Last 30 days: <b>${HIST[c].games}</b> game${HIST[c].games>1?'s':''} · about <b>${Math.round(HIST[c].avg_joined)}</b> players each${HIST[c].avg_fill!=null?` · usually ${Math.round(HIST[c].avg_fill*100)}% full`:''}${HIST[c].avg_dupr!=null?` · middle DUPR ~${Number(HIST[c].avg_dupr).toFixed(1)}`:''}</div>`:''}
  ${R&&R.tags&&R.tags.length?`<div class="tg">${R.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
- <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubshare="${esc(c)}">🔗 Share club page</button><a class="cdash" href="club.html?c=${encodeURIComponent(c)}">📊 Club dashboard</a><button data-clubclear>Show all clubs</button></div>
+ <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubshare="${esc(c)}">🔗 Share club</button><a class="cdash" href="club.html?c=${encodeURIComponent(c)}">📊 Club dashboard</a><button data-clubclear>Show all clubs</button></div>
  ${clubChart(c)}
  ${V.length?`<div class="rv">${V.slice(0,3).map(x=>`<p><span class="st">${starTxt(x.stars)}</span> ${x.comment?esc(x.comment):''} ${x.tags&&x.tags.length?`<small>· ${esc(x.tags.join(', '))}</small>`:''}<br><small>@${esc(x.username)}</small>${x.id?` <button class="rep" data-rep="${x.id}" title="Report this review" aria-label="Report this review">🚩</button>`:''}${x.reply?`<span class="rply"><b>Reply from ${esc(c)}:</b> ${esc(x.reply)}</span>`:''}</p>`).join('')}</div>`:''}</div>`}
 let RATING={club:null,stars:0,tags:[]};
@@ -599,9 +599,33 @@ function addCal(c){const g=G.find(x=>x.c===c);if(!g)return;track('share','calend
  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Pickle Kaki//EN','BEGIN:VEVENT','UID:'+g.c+'@jb-pickle-finder','DTSTAMP:'+z(Date.now()/1000),'DTSTART:'+a,'DTEND:'+b,'SUMMARY:'+e('🏓 '+title),'LOCATION:'+e(g.v),'DESCRIPTION:'+e(det),'URL:'+url,'BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:Pickleball in 1 hour','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
  const u=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})),l=document.createElement('a');l.href=u;l.download=`pickleball-${g.c}.ics`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 // Club pages: #club=<name> opens the games tab filtered to that club, with its panel
-function shareClub(c){const url=location.origin+location.pathname+'#club='+encodeURIComponent(c);track('share','club');
- const text=`🏓 ${c} on Pickle Kaki: upcoming games, who's playing and reviews\n${url}`;
- if(navigator.share)navigator.share({text}).catch(()=>{});else{navigator.clipboard?.writeText(url);alert('Club page link copied')}}
+function shareClub(c){const url=`${location.origin}${location.pathname}#club=${encodeURIComponent(c)}`;track('share','club');
+ const R=RATE[c],up=G.filter(g=>g.cl===c&&g.s>Date.now()/1000).sort((a,b)=>a.s-b.s);
+ const text=`🏓 ${c} on Pickle Kaki${R?`\n⭐ ${Number(R.avg).toFixed(1)} from ${R.n} review${R.n>1?'s':''}`:''}${up.length?`\n📅 ${up.length} game${up.length>1?'s':''} coming up · next: ${dLabel(up[0].day)}, ${fmtT(up[0].s)} at ${up[0].v}`:''}\nGames, who's playing and reviews: ${url}`;
+ openShare(()=>clubImage(c,up,url),`pickle-kaki-${c.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'club'}.png`,text)}
+// Club poster for sharing: name, rating and tags, last 30 days, next games, QR to the club page
+async function clubImage(c,up,url){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+ try{await document.fonts.load('800 80px Archivo');await document.fonts.load('600 40px Inter')}catch(e){}
+ const F=(w,sz,f)=>`${w} ${sz}px ${f||'Inter'}, system-ui, sans-serif`,hue=clubHue(c),R=RATE[c],Hs=HIST[c];
+ const bg=x.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#123a8f');bg.addColorStop(1,'#0b1f52');x.fillStyle=bg;x.fillRect(0,0,W,H);
+ x.globalAlpha=.07;x.strokeStyle='#fff';x.lineWidth=10;x.strokeRect(70,980,W-140,600);x.beginPath();x.moveTo(W/2,980);x.lineTo(W/2,H);x.stroke();x.globalAlpha=1;
+ x.fillStyle='#d7f23c';x.beginPath();x.arc(W-120,120,46,0,7);x.fill();x.fillStyle='#123a8f';for(const [a,b] of [[-14,-14],[14,-10],[-8,14],[16,16],[0,0]]){x.beginPath();x.arc(W-120+a,120+b,5,0,7);x.fill()}
+ x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('PICKLE KAKI',72,110);
+ x.fillStyle=`hsl(${hue} 70% 60%)`;x.beginPath();x.roundRect(72,146,200,52,26);x.fill();x.fillStyle='#08142f';x.font=F(800,28,'Archivo');x.fillText('JB CLUB',100,182);
+ let y=300;x.fillStyle='#fff';x.font=F(800,84,'Archivo');for(const l of wrapText(x,c.replace(/\s+/g,' ').trim(),W-144,2)){x.fillText(l,72,y);y+=94}
+ if(R){y+=10;x.fillStyle='#f5c542';x.font=F(800,60,'Archivo');const st='★ '+Number(R.avg).toFixed(1);x.fillText(st,72,y);const w=x.measureText(st).width;x.fillStyle='#c9d6f5';x.font=F(500,34);x.fillText(`from ${R.n} player review${R.n>1?'s':''}`,72+w+20,y-6);y+=30
+  if(R.tags&&R.tags.length){y+=12;let px=72;x.font=F(600,32);for(const t of R.tags){const w2=x.measureText(t).width+44;if(px+w2>W-72)break;x.fillStyle='#ffffff1f';x.beginPath();x.roundRect(px,y,w2,58,29);x.fill();x.fillStyle='#fff';x.fillText(t,px+22,y+40);px+=w2+14}y+=58}}
+ if(Hs&&Hs.games>0){y+=74;x.fillStyle='#c9d6f5';x.font=F(600,30);x.fillText('LAST 30 DAYS',72,y);y+=58;const T=[[String(Hs.games),Hs.games>1?'games':'game'],[String(Math.round(Hs.avg_joined)),'players each']];if(Hs.avg_fill!=null)T.push([Math.round(Hs.avg_fill*100)+'%','full']);
+  let px=72;for(const [a,b] of T){x.fillStyle='#fff';x.font=F(800,60,'Archivo');x.fillText(a,px,y);const w=x.measureText(a).width;x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText(b,px+w+12,y);px+=w+12+x.measureText(b).width+48}}
+ if(up.length){y+=80;x.fillStyle='#c9d6f5';x.font=F(600,30);x.fillText('COMING UP',72,y);
+  for(const g of up.slice(0,4)){y+=56;x.fillStyle='#fff';x.font=F(700,36);const d=`${dLabel(g.day)}, ${fmtT(g.s)}`;x.fillText(d,72,y);const dw=x.measureText(d).width;x.fillStyle='#c9d6f5';x.font=F(500,32);let v=g.v;while(x.measureText(v).width>W-144-dw-260&&v.length>3)v=v.slice(0,-1);x.fillText((v!==g.v?v.trim()+'…':v),72+dw+18,y);
+   x.textAlign='right';x.fillStyle=g.left?'#d7f23c':'#ff8a7a';x.font=F(700,32);x.fillText(g.left?`${g.left} left`:'Full',W-72,y);x.textAlign='left'}
+  if(up.length>4){y+=48;x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText(`+ ${up.length-4} more`,72,y)}}
+ const qr=await loadQR(),QS=230,qy=H-QS-100;x.fillStyle='#fff';x.beginPath();x.roundRect(72,qy,QS,QS,22);x.fill();
+ if(qr){const q=qr(0,'M');q.addData(url);q.make();const n=q.getModuleCount(),cs=(QS-32)/n;x.fillStyle='#0b1f52';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(72+16+k*cs,qy+16+r*cs,cs+.5,cs+.5)}
+ x.fillStyle='#fff';x.font=F(800,46,'Archivo');x.fillText('Scan for games',72+QS+40,qy+96);x.fillStyle='#d7f23c';x.font=F(600,34);x.fillText('& reviews on picklekaki.com',72+QS+40,qy+150);
+ x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('All JB pickleball in one place: picklekaki.com',72,H-50);
+ return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 // Turnout chart from finished games (game_history, last 60 days): one bar per game, height = players joined
 let CG={};
 function clubChart(c){if(!SB_KEY)return'';if(!CG[c]){CG[c]='…';rpc('club_games',{c,days:60}).then(L=>{CG[c]=L||[];if(st.club===c)games()}).catch(()=>{CG[c]=[]})}
