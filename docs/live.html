@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pickle Kaki · Live</title>
+<meta name="description" content="Watch JB pickleball tournaments live: streams, schedule and replays.">
+<link rel="icon" href="icons/icon-192.png">
+<meta property="og:title" content="Live pickleball · Pickle Kaki"><meta property="og:image" content="https://picklekaki.com/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f8,#0b1120);--card:light-dark(#fff,#141c2f);--ink:light-dark(#0e1626,#e9eef8);--mute:light-dark(#5d677b,#97a3ba);--line:light-dark(#e2e7f0,#24304a);--soft:light-dark(#eef2fa,#1c2740);--court:#123a8f;--courtink:light-dark(#123a8f,#9db8ff);--ball:#d7f23c;--red:#e5372b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--court);color:#fff;padding:18px 16px}header a{color:var(--ball);font-weight:600;text-decoration:none;font-size:14px}
+header h1{font:800 24px Archivo,sans-serif;margin:6px 0 2px}header p{margin:0;color:#c9d6f5;font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.card h2{font:800 18px Archivo,sans-serif;margin:0 0 4px}.mute{color:var(--mute);font-size:13px;margin:0}
+.badge{display:inline-flex;align-items:center;gap:6px;font:800 12px Archivo,sans-serif;letter-spacing:.04em;padding:3px 10px;border-radius:99px;vertical-align:middle;margin-right:8px}
+.badge.live{background:var(--red);color:#fff}.badge.live i{width:8px;height:8px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
+.badge.soon{background:var(--soft);color:var(--courtink)}.badge.rep{background:var(--soft);color:var(--mute)}
+@keyframes pulse{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.badge.live i{animation:none}}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.player{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin-top:12px}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:0 16px;min-height:44px;font:600 15px Inter,sans-serif;background:var(--court);color:#fff;cursor:pointer;text-decoration:none;margin-top:12px}
+.btn.alt{background:var(--soft);color:var(--ink)}
+ul{list-style:none;margin:8px 0 0;padding:0}li{padding:10px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}li:first-child{border-top:0}
+li small{display:block;color:var(--mute)}a{color:var(--courtink)}
+.empty{text-align:center;padding:28px 16px}.empty b{display:block;font:800 20px Archivo,sans-serif;margin-bottom:6px}
+</style>
+</head>
+<body>
+<header><a href="./">← Pickle Kaki</a><h1>📺 Live</h1><p>JB pickleball tournaments, streamed live</p></header>
+<main id="out"><div class="card">Loading…</div></main>
+<script>
+// Streams come from live.json (edit it on GitHub: docs/live.json). Each stream:
+// {"event": "Hainan Kopi Cup 1.0", "title": "Court 1", "url": "<YouTube or Facebook link>", "start": "2027-01-03T08:00:00+08:00", "end": "2027-01-03T19:00:00+08:00"}
+// Live = between start and end. YouTube and public Facebook videos play here; any other link gets a "Watch" button.
+const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/live.json','live.json'];
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const when=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Kuala_Lumpur'});
+function embed(u){try{const x=new URL(u),h=x.hostname.replace(/^www\.|^m\./,'');
+  if(h==='youtu.be')return 'https://www.youtube.com/embed/'+x.pathname.slice(1).split('/')[0]+'?autoplay=1&mute=1&playsinline=1';
+  if(h.endsWith('youtube.com')){const id=x.searchParams.get('v')||(x.pathname.match(/^\/(?:live|embed|shorts)\/([\w-]{6,})/)||[])[1];
+   if(id)return 'https://www.youtube.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1';
+   const ch=(x.pathname.match(/^\/channel\/(UC[\w-]+)/)||[])[1];if(ch)return 'https://www.youtube.com/embed/live_stream?channel='+ch+'&autoplay=1&mute=1';return null}
+  if(h.endsWith('facebook.com')||h==='fb.watch')return 'https://www.facebook.com/plugins/video.php?href='+encodeURIComponent(u)+'&show_text=false&autoplay=true&mute=true';
+ }catch(e){}return null}
+const site=u=>{try{const h=new URL(u).hostname.replace(/^www\.|^m\./,'');return /youtu/.test(h)?'YouTube':/facebook|fb\.watch/.test(h)?'Facebook':/tiktok/.test(h)?'TikTok':/instagram/.test(h)?'Instagram':h}catch(e){return'the stream'}};
+async function load(){for(const u of SRC){try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}}return{streams:[]}}
+async function show(){const L=((await load()).streams||[]).filter(s=>s&&s.url&&s.start),now=Date.now();
+ const st=s=>{const a=Date.parse(s.start),b=s.end?Date.parse(s.end):a+10*3600e3;return now<a?'soon':now<=b?'live':'rep'};
+ const live=L.filter(s=>st(s)==='live'),soon=L.filter(s=>st(s)==='soon').sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)),rep=L.filter(s=>st(s)==='rep').sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)).slice(0,12);
+ const head=s=>`${esc(s.event||'Live pickleball')}${s.title?` <span style="font-weight:600;color:var(--mute)">· ${esc(s.title)}</span>`:''}`;
+ const player=s=>{const e=embed(s.url);return e?`<div class="player"><iframe src="${esc(e)}" title="${esc((s.event||'')+' '+(s.title||''))} live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div><a class="btn alt" href="${esc(s.url)}" target="_blank" rel="noopener">Open on ${site(s.url)}</a>`
+  :`<a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener">▶ Watch on ${site(s.url)}</a>`};
+ $('out').innerHTML=`
+ ${live.length?`<div class="grid">${live.map(s=>`<div class="card"><h2><span class="badge live"><i></i>LIVE</span>${head(s)}</h2><p class="mute">Started ${when(s.start)}${s.end?` · until ${when(s.end).split(', ').pop()}`:''}. Sound starts muted: tap the video to unmute.</p>${player(s)}</div>`).join('')}</div>`
+  :`<div class="card empty"><b>Nothing live right now</b><p class="mute">${soon.length?`Next stream: ${esc(soon[0].event||'')} · ${when(soon[0].start)}`:'When a JB tournament streams, it shows here.'}</p></div>`}
+ ${soon.length?`<div class="card"><h2>🗓️ Coming up</h2><ul>${soon.map(s=>`<li><span><span class="badge soon">SOON</span>${head(s)}<small>${when(s.start)} on ${site(s.url)}</small></span></li>`).join('')}</ul></div>`:''}
+ ${rep.length?`<div class="card"><h2>⏮️ Replays</h2><ul>${rep.map(s=>`<li><span>${head(s)}<small>${when(s.start)}</small></span><a class="btn alt" style="margin:0" href="${esc(s.url)}" target="_blank" rel="noopener">Watch</a></li>`).join('')}</ul></div>`:''}
+ <div class="card"><h2>📣 Streaming a JB tournament?</h2><p class="mute">Stream on YouTube Live or a public Facebook Page and send us the link: it shows here and on Pickle Kaki while you're live, for free.</p><a class="btn" href="https://t.me/jbpicklefinder_bot" target="_blank" rel="noopener">Send us the link</a></div>`;
+}
+show();setInterval(show,60000);
+</script>
+</body>
+</html>

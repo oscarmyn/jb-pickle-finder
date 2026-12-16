@@ -36,6 +36,7 @@ button{cursor:pointer}
 .rep{border:0;background:none;cursor:pointer;font-size:12px;opacity:.55;padding:2px 4px}.rep:hover{opacity:1}
 .rply{display:block;margin-top:6px;padding:6px 10px;background:#f1f5fd;border-radius:8px;font-size:13px}
 .scl{font-weight:600;color:hsl(var(--ch) 55% 34%)}@media (prefers-color-scheme:dark){.scl{color:hsl(var(--ch) 70% 72%)}}
+.livebar{display:flex;align-items:center;gap:10px;background:#e5372b;color:#fff;text-decoration:none;border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:600}.livebar b{font:800 13px Archivo,sans-serif;letter-spacing:.05em;display:inline-flex;align-items:center;gap:6px}.livebar b i{width:8px;height:8px;border-radius:50%;background:#fff;animation:lvp 1.4s infinite}.livebar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@keyframes lvp{50%{opacity:.25}}
 </style>
 </head>
 <body>
@@ -319,7 +320,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 .hint{font-size:12px;color:var(--mute);margin-top:4px}
 </style>
 <footer class="wrap" id="about">
- <p class="flinks"><a href="start.html">🌱 New to pickleball? Start here</a> · <a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="privacy.html">Privacy policy</a> · Pickle Kaki is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
+ <p class="flinks"><a href="start.html">🌱 New to pickleball? Start here</a> · <a href="weekly.html">📊 This week in JB pickleball</a> · <a href="me.html">🙋 My pickleball</a> · <a href="live.html">📺 Live</a> · <a href="privacy.html">Privacy policy</a> · Pickle Kaki is independent and not run by Reclub, AFA, GoodPlay, Courtsite, SportsSync or DUPR.</p>
  <details class="about"><summary>About the data</summary>
   <div class="legend"><span class="pill f1">under 40%</span><span class="pill f2">40–74%</span><span class="pill f3">75%+ filling fast</span><span class="pill f4">full</span><span>· $ under RM8/h, $$ RM8–12/h, $$$ over RM12/h</span></div>
  <p>Games and players: public Reclub pages, every club that runs games at Malaysian venues within about 35 km of JB (Singapore venues excluded). Who joined updates about every 5 minutes for games in the next 36 hours (every 15 minutes for later games), 7am to midnight; new games about hourly.</p>
@@ -1080,6 +1081,13 @@ const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)thro
 function refresh(){loadRatings();get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[],j.bot||null]);if(n!==JSON.stringify([FEAT,FCLUBS,BOT])){FEAT=j.items||[];FCLUBS=j.clubs||[];BOT=j.bot||null;if(D)route()}}).catch(()=>{});
  return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
+// 🔴 LIVE banner when a tournament stream is on (live.json, shown on live.html)
+function liveBar(){fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/live.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():fetch('live.json?t='+Date.now()).then(r=>r.json())).catch(()=>fetch('live.json').then(r=>r.json())).then(j=>{const now=Date.now();
+ const L=(j.streams||[]).filter(s=>s&&s.url&&s.start&&Date.parse(s.start)<=now&&now<=(s.end?Date.parse(s.end):Date.parse(s.start)+10*3600e3));let b=document.getElementById('livebar');
+ if(!L.length){document.getElementById('livewrap')?.remove();return}
+ if(!b){const w=document.createElement('div');w.className='wrap';w.id='livewrap';b=document.createElement('a');b.id='livebar';b.className='livebar';b.href='live.html';w.append(b);(document.querySelector('header.top')||document.body.firstElementChild).after(w)}
+ const ev=[...new Set(L.map(s=>s.event||'Live pickleball'))];b.innerHTML=`<b><i></i>LIVE</b><span>${esc(ev.join(' · '))}${L.length>1?` · ${L.length} courts`:''}</span>Watch ›`}).catch(()=>{})}
+liveBar();setInterval(liveBar,60000);
 refresh().catch(e=>{$('upd').textContent='Offline';$('glist').innerHTML=`<p class="empty">Couldn't load the latest data. Check your connection and reopen the page.</p>`});
 // pick up new data while the page stays open, and when the person comes back to it
 setInterval(()=>refresh().catch(()=>{}),5*60000);
