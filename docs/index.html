@@ -716,9 +716,9 @@ function games(){
  if(st.map){drawMap(L);return}
  const me=st.me;
  // Default order: strictly by start time. Games starting at exactly the same time put open games first, then the
- // fuller ones (more likely to go ahead), then full games. Games already under way go to the end of the day.
+ // fuller ones (more likely to go ahead), then full games. Games already under way stay in time order, marked "On now".
  const nowS=Date.now()/1000,begun=g=>g.s<=nowS;
- const S={time:(a,b)=>(a.day<b.day?-1:a.day>b.day?1:0)||begun(a)-begun(b)||a.s-b.s||(a.left===0)-(b.left===0)||b.pct-a.pct,
+ const S={time:(a,b)=>(a.day<b.day?-1:a.day>b.day?1:0)||a.s-b.s||(a.left===0)-(b.left===0)||b.pct-a.pct,
   joined:(a,b)=>(a.left===0)-(b.left===0)||b.pct-a.pct||a.s-b.s,avgd:(a,b)=>(b.avg??-1)-(a.avg??-1),avga:(a,b)=>(a.avg??99)-(b.avg??99),spots:(a,b)=>b.left-a.left,fee:(a,b)=>(a.ph??999)-(b.ph??999)||a.s-b.s,km:(a,b)=>a.km-b.km,
   fit:(a,b)=>me==null?a.s-b.s:Math.abs((a.avg??99)-me)-Math.abs((b.avg??99)-me)};
  L.sort(S[st.sort]||S.time);
@@ -739,7 +739,7 @@ function card(g){
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
   <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${isFavC(g.cl)?'<span class="hrt">♥</span> ':''}${esc(g.cl)}</span>${RATE[g.cl]?`<span class="crate">★ ${Number(RATE[g.cl].avg).toFixed(1)}</span>`:''}</div>
-  <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${fillPill(g)}${(()=>{const v=venueOf(g.v);if(!v||!v.out||v.in)return'';const n=new Date(g.s*1000+8*3600e3),w=wxAt(v.lat,v.lng,g.day,n.getUTCHours()*60+n.getUTCMinutes());return w&&w.lvl>=2?`<span class="pill rain" title="${esc(w.text)} forecast (MET Malaysia)">🌧️ ${esc(w.text.replace('scattered ','').replace('isolated ',''))}</span>`:''})()}${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
+  <div class="pills">${g.s<=Date.now()/1000?'<span class="pill live">▶ On now</span>':''}${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${fillPill(g)}${(()=>{const v=venueOf(g.v);if(!v||!v.out||v.in)return'';const n=new Date(g.s*1000+8*3600e3),w=wxAt(v.lat,v.lng,g.day,n.getUTCHours()*60+n.getUTCMinutes());return w&&w.lvl>=2?`<span class="pill rain" title="${esc(w.text)} forecast (MET Malaysia)">🌧️ ${esc(w.text.replace('scattered ','').replace('isolated ',''))}</span>`:''})()}${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
   <dl class="facts"><dt>When</dt><dd>${esc(dLabel(g.day))}, ${esc(fmtT(g.s))} for ${g.du/60} h</dd><dt>Where</dt><dd>${esc(g.v)} (${g.km} km from JB centre)</dd><dt>Host club</dt><dd>${esc(g.cl)}</dd><dt>Fee</dt><dd>${fee}${g.cu?' (currency as set by host)':''}${g.ph>0?` · ${rm(g.ph)} per hour (${'$'.repeat(g.tier)})`:''}</dd><dt>Players</dt><dd>${g.joined} of ${g.cap} joined${g.wait?`, ${g.wait} on waitlist`:''}${g.req?`, ${g.req} asked to join`:''}</dd></dl>
