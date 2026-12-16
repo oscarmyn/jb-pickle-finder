@@ -449,12 +449,13 @@ async def main():
         browser = await p.chromium.launch()
         ctx = await browser.new_context(user_agent=UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur', viewport={'width': 1200, 'height': 900})
         ctx.set_default_timeout(60000)
-        if mode == 'quick':
+        async def soon_pass():
+            """Re-read who joined the games starting in the next 36 hours (the ones people are deciding on right now)."""
             t0 = time.time()
             try:
                 prev_meets = data['meets']
                 soon = {m['c'] for m in prev_meets if now - 3600 < m['s'] < now + 36 * 3600}
-                got, _, _ = await reclub(ctx, mode, prev_meets, only=soon)
+                got, _, _ = await reclub(ctx, 'quick', prev_meets, only=soon)
                 fresh_by = {m['c']: m for m in got}
                 # replace the games we re-read; everything else (and any game that couldn't be read) stays as it was until the 15-minute update
                 data['meets'] = [fresh_by.get(m['c'], m) for m in prev_meets]
@@ -462,13 +463,39 @@ async def main():
                 print('history:', archive_started(prev_meets, now))
                 data['updated']['meets'] = int(time.time())
                 print(f'quick: {len(got)} of {len(soon)} games re-read in {time.time() - t0:.0f}s')
+                return True
             except Exception as e:
                 print('reclub quick FAILED:', e)
+                return False
+        if mode == 'quick':
+            await soon_pass()
             await browser.close()
             data['generated'] = int(time.time())
             save(os.path.join(DOCS, 'data.json'), data)
             save(os.path.join(STATE, 'runs.json'), runs)
             return
+        # The longer updates take 10-20 minutes. Meanwhile a side task keeps re-reading the games coming up and publishing
+        # them every 5 minutes (starting straight away), so the list people see never goes more than ~5 minutes stale.
+        pub_lock = asyncio.Lock()
+        stop = asyncio.Event()
+
+        async def publish_now(note):
+            async with pub_lock:
+                data['generated'] = int(time.time())
+                save(os.path.join(DOCS, 'data.json'), data)
+                await asyncio.to_thread(os.system, f'scripts/publish.sh >/dev/null 2>&1 || echo "{note} publish failed"')
+
+        async def side_updates():
+            while not stop.is_set():
+                if await soon_pass() and not stop.is_set():
+                    await publish_now('side')
+                nxt = (int(time.time()) // 300 + 1) * 300 + 60  # :01, :06, :11 ... like the loop's own slots
+                try:
+                    await asyncio.wait_for(stop.wait(), timeout=max(30, nxt - time.time()))
+                except asyncio.TimeoutError:
+                    pass
+
+        side = asyncio.create_task(side_updates()) if os.environ.get('GITHUB_ACTIONS') and mode in ('live', 'scan') else None
         try:
             t0 = time.time()
             prev_meets = data['meets']
@@ -476,9 +503,8 @@ async def main():
             print(f'reclub took {time.time() - t0:.0f}s')
             # publish the fresh line-ups straight away; courts, tournaments and weather follow a few minutes later
             if os.environ.get('GITHUB_ACTIONS'):
-                data['generated'] = int(time.time())
-                save(os.path.join(DOCS, 'data.json'), data)
-                os.system('scripts/publish.sh >/dev/null 2>&1 || echo "early publish failed"')
+                data['updated']['meets'] = int(time.time())
+                await publish_now('early')
             track_full(data['meets'], now)
             print('history:', archive_started(prev_meets, now))
             data['updated']['meets'] = int(time.time())
@@ -525,6 +551,9 @@ async def main():
             print('goodplay FAILED:', e)
             gp = [v for v in data.get('extra', []) if v.get('src') == 'GoodPlay']
         data['extra'] = gp + CFG.get('listed_venues', [])
+        if side:  # let a side update that's mid-way finish, so two publishes never overlap
+            stop.set()
+            await side
         await browser.close()
     data['generated'] = int(time.time())
     today = datetime.datetime.now(MYT).date().isoformat()
