@@ -435,10 +435,33 @@ async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canva
  x.fillStyle='#fff';x.font=F(800,46,'Archivo');x.fillText(qr?'Scan to join':'Join on Reclub',72+QS+40,qy+100);x.fillStyle='#d7f23c';x.font=F(600,38);x.fillText('reclub.co/m/'+g.c,72+QS+40,qy+160);
  x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('More JB games: oscarmyn.github.io/jb-pickle-finder',72,H-56);
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
-async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
- I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
- const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent='Share';const link=`https://reclub.co/m/${g.c}`;
- S.onclick=()=>{const text=`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`;if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
+async function openShare(make,fname,text){const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
+ I.removeAttribute('src');S.disabled=true;d.showModal();const b=await make(),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=fname;S.disabled=false;
+ const file=new File([b],fname,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent='Share';
+ S.onclick=()=>{if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
+async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;track('share','image');const link=`https://reclub.co/m/${g.c}`;
+ openShare(()=>gameImage(g),`jb-pickle-${g.c}.png`,`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`)}
+// Tournament poster for sharing: name, dates, venue, prize pool, categories with spots left, QR to sign up
+async function tournImage(t){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+ try{await document.fonts.load('800 80px Archivo');await document.fonts.load('600 40px Inter')}catch(e){}
+ const F=(w,sz,f)=>`${w} ${sz}px ${f||'Inter'}, system-ui, sans-serif`,gold='#f5c542',url=`https://sportssync.asia/tournament/${t.id}`;
+ const bg=x.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#1a1440');bg.addColorStop(.55,'#123a8f');bg.addColorStop(1,'#0b1f52');x.fillStyle=bg;x.fillRect(0,0,W,H);
+ x.globalAlpha=.08;x.fillStyle=gold;x.beginPath();x.arc(W-60,180,260,0,7);x.fill();x.globalAlpha=1;
+ x.font='150px system-ui';x.fillText('🏆',W-250,230);
+ x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('JB PICKLE FINDER',72,110);
+ x.fillStyle=gold;x.beginPath();x.roundRect(72,140,t.f?250:230,58,29);x.fill();x.fillStyle='#1a1440';x.font=F(800,30,'Archivo');x.fillText(t.f?'★ FEATURED':'TOURNAMENT',96,180);
+ let y=300;x.fillStyle='#fff';x.font=F(800,76,'Archivo');for(const l of wrapText(x,t.n.replace(/\s+/g,' ').trim(),W-144,3)){x.fillText(l,72,y);y+=86}
+ y+=14;x.fillStyle='#d7f23c';x.font=F(800,58,'Archivo');x.fillText(t.a===t.b?fmtD(t.a):`${fmtD(t.a)} – ${fmtD(t.b)}`,72,y);
+ y+=62;x.fillStyle='#c9d6f5';x.font=F(500,36);for(const l of wrapText(x,'📍 '+t.v.split(' · ')[0],W-144,2)){x.fillText(l,72,y);y+=46}
+ if(t.pz){y+=62;x.fillStyle=gold;x.font=F(800,72,'Archivo');x.fillText(t.pz,72,y);const w=x.measureText(t.pz).width;x.fillStyle='#fff';x.font=F(600,34);x.fillText('prize pool',72+w+18,y-6)}
+ const C=((D.tcats||{})[t.id]||[]).slice(0,6);if(C.length){y+=40;x.font=F(600,30);
+  for(const [n,j,m] of C){y+=48;const st=j!=null&&m?(j>=m?'Full':`${m-j} left`):m?`max ${m}`:'';let nm=n;while(x.measureText(nm).width>W-144-200&&nm.length>4)nm=nm.slice(0,-2);if(nm!==n)nm=nm.trim()+'…';
+   x.fillStyle='#fff';x.fillText(nm,72,y);x.textAlign='right';x.fillStyle=st==='Full'?'#ff8a7a':/left/.test(st)?'#d7f23c':'#c9d6f5';x.fillText(st,W-72,y);x.textAlign='left'}}
+ const qr=await loadQR(),QS=230,qy=H-QS-100;x.fillStyle='#fff';x.beginPath();x.roundRect(72,qy,QS,QS,22);x.fill();
+ if(qr){const q=qr(0,'M');q.addData(url);q.make();const n=q.getModuleCount(),cs=(QS-32)/n;x.fillStyle='#0b1f52';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(72+16+c*cs,qy+16+r*cs,cs+.5,cs+.5)}
+ x.fillStyle='#fff';x.font=F(800,46,'Archivo');x.fillText(qr?'Scan to sign up':'Sign up on SportsSync',72+QS+40,qy+96);x.fillStyle='#d7f23c';x.font=F(600,32);x.fillText(`sportssync.asia/tournament/${t.id}`,72+QS+40,qy+150);
+ x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('More JB events: oscarmyn.github.io/jb-pickle-finder',72,H-50);
+ return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 // "Usually full N hours before": from finished games (game_history.full_before_h); needs 3+ games, most of them full
 function fillPill(g){const f=FILL[g.cl];if(!f||f.games<3||!f.filled||f.filled/f.games<0.6||g.left===0||f.median_h==null)return'';const h=+f.median_h;
  const t=h<1.5?'an hour':h<36?Math.round(h)+' hours':Math.round(h/24)+' days';return `<span class="pill p-hot" title="${f.filled} of ${f.games} recent games got full, usually ${t} before the start">⏱️ Usually full ${t} before</span>`}
@@ -778,8 +801,9 @@ const daysTo=k=>Math.round((new Date(k+'T00:00:00Z')-new Date(today()+'T00:00:00
 const soon=k=>{const n=daysTo(k);return n<=0?'Today':n===1?'Tomorrow':`In ${n} days`};
 function featTourn(){return (D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).filter(t=>t.b>=today()).map(t=>({...t,f:featOf(t)})).filter(t=>t.f)}
 function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+botCard()+soonCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
-function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComponent(t.id)}`,txt=`${t.n}, ${fmtD(t.a)}. ${t.pz?t.pz+' prize pool. ':''}Sign up: ${url}`;
- if(navigator.share)navigator.share({title:t.n,text:txt,url}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComponent(t.id)}`,L=(D.tcats||{})[t.id]||[],open1=L.filter(c=>c[1]!=null&&c[2]&&c[1]<c[2]);
+ const txt=`🏆 ${t.n}\n📅 ${t.a===t.b?fmtD(t.a):fmtD(t.a)+' – '+fmtD(t.b)} · 📍 ${t.v.split(' · ')[0]}${t.pz?`\n💰 ${t.pz} prize pool`:''}${open1.length&&open1.length<L.length?`\n🟢 Spots left: ${open1.map(c=>c[0]+' ('+(c[2]-c[1])+')').join(', ')}`:''}\nSign up: ${url}`;
+ openShare(()=>tournImage(t),`jb-pickle-tournament-${t.id}.png`,txt)}
 // SportsSync categories: entries taken / max (when the organiser shows the player list), fee per team, DUPR rule
 function tcats(id){const L=(D.tcats||{})[id];if(!L||!L.length)return'';const known=L.filter(c=>c[1]!=null&&c[2]),open=known.filter(c=>c[1]<c[2]);
  const head=known.length===L.length?(open.length?(open.length===L.length?`${open.length} categor${open.length>1?'ies':'y'} open`:`Spots left: ${open.map(c=>`${esc(c[0])} (${c[2]-c[1]})`).join(', ')}`):'All categories full'):`${L.length} categor${L.length>1?'ies':'y'}`;
@@ -800,7 +824,7 @@ function events(){
  $('elist').innerHTML=F.map(featCard).join('')+(L.length||!F.length?'':'')+(L.length?L.map(t=>`<article class="e">${calBox(t.a)}
   <div style="flex:1"><div class="pills" style="margin:0 0 6px">${t.live?'<span class="pill live">On now</span>':''}${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
   <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}</div><div class="prize">${esc(t.pz)} <small>prize pool</small></div>${tcats(t.id)}
-  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a>${pfBtn('t:'+t.id,t.n)}</div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
+  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button>${pfBtn('t:'+t.id,t.n)}</div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
  $('eclub').innerHTML='';
 }
 function comps(){
@@ -862,7 +886,7 @@ function route(){if(BOT){const f=$('wafoot');if(f)f.innerHTML=botOn()?`💬 <a h
  if(!D)return;v==='courts'?courts():v==='players'?players():v==='events'?events():games()}
 addEventListener('hashchange',()=>{if(!location.hash.startsWith('#club='))st.club=null;route();scrollTo(0,0)});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-feat]');if(f){est.type='t';est.rg='all'}
- const sh=e.target.closest('[data-share]');if(sh){const t=featTourn().find(x=>x.id===sh.dataset.share);if(t)shareT(t)}});
+ const sh=e.target.closest('[data-share]');if(sh){const t=(D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).find(x=>x.id===sh.dataset.share);if(t)shareT({...t,f:featOf(t)})}});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-lv],[data-tod],[data-open],[data-cday],[data-rg],[data-venue],[data-pf],[data-prg],#len button,#need button,#ptype button,#etype button,#pmore');if(!b)return;
  if(b.id==='pmore'){pst.n+=200;players();return}
