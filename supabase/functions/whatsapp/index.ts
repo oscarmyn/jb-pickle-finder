@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'picklekaki.com';
-const VERSION = '2026-12-16 16:30';
+const VERSION = '2026-12-16 17:00';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -909,9 +909,49 @@ export async function tgAlerts(chat, text, D, now = Date.now()) {
   } catch (e) { console.error(e); return "Alerts aren't switched on yet 🙈 Meanwhile the website can alert you: " + SITE; }
   return null;
 }
+// "How was it?" ratings: notify.py asks the morning after a game (buttons rv|stars|club); then quick tags (rt|i|club), then done (rd).
+export const RTAGS = ['Well organised', 'Beginner friendly', 'Starts on time', 'Good value', 'Fun crowd', 'Competitive'];
+const cbClub = (s) => { const b = new TextEncoder().encode(s); return b.length <= 52 ? s : new TextDecoder().decode(b.slice(0, 52)).replace(/\uFFFD+$/, ''); };
+const tagKb = (club, on) => ({ inline_keyboard: [...[0, 2, 4].map((i) => [i, i + 1].map((j) => ({ text: (on.includes(RTAGS[j]) ? '✅ ' : '') + RTAGS[j], callback_data: `rt|${j}|${cbClub(club)}` }))), [{ text: 'Done 👍', callback_data: `rd|0|${cbClub(club)}` }]] });
+export async function tgRate(q) {
+  const chat = q.message?.chat?.id, [kind, n, ...rest] = String(q.data || '').split('|'), part = rest.join('|');
+  const ack = (text) => tg('answerCallbackQuery', { callback_query_id: q.id, ...(text ? { text } : {}) });
+  if (!chat || !['rv', 'rt', 'rd'].includes(kind)) return ack();
+  const subs = (await sb('GET', `tg_subs?chat=eq.${chat}&kind=eq.remind&select=target&limit=1`)) || [];
+  const un = subs[0]?.target; if (!un) return ack('Turn on game reminders first: send "remind me" + your Reclub username');
+  // the club name may have been cut to fit the button; find the full one
+  let club = part;
+  const mine = (await sb('GET', `reviews?username=eq.${encodeURIComponent(un.toLowerCase())}&select=club,tags`)) || [];
+  const full = mine.find((r) => r.club.startsWith(part)) ;
+  if (full) club = full.club;
+  else { const D = await getData().catch(() => null); const c = (D?.meets || []).map((x) => x.cl).find((x) => x && x.startsWith(part)); if (c) club = c; }
+  if (kind === 'rv') {
+    const stars = Math.max(1, Math.min(5, +n || 0));
+    const r = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/review_add`, { method: 'POST', headers: { apikey: env('SUPABASE_SERVICE_ROLE_KEY'), ...(String(env('SUPABASE_SERVICE_ROLE_KEY')).startsWith('eyJ') ? { Authorization: 'Bearer ' + env('SUPABASE_SERVICE_ROLE_KEY') } : {}), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_club: club, p_username: un, p_stars: stars, p_tags: [], p_comment: null }) });
+    if (!r.ok) { await ack('Sorry, could not save it. Try again later 🙏'); return; }
+    await ack('Thanks! ' + '⭐'.repeat(stars));
+    await tg('editMessageText', { chat_id: chat, message_id: q.message.message_id, parse_mode: 'HTML',
+      text: `${'⭐'.repeat(stars)} for <b>${club.replace(/[<&>]/g, '')}</b>, thanks! 🙌\nAnything stood out? Tap any that fit:`, reply_markup: tagKb(club, []) });
+    return;
+  }
+  const row = mine.find((r) => r.club === club); if (!row) return ack();
+  if (kind === 'rt') {
+    const t = RTAGS[+n]; if (!t) return ack();
+    const tags = row.tags.includes(t) ? row.tags.filter((x) => x !== t) : [...row.tags, t].slice(0, 6);
+    await sb('PATCH', `reviews?club=eq.${encodeURIComponent(club)}&username=eq.${encodeURIComponent(un.toLowerCase())}`, { tags, updated_at: new Date().toISOString() });
+    await ack();
+    await tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message.message_id, reply_markup: tagKb(club, tags) });
+    return;
+  }
+  await ack('Saved 👍');
+  await tg('editMessageText', { chat_id: chat, message_id: q.message.message_id, parse_mode: 'HTML',
+    text: `Thanks for rating <b>${club.replace(/[<&>]/g, '')}</b>! 🙌 It shows on the club page within about 15 minutes.\nWant to add a comment? ${SITE}/me.html` });
+}
 export async function telegram(req) {
   if (req.headers.get('x-telegram-bot-api-secret-token') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_SECRET')) return new Response('no', { status: 401 });
   let u; try { u = await req.json(); } catch { return new Response('ok'); }
+  if (u.callback_query) { const w = tgRate(u.callback_query).catch((e) => console.error(e)); const ER0 = globalThis.EdgeRuntime; if (ER0 && ER0.waitUntil) ER0.waitUntil(w); else await w; return new Response('ok'); }
   const m = u.message || u.edited_message; if (!m || !m.chat) return new Response('ok');
   const chat = m.chat.id, who = 'tg:' + chat;
   const work = (async () => {
@@ -971,7 +1011,7 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   if (req.method === 'GET' && u.searchParams.get('tgsetup')) {  // one-time: point Telegram at this function (needs TELEGRAM_SECRET)
     if (u.searchParams.get('tgsetup') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_TOKEN')) return new Response('Telegram: secret or token missing or wrong', { status: 403 });
     const fn = u.pathname.split('/').filter(Boolean).pop() || 'swift-task';  // inside Supabase the path is just /<function name>
-    const a = await tg('setWebhook', { url: `${(env('SUPABASE_URL') || 'https://nfamgmuuijfgynttiydz.supabase.co').replace(/\/$/, '')}/functions/v1/${fn}`, secret_token: env('TELEGRAM_SECRET'), allowed_updates: ['message', 'edited_message'], drop_pending_updates: true });
+    const a = await tg('setWebhook', { url: `${(env('SUPABASE_URL') || 'https://nfamgmuuijfgynttiydz.supabase.co').replace(/\/$/, '')}/functions/v1/${fn}`, secret_token: env('TELEGRAM_SECRET'), allowed_updates: ['message', 'edited_message', 'callback_query'], drop_pending_updates: true });
     await tg('setMyName', { name: 'Pickle Kaki' });
     await tg('setMyShortDescription', { short_description: 'Find pickleball games, courts and tournaments. Ask in English, BM or 中文.' });
     const b = await tg('setMyCommands', { commands: [{ command: 'start', description: 'What I can do' }, { command: 'alerts', description: 'Your alerts and how to add them' }, { command: 'menu', description: 'Quick buttons' }] });

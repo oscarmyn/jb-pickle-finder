@@ -33,6 +33,8 @@ button{cursor:pointer}
 .wrap{max-width:720px;margin:0 auto;padding:0 14px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.rep{border:0;background:none;cursor:pointer;font-size:12px;opacity:.55;padding:2px 4px}.rep:hover{opacity:1}
+.rply{display:block;margin-top:6px;padding:6px 10px;background:#f1f5fd;border-radius:8px;font-size:13px}
 </style>
 </head>
 <body>
@@ -455,7 +457,7 @@ function clubPanel(c){loadReviews(c);const R=RATE[c],V=Array.isArray(REVS[c])?RE
  ${R&&R.tags&&R.tags.length?`<div class="tg">${R.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
  <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubshare="${esc(c)}">🔗 Share club page</button><a class="cdash" href="club.html?c=${encodeURIComponent(c)}">📊 Club dashboard</a><button data-clubclear>Show all clubs</button></div>
  ${clubChart(c)}
- ${V.length?`<div class="rv">${V.slice(0,3).map(x=>`<p><span class="st">${starTxt(x.stars)}</span> ${x.comment?esc(x.comment):''} ${x.tags&&x.tags.length?`<small>· ${esc(x.tags.join(', '))}</small>`:''}<br><small>@${esc(x.username)}</small></p>`).join('')}</div>`:''}</div>`}
+ ${V.length?`<div class="rv">${V.slice(0,3).map(x=>`<p><span class="st">${starTxt(x.stars)}</span> ${x.comment?esc(x.comment):''} ${x.tags&&x.tags.length?`<small>· ${esc(x.tags.join(', '))}</small>`:''}<br><small>@${esc(x.username)}</small>${x.id?` <button class="rep" data-rep="${x.id}" title="Report this review" aria-label="Report this review">🚩</button>`:''}${x.reply?`<span class="rply"><b>Reply from ${esc(c)}:</b> ${esc(x.reply)}</span>`:''}</p>`).join('')}</div>`:''}</div>`}
 let RATING={club:null,stars:0,tags:[]};
 function openRate(c){RATING={club:c,stars:0,tags:[]};$('rateT').textContent='Rate '+c;$('rateU').value=load('jbpf.un','');$('rateC').value='';$('rateM').textContent='';drawRate();$('rate').showModal()}
 function drawRate(){$('rateS').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-rs="${n}" class="${n<=RATING.stars?'on':''}" aria-label="${n} star${n>1?'s':''}">★</button>`).join('');
@@ -755,6 +757,8 @@ async function toggleWatch(btn){
   else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id});track('alert',w.kind)}
   keep('jbpf.w',W);route()}
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
+document.addEventListener('click',async e=>{const rp=e.target.closest('[data-rep]');if(rp){e.preventDefault();if(!confirmRep(rp))return;try{await rpc('review_report',{p_id:+rp.dataset.rep});rp.outerHTML='<small class="mute"> · reported, thanks</small>'}catch(_){rp.title='Could not report it, try again'}}});
+function confirmRep(b){if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent='🚩 Report?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='🚩'}},4000);return false}
 document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');if(ra){e.preventDefault();openRate(ra.dataset.rate);return}
  const rs=e.target.closest('[data-rs]');if(rs){RATING.stars=+rs.dataset.rs;drawRate();return}
  const rt=e.target.closest('[data-rt]');if(rt){const t=rt.dataset.rt,i=RATING.tags.indexOf(t);i>=0?RATING.tags.splice(i,1):RATING.tags.length<4&&RATING.tags.push(t);drawRate();return}

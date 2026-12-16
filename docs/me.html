@@ -24,6 +24,10 @@ form{display:flex;gap:8px}input{flex:1;height:46px;border:1px solid var(--line);
 ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}li small{display:block;color:var(--mute)}
 a{color:var(--courtink)}.mute{color:var(--mute);font-size:13px}
 svg.trend{width:100%;height:120px;display:block}
+.rbtn{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:4px 12px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:34px}
+.rform{margin-top:8px;display:grid;gap:8px}.stars button{border:0;background:none;font-size:30px;line-height:1;color:#c9cfdb;cursor:pointer;padding:2px 4px;min-width:44px;min-height:44px}.stars button.on{color:#f5b400}
+.tgs{display:flex;flex-wrap:wrap;gap:6px}.tgs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 11px;font:500 13px Inter,sans-serif;cursor:pointer}.tgs button[aria-pressed=true]{background:var(--court);color:#fff;border-color:var(--court)}
+textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:8px 12px;font:inherit}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--soft);margin-left:6px}
 </style>
 </head>
@@ -58,7 +62,9 @@ async function show(u){u=u.trim().replace(/^@/,'').replace(/^.*reclub\.co\/playe
  const P=(H||[]).map(x=>({...x,t:Date.parse(x.starts_at)/1000}));
  const name=up[0]?.name||'';
  if(!up.length&&!P.length){$('out').innerHTML=`<div class="card"><h2>No games found for @${esc(u)}</h2><p>We couldn't find this username in any upcoming JB game${H===null?'':' or game history'}. Check the spelling on your Reclub profile.</p></div>`;return}
- const clubs={};for(const x of P){const c=short(x.club)||'Other';clubs[c]=(clubs[c]||0)+1}
+ const clubs={},full={};for(const x of P){const c=short(x.club)||'Other';clubs[c]=(clubs[c]||0)+1;(full[c]??={})[x.club]=((full[c]||{})[x.club]||0)+1}
+ const fullOf=c=>Object.entries(full[c]||{}).sort((a,b)=>b[1]-a[1])[0]?.[0]||c;
+ const recent=[...new Set(P.filter(x=>now-x.t<28*86400&&x.club).map(x=>short(x.club)))].slice(0,6);ME=u;
  const venues={};for(const x of P){venues[x.venue]=(venues[x.venue]||0)+1}
  const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
  const hours=P.reduce((a,x)=>a+(x.minutes||120)/60,0),spent=P.reduce((a,x)=>a+(+x.fee||0),0);
@@ -74,10 +80,28 @@ async function show(u){u=u.trim().replace(/^@/,'').replace(/^.*reclub\.co\/playe
   ${P.length?`<p class="mute">About RM${Math.round(spent)} in game fees so far · ${P.length} game${P.length>1?'s':''} since 15 Dec 2026</p>`:''}</div>
  ${up.length?`<div class="card"><h2>📅 Coming up</h2><ul>${up.map(x=>`<li><a href="https://reclub.co/m/${esc(x.m.c)}" target="_blank" rel="noopener">${esc(x.m.n.replace(/\s+/g,' ').trim().slice(0,70))}</a>${ST[x.st]||''}<small>${fmtDay(x.m.s)}, ${fmtT(x.m.s)} · ${esc(x.m.v)} · ${x.j}/${x.m.cap} joined</small></li>`).join('')}</ul></div>`:''}
  ${dp.length>=2?`<div class="card"><h2>📈 DUPR over time</h2><div style="color:var(--courtink)">${trend(dp)}</div><p class="mute">From ${dp[0].d.toFixed(2)} to ${dp[dp.length-1].d.toFixed(2)} (${(dp[dp.length-1].d-dp[0].d>=0?'+':'')+(dp[dp.length-1].d-dp[0].d).toFixed(2)}) across your games here.</p></div>`:''}
+ ${recent.length?`<div class="card"><h2>⭐ Rate your clubs</h2><p class="mute">You played with these clubs in the last 4 weeks. Your rating helps other players pick a good game.</p><ul>${recent.map(c=>`<li><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(c)}</span><button class="rbtn" data-rc="${esc(fullOf(c))}" data-rn="${esc(c)}">★ Rate</button></div><div class="rslot"></div></li>`).join('')}</ul></div>`:''}
  ${P.length?`<div class="card"><h2>👑 Your clubs</h2><ul>${top(clubs,5).map(([c,n])=>`<li>${esc(c)}<small>${n} game${n>1?'s':''}</small></li>`).join('')}</ul>${Object.keys(venues).length>1?`<p class="mute">Favourite venue: ${esc(top(venues,1)[0][0])}</p>`:''}</div>
  <div class="card"><h2>🏓 Games played</h2><ul>${P.slice(0,15).map(x=>`<li>${esc(String(x.title||'').replace(/\s+/g,' ').trim().slice(0,70))}<small>${fmtDay(x.t)}, ${fmtT(x.t)} · ${esc(x.venue)} · ${x.joined}/${x.cap} players${x.dupr!=null?` · your DUPR ${(+x.dupr).toFixed(2)}`:''}</small></li>`).join('')}</ul></div>`
  :`<div class="card"><h2>🏓 Games played</h2><p>${H===null?'Game history is not switched on yet.':'None yet. Your finished games will show here from now on.'}</p></div>`}`;
 }
+// rating a club right here (same review as on the main page; it shows once Reclub confirms you played there)
+let ME='';const RTAGS=['Well organised','Beginner friendly','Starts on time','Good value','Fun crowd','Competitive'];
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-rc]');
+ if(b){const slot=b.closest('li').querySelector('.rslot');if(slot.innerHTML){slot.innerHTML='';return}
+  slot.innerHTML=`<div class="rform" data-club="${esc(b.dataset.rc)}" data-stars="0"><div class="stars">${[1,2,3,4,5].map(n=>`<button type="button" data-st="${n}" aria-label="${n} star${n>1?'s':''}">★</button>`).join('')}</div>
+  <div class="tgs">${RTAGS.map(t=>`<button type="button" data-tg="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>
+  <textarea maxlength="400" placeholder="Anything else? (optional)" aria-label="Comment"></textarea><div><button type="button" class="btn" data-send>Send rating</button> <span class="mute" data-msg></span></div></div>`;return}
+ const st=e.target.closest('[data-st]');if(st){const f=st.closest('.rform');f.dataset.stars=st.dataset.st;f.querySelectorAll('[data-st]').forEach(x=>x.classList.toggle('on',+x.dataset.st<=+st.dataset.st));return}
+ const tg=e.target.closest('[data-tg]');if(tg){tg.setAttribute('aria-pressed',tg.getAttribute('aria-pressed')!=='true');return}
+ const sd=e.target.closest('[data-send]');if(sd){const f=sd.closest('.rform'),m=f.querySelector('[data-msg]');
+  if(!+f.dataset.stars){m.textContent='Tap the stars first.';return}
+  sd.disabled=true;m.textContent='Sending…';
+  try{const r=await fetch(SB+'/rest/v1/rpc/review_add',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_club:f.dataset.club,p_username:ME,p_stars:+f.dataset.stars,p_tags:[...f.querySelectorAll('[data-tg][aria-pressed=true]')].map(x=>x.dataset.tg),p_comment:f.querySelector('textarea').value})});
+   if(!r.ok)throw 0;f.innerHTML='<p class="mute">Thanks! 🙌 Your rating shows on the club within about 15 minutes.</p>'}
+  catch(_){sd.disabled=false;m.textContent='Could not send it. Try again in a moment.'}}
+});
 $('f').onsubmit=e=>{e.preventDefault();show($('u').value)};
 const start=decodeURIComponent(location.hash.slice(1))||load('jbpf.un','');if(start){$('u').value=start;show(start)}
 </script>

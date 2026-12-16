@@ -104,9 +104,12 @@ def whatsapp_watches(data, now):
     return f'{len(rows)} waiting, {sent} sent, {dropped} ended'
 
 
-def tg_send(chat, html):
+def tg_send(chat, html, buttons=None):
+    body = {'chat_id': chat, 'text': html[:4000], 'parse_mode': 'HTML', 'disable_web_page_preview': True}
+    if buttons:
+        body['reply_markup'] = {'inline_keyboard': buttons}
     req = urllib.request.Request(f'https://api.telegram.org/bot{TG_TOKEN}/sendMessage', method='POST',
-                                 data=json.dumps({'chat_id': chat, 'text': html[:4000], 'parse_mode': 'HTML', 'disable_web_page_preview': True}).encode(),
+                                 data=json.dumps(body).encode(),
                                  headers={'Content-Type': 'application/json'})
     try:
         urllib.request.urlopen(req, timeout=30).read()
@@ -135,6 +138,12 @@ def telegram_alerts(data, now, new_by_club):
         reminded = {}
     joined_of = lambda g: sum(1 for p in (g.get('p') or '').split('~') if p.split('|')[1:2] == ['1'])
     when_of = lambda g: dt.datetime.fromtimestamp(g['s'], MYT)
+    rate_path = os.path.join('state', 'tg_rate.json')
+    try:
+        rate_state = json.load(open(rate_path))
+    except Exception:
+        rate_state = {}
+    to_rate, asked = rate_state.get('games', {}), rate_state.get('asked', {})
     sent = 0
     for w in rows:
         res, done = None, False
@@ -155,6 +164,9 @@ def telegram_alerts(data, now, new_by_club):
         elif w['kind'] == 'remind':
             u = w['target'].lower()
             done_codes = set(reminded.get(str(w['id']), []))
+            for g in data.get('meets', []):  # remember the games this player joined, to ask how it was afterwards
+                if now < g['s'] < now + 26 * 3600 and any((p.split('|') + [''] * 5)[4].lower() == u and p.split('|')[1:2] == ['1'] for p in (g.get('p') or '').split('~') if p):
+                    to_rate.setdefault(str(w['chat']), {})[g['c']] = [g['cl'], g['s'] + (g.get('du') or 120) * 60, u]
             for g in data.get('meets', []):
                 if g['c'] in done_codes or not (now + 40 * 60 <= g['s'] <= now + 75 * 60):
                     continue
@@ -169,6 +181,29 @@ def telegram_alerts(data, now, new_by_club):
             sent += 1
         if done or res == 'blocked':  # one-off alert sent / game gone, or the person blocked the bot
             api('DELETE', f"tg_subs?id=eq.{w['id']}")
+    # "How was it?" the morning after (10am-9pm): one question per player at a time, the same club at most every 2 weeks
+    local_h = dt.datetime.fromtimestamp(now, MYT).hour
+    chats_on = {str(w['chat']) for w in rows if w['kind'] == 'remind'}
+    for chat, gs in list(to_rate.items()):
+        gs = {c: v for c, v in gs.items() if now - v[1] < 30 * 3600}  # forget games that ended more than a day ago
+        to_rate[chat] = gs
+        if chat not in chats_on or not (10 <= local_h < 21):
+            continue
+        done = [(c, v) for c, v in gs.items() if v[1] < now - 3600 and now - asked.get(f'{chat}|{v[0]}', 0) > 14 * 86400]
+        if not done:
+            continue
+        code, (club, end, u) = max(done, key=lambda x: x[1][1])
+        when = 'last night' if dt.datetime.fromtimestamp(end, MYT).date() < dt.datetime.fromtimestamp(now, MYT).date() else 'earlier today'
+        cb = club.encode()[:52].decode('utf-8', 'ignore')
+        res = tg_send(int(chat), f"🏓 How was <b>{esc(club)}</b> {when}?\nTap the stars to rate it. It helps other players pick a good game 🙏",
+                      [[{'text': '⭐' * n, 'callback_data': f'rv|{n}|{cb}'} for n in (1, 2, 3)], [{'text': '⭐' * n, 'callback_data': f'rv|{n}|{cb}'} for n in (4, 5)]])
+        if res is True:
+            sent += 1
+        for c, v in list(gs.items()):  # one question per club, then wait
+            if v[0] == club:
+                del gs[c]
+        asked[f'{chat}|{club}'] = now
+    json.dump({'games': {k: v for k, v in to_rate.items() if v}, 'asked': {k: t for k, t in asked.items() if now - t < 15 * 86400}}, open(rate_path, 'w'))
     live = {str(w['id']) for w in rows}
     json.dump({k: v[-20:] for k, v in reminded.items() if k in live}, open(rem_path, 'w'))
     return f'{len(rows)} on, {sent} sent'

@@ -26,6 +26,10 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .bars{display:flex;align-items:flex-end;gap:3px;height:90px;margin-top:6px}.bars i{flex:1;background:light-dark(#dbe4f7,#24304a);border-radius:4px 4px 0 0;display:flex;align-items:flex-end;overflow:hidden}.bars i b{display:block;width:100%;background:var(--courtink)}
 ul.tips{margin:0;padding-left:20px}ul.tips li{margin:4px 0}
 .btn{display:inline-block;border:0;border-radius:12px;padding:10px 16px;font:600 15px Inter,sans-serif;background:var(--court);color:#fff;cursor:pointer;text-decoration:none}
+.rvl{list-style:none;margin:0;padding:0}.rvl li{padding:10px 0;border-top:1px solid var(--line)}.rvl li:first-child{border-top:0}
+.rply{margin-top:6px;padding:6px 10px;background:var(--soft);border-radius:8px;font-size:14px}
+.rf{display:grid;gap:6px;margin-top:8px}.rf textarea,#code{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:8px 12px;font:inherit}.rf textarea{min-height:60px}
+#codeF{display:flex;gap:8px;margin-top:6px}details.code{margin-top:12px}details.code summary{cursor:pointer;font-weight:600}
 </style>
 </head>
 <body>
@@ -49,7 +53,7 @@ async function data(){for(const u of SRC){try{const r=await fetch(u+'?t='+Date.n
 (async()=>{
  const c=new URLSearchParams(location.search).get('c')||'';document.title=c+' · Club dashboard';$('h').textContent=c||'Club dashboard';
  if(!c){$('out').innerHTML='<div class="card">Open a club from the site and tap 📊 Club dashboard.</div>';return}
- const [D,S,G,F,R]=await Promise.all([data(),rpc('club_stats',{c,days:60}),rpc('club_games',{c,days:60}),rpc('club_fill',{days:60}),rpc('club_ratings',{})]);
+ const [D,S,G,F,R,V]=await Promise.all([data(),rpc('club_stats',{c,days:60}),rpc('club_games',{c,days:60}),rpc('club_fill',{days:60}),rpc('club_ratings',{}),rpc('club_reviews',{c})]);REV=V||[];CLUB=c;
  const now=Date.now()/1000,up=(D.meets||[]).filter(m=>m.s+600>now),mine=up.filter(m=>m.cl===c).sort((a,b)=>a.s-b.s),social=up.filter(m=>!TRAIN.test(m.n));
  const myPh=med(mine.map(ph)),jbPh=med(social.map(ph)),myD=avg(mine.flatMap(duprs)),jbD=avg(social.flatMap(duprs));
  const fill=(F||[]).find(x=>x.club===c),rate=(R||[]).find(x=>x.club===c),hist=S&&S.games?S:null;
@@ -73,9 +77,21 @@ async function data(){for(const u of SRC){try{const r=await fetch(u+'?t='+Date.n
  ${hist&&hist.slots&&hist.slots.length?`<div class="card"><h2>🗓️ By day and time</h2><table><tr><th>Slot</th><th class="n">Games</th><th class="n">Players</th><th>How full</th><th class="n">RM/h</th></tr>
   ${hist.slots.map(x=>`<tr><td>${DOW[x.dow]} ${fmtH(x.hr)}</td><td class="n">${x.n}</td><td class="n">${Math.round(x.avg_joined)}</td><td><div class="bar"><i style="width:${Math.round((x.avg_fill||0)*100)}%"></i></div></td><td class="n">${x.rm_h??'–'}</td></tr>`).join('')}</table></div>`:''}
  <div class="card"><h2>📅 Coming up</h2>${mine.length?`<table><tr><th>When</th><th>Venue</th><th class="n">Joined</th></tr>${mine.map(m=>`<tr><td><a href="https://reclub.co/m/${esc(m.c)}" target="_blank" rel="noopener">${fmtDay(m.s)}, ${fmtT(m.s)}</a></td><td>${esc(m.v)}</td><td class="n">${joinedOf(m)}/${m.cap}</td></tr>`).join('')}</table>`:'<p>No upcoming games listed this week.</p>'}</div>
+ <div class="card" id="revs"><h2>⭐ Reviews</h2>${REV.length?`<ul class="rvl">${REV.map(x=>`<li data-id="${x.id}"><b>${'★'.repeat(x.stars)}${'☆'.repeat(5-x.stars)}</b> ${x.comment?esc(x.comment):''}${x.tags&&x.tags.length?` <small class="mute">· ${esc(x.tags.join(', '))}</small>`:''}<br><small class="mute">@${esc(x.username)} · ${new Date(x.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</small>${x.reply?`<div class="rply"><b>Your reply:</b> ${esc(x.reply)}</div>`:''}<div class="rbox"></div></li>`).join('')}</ul>
+  <details class="code"><summary>Reply as the club</summary><p class="mute">Organisers: ask Pickle Kaki for your club's reply code, enter it here, then reply under any review.</p><form id="codeF"><input id="code" placeholder="Reply code" autocomplete="off" aria-label="Reply code"><button class="btn">Unlock</button></form><p class="mute" id="codeM"></p></details>`:'<p class="mute">No reviews yet. Players who played your games can rate you on the club page or from the Telegram bot.</p>'}</div>
  <div class="card"><h2>🔗 Share</h2><p class="mute">Your club page on Pickle Kaki, with your games, who's playing and reviews:</p><a class="btn" href="./#club=${encodeURIComponent(c)}">Open club page</a></div>
  <p class="mute">From public Reclub games at JB venues. Totals only: no player names are shown here.</p>`;
 })();
+let REV=[],CLUB='',CODE='';
+document.addEventListener('submit',async e=>{
+ if(e.target.id==='codeF'){e.preventDefault();const c=$('code').value.trim();if(!c)return;$('codeM').textContent='Checking…';
+  if(await rpc('club_code_ok',{p_club:CLUB,p_code:c})!==true){$('codeM').textContent='That code doesn\'t match this club.';return}
+  CODE=c;$('codeM').textContent='Unlocked ✅ Reply boxes are under each review.';
+  document.querySelectorAll('.rvl li').forEach(li=>{const r=REV.find(x=>x.id==li.dataset.id);li.querySelector('.rbox').innerHTML=`<form class="rf"><textarea maxlength="400" aria-label="Your reply" placeholder="Reply to @${esc(r.username)} (shown under the review)">${esc(r.reply||'')}</textarea><button class="btn">Post reply</button> <span class="mute"></span></form>`})}
+ const f=e.target.closest('.rf');if(f){e.preventDefault();const li=f.closest('li'),m=f.querySelector('span');m.textContent='Sending…';
+  const r=await rpc('review_reply',{p_id:+li.dataset.id,p_code:CODE,p_text:f.querySelector('textarea').value});
+  m.textContent=r==='ok'?'Posted ✅':'Could not post it. Check the code and try again.'}
+});
 </script>
 </body>
 </html>
