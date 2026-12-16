@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 13:00';
+const VERSION = '2026-12-16 13:10';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -852,7 +852,8 @@ if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   }
   if (req.method === 'GET' && u.searchParams.get('tgsetup')) {  // one-time: point Telegram at this function (needs TELEGRAM_SECRET)
     if (u.searchParams.get('tgsetup') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_TOKEN')) return new Response('Telegram: secret or token missing or wrong', { status: 403 });
-    const a = await tg('setWebhook', { url: `${u.origin}${u.pathname}`.replace('http://', 'https://'), secret_token: env('TELEGRAM_SECRET'), allowed_updates: ['message', 'edited_message'], drop_pending_updates: true });
+    const fn = u.pathname.split('/').filter(Boolean).pop() || 'swift-task';  // inside Supabase the path is just /<function name>
+    const a = await tg('setWebhook', { url: `${(env('SUPABASE_URL') || 'https://nfamgmuuijfgynttiydz.supabase.co').replace(/\/$/, '')}/functions/v1/${fn}`, secret_token: env('TELEGRAM_SECRET'), allowed_updates: ['message', 'edited_message'], drop_pending_updates: true });
     const b = await tg('setMyCommands', { commands: [{ command: 'start', description: 'What I can do' }, { command: 'menu', description: 'Quick buttons' }] });
     const me = await tg('getMe', {});
     return new Response(a && a.ok ? `Telegram bot @${me?.result?.username} is connected ✅ Open t.me/${me?.result?.username} and say hi.` : 'Telegram setWebhook failed', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
