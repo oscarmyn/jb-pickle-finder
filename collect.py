@@ -99,6 +99,19 @@ def merge_players(fresh, now):
     return rows
 
 
+def listed_comps():
+    """Competition ids from competitions.txt and from links people added (website / WhatsApp bot)."""
+    listed = set()
+    try:
+        for line in open(os.path.join(ROOT, 'competitions.txt'), encoding='utf-8'):
+            m = re.search(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', line)
+            if m and not line.lstrip().startswith('#'):
+                listed.add(m.group(0))
+    except FileNotFoundError:
+        pass
+    return listed | comp_links()
+
+
 def comp_links():
     """Competition links people added on the website or through the WhatsApp bot (Supabase comp_links)."""
     url, key = os.environ.get('SUPABASE_URL', '').rstrip('/'), os.environ.get('SUPABASE_SERVICE_KEY', '')
@@ -115,15 +128,7 @@ def comp_links():
 
 async def competitions(ctx):
     known = load(os.path.join(STATE, 'comps.json'), {})
-    listed = set()
-    try:
-        for line in open(os.path.join(ROOT, 'competitions.txt'), encoding='utf-8'):
-            m = re.search(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', line)
-            if m and not line.lstrip().startswith('#'):
-                listed.add(m.group(0))
-    except FileNotFoundError:
-        pass
-    listed |= comp_links()
+    listed = listed_comps()
     page = await ctx.new_page()
     await page.goto('https://reclub.co/', wait_until='domcontentloaded')
     res = await page.evaluate(JS['comps'], {'ids': sorted(set(known) | listed), 'now': int(time.time())})
@@ -452,7 +457,8 @@ async def main():
                 data['updated']['tourn'] = runs['tourn'] = int(time.time())
             except Exception as e:
                 print('tournaments FAILED:', e)
-        if mode != 'live' or not data.get('comps'):
+        new_links = listed_comps() - set(load(os.path.join(STATE, 'comps.json'), {}))  # a newly added link shows within 15 minutes
+        if mode != 'live' or not data.get('comps') or new_links:
             try:
                 data['comps'] = await competitions(ctx)
                 data['updated']['comps'] = int(time.time())

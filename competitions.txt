@@ -1,3 +1,5 @@
 # Reclub competitions to show on the site, one link per line, e.g.
 # https://reclub.co/c/019f2723-0a40-7392-b919-e39dfd9bff6d
 # Past competitions drop off on their own. Lines starting with # are ignored.
+# NPC ver.5 by J&G Global Logistics (PIKA PIKA JB), 16 Jan 2027, 76 Pickle Hub
+https://reclub.co/c/01a208f6-cfe6-7e29-b179-e3d7af9a58fc
