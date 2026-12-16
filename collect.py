@@ -56,6 +56,11 @@ async def reclub(ctx, mode, old_meets, only=None):
     print('reclub:', '; '.join(res['log']))
     if len(res['meets']) < (len(known) // 2 if only is not None else max(10, len(known) // 2)):
         raise RuntimeError('too few Reclub games, keeping previous data')
+    # club logos (Reclub's public group pictures), kept for the club share picture
+    if res.get('clubImg'):
+        logos = load(os.path.join(STATE, 'club_logos.json'), {})
+        logos.update(res['clubImg'])
+        save(os.path.join(STATE, 'club_logos.json'), logos)
     if only is not None:  # quick: just the line-ups; the 15-minute update does the rest
         save(os.path.join(STATE, 'dupr_cache.json'), res['duprCache'])
         return res['meets'], 'quick', []
@@ -443,7 +448,7 @@ async def main():
     do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
-            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {})}
+            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'clogo': old.get('clogo', {})}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -556,6 +561,7 @@ async def main():
             await side
         await browser.close()
     data['generated'] = int(time.time())
+    data['clogo'] = load(os.path.join(STATE, 'club_logos.json'), {})
     today = datetime.datetime.now(MYT).date().isoformat()
     data['tourn'] = [t for t in data['tourn'] if t[3] >= today]
     data['comps'] = [c for c in data['comps'] if (c.get('e') or c['s']) >= now - 6 * 3600]

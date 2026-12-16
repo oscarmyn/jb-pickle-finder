@@ -607,15 +607,23 @@ function shareClub(c){const url=`${location.origin}${location.pathname}#club=${e
 async function clubImage(c,up,url){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
  try{await document.fonts.load('800 80px Archivo');await document.fonts.load('600 40px Inter')}catch(e){}
  const F=(w,sz,f)=>`${w} ${sz}px ${f||'Inter'}, system-ui, sans-serif`,hue=clubHue(c),R=RATE[c],Hs=HIST[c];
+ const logo=await new Promise(ok=>{const u=(D.clogo||{})[c];if(!u)return ok(null);const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=u;setTimeout(()=>ok(null),4000)});
  const bg=x.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#123a8f');bg.addColorStop(1,'#0b1f52');x.fillStyle=bg;x.fillRect(0,0,W,H);
- x.globalAlpha=.07;x.strokeStyle='#fff';x.lineWidth=10;x.strokeRect(70,980,W-140,600);x.beginPath();x.moveTo(W/2,980);x.lineTo(W/2,H);x.stroke();x.globalAlpha=1;
- x.fillStyle='#d7f23c';x.beginPath();x.arc(W-120,120,46,0,7);x.fill();x.fillStyle='#123a8f';for(const [a,b] of [[-14,-14],[14,-10],[-8,14],[16,16],[0,0]]){x.beginPath();x.arc(W-120+a,120+b,5,0,7);x.fill()}
+ const gl=x.createRadialGradient(W-80,160,0,W-80,160,520);gl.addColorStop(0,`hsla(${hue},75%,60%,.32)`);gl.addColorStop(1,`hsla(${hue},75%,60%,0)`);x.fillStyle=gl;x.fillRect(0,0,W,H);  // soft club-colour glow
+ x.globalAlpha=.07;x.strokeStyle='#fff';x.lineWidth=10;x.strokeRect(70,1060,W-140,600);x.beginPath();x.moveTo(W/2,1060);x.lineTo(W/2,H);x.stroke();x.globalAlpha=1;
  x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('PICKLE KAKI',72,110);
- x.fillStyle=`hsl(${hue} 70% 60%)`;x.beginPath();x.roundRect(72,146,200,52,26);x.fill();x.fillStyle='#08142f';x.font=F(800,28,'Archivo');x.fillText('JB CLUB',100,182);
- let y=300;x.fillStyle='#fff';x.font=F(800,84,'Archivo');for(const l of wrapText(x,c.replace(/\s+/g,' ').trim(),W-144,2)){x.fillText(l,72,y);y+=94}
- if(R){y+=10;x.fillStyle='#f5c542';x.font=F(800,60,'Archivo');const st='★ '+Number(R.avg).toFixed(1);x.fillText(st,72,y);const w=x.measureText(st).width;x.fillStyle='#c9d6f5';x.font=F(500,34);x.fillText(`from ${R.n} player review${R.n>1?'s':''}`,72+w+20,y-6);y+=30
-  if(R.tags&&R.tags.length){y+=12;let px=72;x.font=F(600,32);for(const t of R.tags){const w2=x.measureText(t).width+44;if(px+w2>W-72)break;x.fillStyle='#ffffff1f';x.beginPath();x.roundRect(px,y,w2,58,29);x.fill();x.fillStyle='#fff';x.fillText(t,px+22,y+40);px+=w2+14}y+=58}}
- if(Hs&&Hs.games>0){y+=74;x.fillStyle='#c9d6f5';x.font=F(600,30);x.fillText('LAST 30 DAYS',72,y);y+=58;const T=[[String(Hs.games),Hs.games>1?'games':'game'],[String(Math.round(Hs.avg_joined)),'players each']];if(Hs.avg_fill!=null)T.push([Math.round(Hs.avg_fill*100)+'%','full']);
+ // club logo (Reclub group picture) in a ring, or the club's initials
+ const LX=72,LY=150,LS=210;x.fillStyle='#fff';x.beginPath();x.arc(LX+LS/2,LY+LS/2,LS/2+8,0,7);x.fill();
+ x.save();x.beginPath();x.arc(LX+LS/2,LY+LS/2,LS/2,0,7);x.clip();
+ if(logo){const k=Math.max(LS/logo.width,LS/logo.height);x.drawImage(logo,LX+(LS-logo.width*k)/2,LY+(LS-logo.height*k)/2,logo.width*k,logo.height*k)}
+ else{x.fillStyle=`hsl(${hue} 70% 60%)`;x.fillRect(LX,LY,LS,LS);x.fillStyle='#08142f';x.font=F(800,84,'Archivo');x.textAlign='center';x.fillText(c.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'🏓',LX+LS/2,LY+LS/2+30);x.textAlign='left'}
+ x.restore();
+ const RX=LX+LS+44;x.fillStyle=`hsl(${hue} 70% 60%)`;x.beginPath();x.roundRect(RX,LY+28,190,50,25);x.fill();x.fillStyle='#08142f';x.font=F(800,26,'Archivo');x.fillText('JB CLUB',RX+30,LY+62);
+ if(R){x.fillStyle='#f5c542';x.font=F(800,64,'Archivo');const st='★ '+Number(R.avg).toFixed(1);x.fillText(st,RX,LY+160);const w=x.measureText(st).width;x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText(`${R.n} player review${R.n>1?'s':''}`,RX+w+18,LY+152)}
+ else{x.fillStyle='#c9d6f5';x.font=F(500,32);x.fillText('Games in Johor Bahru',RX,LY+150)}
+ let y=LY+LS+110;x.fillStyle='#fff';x.font=F(800,80,'Archivo');for(const l of wrapText(x,c.replace(/\s+/g,' ').trim(),W-144,2)){x.fillText(l,72,y);y+=90}
+ if(R&&R.tags&&R.tags.length){y-=26;let px=72;x.font=F(600,30);for(const t of R.tags){const w2=x.measureText(t).width+44;if(px+w2>W-72)break;x.fillStyle='#ffffff1f';x.beginPath();x.roundRect(px,y,w2,56,28);x.fill();x.fillStyle='#fff';x.fillText(t,px+22,y+38);px+=w2+14}y+=56}
+ if(Hs&&Hs.games>0){y+=70;x.fillStyle='#c9d6f5';x.font=F(600,30);x.fillText('LAST 30 DAYS',72,y);y+=58;const T=[[String(Hs.games),Hs.games>1?'games':'game'],[String(Math.round(Hs.avg_joined)),'players each']];if(Hs.avg_fill!=null)T.push([Math.round(Hs.avg_fill*100)+'%','full']);
   let px=72;for(const [a,b] of T){x.fillStyle='#fff';x.font=F(800,60,'Archivo');x.fillText(a,px,y);const w=x.measureText(a).width;x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText(b,px+w+12,y);px+=w+12+x.measureText(b).width+48}}
  if(up.length){y+=80;x.fillStyle='#c9d6f5';x.font=F(600,30);x.fillText('COMING UP',72,y);
   for(const g of up.slice(0,4)){y+=56;x.fillStyle='#fff';x.font=F(700,36);const d=`${dLabel(g.day)}, ${fmtT(g.s)}`;x.fillText(d,72,y);const dw=x.measureText(d).width;x.fillStyle='#c9d6f5';x.font=F(500,32);let v=g.v;while(x.measureText(v).width>W-144-dw-260&&v.length>3)v=v.slice(0,-1);x.fillText((v!==g.v?v.trim()+'…':v),72+dw+18,y);

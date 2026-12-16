@@ -35,13 +35,14 @@ async (opts) => {
   }
 
   // read each game page: details + who joined
-  const games = new Map(), gameClub = {}, compIds = new Set();
+  const games = new Map(), gameClub = {}, compIds = new Set(), clubImg = {};
   const doGames = () => pool([...codes.keys()].filter(c => !games.has(c)), 5, async c => {
     const d = (await J('/m/' + c))?.['meet-' + c]; const m = d?.meet;
     if (!m) { games.set(c, null); return; }
     const loc = m.venue?.location;
     if (T(m.isCancelled) || m.sportId !== 36 || !inArea(loc, m.startDatetime)) { games.set(c, null); return; }
     gameClub[c] = d.group?.slug;
+    if (d.group?.name && /^https:\/\/assets\.reclub\.co\//.test(d.group?.imageUrl || '')) clubImg[String(d.group.name).trim().slice(0, 30)] = d.group.imageUrl;
     for (const x of String(m.notes || '').matchAll(/reclub\.co\/c\/([0-9a-f-]{36})/g)) compIds.add(x[1]);
     games.set(c, { code: c, name: m.name, notes: String(m.notes || ''), start: m.startDatetime, dur: m.duration, cap: m.numPlayers, // Reclub feeType: 2 = paid (feeAmount), 1 = free (any feeAmount left is ignored, Reclub shows 'Free'), 0 = no fee set
       fee: m.feeType == null || m.feeType === 2 ? m.feeAmount : m.feeType === 1 ? 0 : null, cur: m.feeCurrency,
@@ -86,5 +87,5 @@ async (opts) => {
   log.push(mode + ': games ' + out.length + ', players ' + players.length + ' (rated ' + players.filter(p => p[3] != null || p[4] != null).length + ')');
   const clubPlayers = {}; list.forEach(m => { const k = String(m.club).trim().slice(0, 30); if (!k) return; m.players.forEach(p => { if (p.u && p.st === 1 && users[p.u]?.un) (clubPlayers[k] = clubPlayers[k] || new Set()).add(String(users[p.u].un).toLowerCase()); }); });
   Object.keys(clubPlayers).forEach(k => { clubPlayers[k] = [...clubPlayers[k]]; });
-  return { meets: out, players, clubPlayers, compIds: [...compIds], clubsWithGames: [...new Set(list.map(m => gameClub[m.code]).filter(Boolean))], duprCache: cache, log };
+  return { meets: out, players, clubPlayers, clubImg, compIds: [...compIds], clubsWithGames: [...new Set(list.map(m => gameClub[m.code]).filter(Boolean))], duprCache: cache, log };
 }
