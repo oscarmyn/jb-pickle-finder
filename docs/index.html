@@ -35,6 +35,7 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .rep{border:0;background:none;cursor:pointer;font-size:12px;opacity:.55;padding:2px 4px}.rep:hover{opacity:1}
 .rply{display:block;margin-top:6px;padding:6px 10px;background:#f1f5fd;border-radius:8px;font-size:13px}
+.scl{font-weight:600;color:hsl(var(--ch) 55% 34%)}@media (prefers-color-scheme:dark){.scl{color:hsl(var(--ch) 70% 72%)}}
 </style>
 </head>
 <body>
@@ -703,7 +704,7 @@ function soonCard(){if(st.club||st.q.trim()||(st.day!=='next'&&st.day!==today())
  if(!L.length)return'';
  const n=new Date(Date.now()+8*3600e3),at=Math.ceil(((n.getUTCHours()*60+n.getUTCMinutes())-G0)/30),day=today();
  const vn=VEN().filter(v=>{const g=grid(v,day);return g&&g.slice(at,at+2).length===2&&g.slice(at,at+2).every(x=>typeof x==='number'&&x>0)}).length;
- return `<div class="soon"><h4>⏱️ Starting soon <small>next 3 hours, busiest first</small></h4>${bell({kind:'soon',target:st.me!=null?String(st.me):'any',label:'Last-minute spots'+(st.me!=null?' near DUPR '+st.me:'')},'Alert me about last-minute spots'+(st.me!=null?' at my level':''),'Last-minute alerts on')}${L.map(g=>`<button class="sg" data-soon="${esc(g.c)}"><span class="tm">${esc(fmtT(g.s))}</span><span class="nm">${esc(g.n)}<small>${esc(g.v)}</small></span><span class="jn pill fill f${ftier(g)}"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.joined}/${g.cap}</span></button>`).join('')}
+ return `<div class="soon"><h4>⏱️ Starting soon <small>next 3 hours, busiest first</small></h4>${bell({kind:'soon',target:st.me!=null?String(st.me):'any',label:'Last-minute spots'+(st.me!=null?' near DUPR '+st.me:'')},'Alert me about last-minute spots'+(st.me!=null?' at my level':''),'Last-minute alerts on')}${L.map(g=>`<button class="sg" data-soon="${esc(g.c)}"><span class="tm">${esc(fmtT(g.s))}</span><span class="nm">${esc(g.n)}<small>${g.cl?`<b class="scl" style="--ch:${clubHue(g.cl)}">${esc(g.cl.split(/[@|(（]/)[0].trim())}</b>${g.cl.trim().toLowerCase()===g.v.trim().toLowerCase()?'':' · '+esc(g.v)}`:esc(g.v)}</small></span><span class="jn pill fill f${ftier(g)}"><i style="width:${Math.min(100,Math.round(g.pct*100))}%"></i>${g.joined}/${g.cap}</span></button>`).join('')}
  ${vn&&at>=0?`<a class="cn" href="#courts">🎾 ${vn} venue${vn>1?'s':''} with a court available in the next hour ›</a>`:''}</div>`}
 function botCard(){if(!botOn()||load('jbpf.wa.hide',0))return'';
  const q=[['🏓','Games tonight','games tonight'],['🎾','Courts at 8pm','courts 8pm tonight'],['📍','Games near me','near me'],['☰','More options','menu']];
