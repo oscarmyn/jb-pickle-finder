@@ -317,7 +317,7 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
 <dialog id="gimg">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Share this game</h2><button type="button" aria-label="Close" onclick="this.closest('dialog').close()" style="border:0;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer">×</button></div>
  <img id="gimgI" alt="Game card image" style="display:block;width:100%;max-width:360px;margin:0 auto 14px;border-radius:14px;box-shadow:0 4px 18px #0003">
- <button class="btn" style="width:100%" id="gimgS">Share</button><a id="gimgD" hidden download="jb-pickle-game.png"></a>
+ <button class="btn" style="width:100%" id="gimgS">Share</button><p class="sub" id="gimgN" style="white-space:normal;margin:8px 0 0;text-align:center"></p><a id="gimgD" hidden download="jb-pickle-game.png"></a>
 </dialog>
 <dialog id="ios">
  <h2>Add Pickle JB to your Home Screen</h2>
@@ -438,7 +438,10 @@ async function gameImage(g){const W=1080,H=1350,cv=document.createElement('canva
 async function openShare(make,fname,text){const d=document.getElementById('gimg'),I=document.getElementById('gimgI'),D=document.getElementById('gimgD'),S=document.getElementById('gimgS');
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await make(),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=fname;S.disabled=false;
  const file=new File([b],fname,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent='Share';
- S.onclick=()=>{if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
+ const N=document.getElementById('gimgN');N.textContent='';
+ // some apps (WhatsApp on Android) drop the text when a picture is shared, so the message with the link is also copied: long-press and paste it
+ S.onclick=async()=>{try{await navigator.clipboard.writeText(text);N.textContent='✅ Message with the sign-up link copied. If it doesn\'t show with the picture, paste it in the chat.'}catch(_){}
+  if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
 async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;track('share','image');const link=`https://reclub.co/m/${g.c}`;
  openShare(()=>gameImage(g),`jb-pickle-${g.c}.png`,`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`)}
 // Tournament poster for sharing: name, dates, venue, prize pool, categories with spots left, QR to sign up
