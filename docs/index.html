@@ -740,7 +740,7 @@ function games(){
  // opens on Today; late at night when today's games are over, on the next day with games
  if(st.day==='auto'){const t=today(),ks=[...new Set(base.map(g=>g.day))].sort();st.day=base.some(g=>g.day===t)?t:(ks.find(k=>k>t)||'next')}
  const inDay=g=>st.day==='all'||(st.day==='next'?true:g.day===st.day);
- $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,/^(Today|Tomorrow)$/.test(dLabel(k))?dLabel(k):dLabel(k).replace(/^(\w+), (\d+) \w+$/,'$1 $2')])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
+ $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,/^(Today|Tomorrow)$/.test(dLabel(k))?dLabel(k):dLabel(k).replace(/^(\w+), (\d+) (\w+)$/,'$1 $2 $3')])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
  $('lvls').innerHTML=(FAV.c.length?`<button class="chip mine" data-mine aria-pressed="${!!st.mine}">♥ My clubs<small>${G.filter(g=>isFavC(g.cl)&&inDay(g)).length}</small></button>`:'')+LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
  $('setDot').hidden=!(st.me!=null||st.spots||st.sort!=='time');
  const TOD=[['any','Any time'],['am','Morning'],['pm','Afternoon'],['eve','Evening']];
