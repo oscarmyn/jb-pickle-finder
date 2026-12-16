@@ -3,3 +3,4 @@
 # Past competitions drop off on their own. Lines starting with # are ignored.
 # NPC ver.5 by J&G Global Logistics (PIKA PIKA JB), 16 Jan 2027, 76 Pickle Hub
 https://reclub.co/c/01a208f6-cfe6-7e29-b179-e3d7af9a58fc
+https://reclub.co/c/01a208f3-0203-71ea-b671-5fd1a80ad4b8
