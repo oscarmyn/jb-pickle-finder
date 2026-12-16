@@ -323,6 +323,18 @@ async def goodplay(ctx):
     return out
 
 
+def track_full(meets, now):
+    """Remembers when each game first became full (state/full_at.json), for "usually full N hours before" predictions."""
+    path = os.path.join(STATE, 'full_at.json')
+    full = load(path, {})
+    for m in meets:
+        joined = sum(1 for x in (m.get('p') or '').split('~') if x and (x.split('|') + ['', ''])[1] == '1')
+        if m.get('cap') and joined >= m['cap'] and m['c'] not in full and m['s'] > now:
+            full[m['c']] = now
+    save(path, {c: t for c, t in full.items() if now - t < 21 * 86400})
+    return full
+
+
 def archive_started(prev_meets, now):
     """Saves each game that has started since the last update to Supabase (game_history), using the last line-up seen
     before it began. Needs SUPABASE_URL and SUPABASE_SERVICE_KEY; skips quietly without them or the table."""
@@ -330,6 +342,7 @@ def archive_started(prev_meets, now):
     if not (url and key):
         return 'not set up'
     done_path = os.path.join(STATE, 'archived.json')
+    full_at = load(os.path.join(STATE, 'full_at.json'), {})
     done = load(done_path, {})
     rows = []
     for m in prev_meets:
@@ -347,14 +360,20 @@ def archive_started(prev_meets, now):
         rows.append({'code': m['c'], 'club': m.get('cl') or None, 'venue': m.get('v'), 'title': m.get('n', '')[:200],
                      'starts_at': datetime.datetime.fromtimestamp(m['s'], datetime.timezone.utc).isoformat(), 'minutes': m.get('du'),
                      'cap': m.get('cap'), 'fee': m.get('f'), 'joined': len(conf), 'waiting': len(ps) - len(conf),
-                     'dupr_mid': ds[(len(ds) - 1) // 2] if len(ds) >= 2 else None, 'players': ps})
+                     'dupr_mid': ds[(len(ds) - 1) // 2] if len(ds) >= 2 else None, 'players': ps,
+                     'full_before_h': round((m['s'] - full_at[m['c']]) / 3600, 1) if m['c'] in full_at else None})
     if not rows:
         return '0 new'
     hdr = {'apikey': key, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal',
            **({'Authorization': 'Bearer ' + key} if key.startswith('eyJ') else {})}
     try:
-        req = urllib.request.Request(f'{url}/rest/v1/game_history?on_conflict=code', method='POST', data=json.dumps(rows).encode(), headers=hdr)
-        urllib.request.urlopen(req, timeout=60).read()
+        post = lambda rs: urllib.request.urlopen(urllib.request.Request(f'{url}/rest/v1/game_history?on_conflict=code', method='POST', data=json.dumps(rs).encode(), headers=hdr), timeout=60).read()
+        try:
+            post(rows)
+        except urllib.error.HTTPError as e:
+            if e.code != 400:
+                raise
+            post([{k: v for k, v in x.items() if k != 'full_before_h'} for x in rows])  # features-2.sql not run yet: save without it
         if now % 86400 < 1800:  # once a day: drop rows older than 12 months
             old = datetime.datetime.fromtimestamp(now - 365 * 86400, datetime.timezone.utc).isoformat()
             urllib.request.urlopen(urllib.request.Request(f'{url}/rest/v1/game_history?starts_at=lt.{urllib.parse.quote(old)}', method='DELETE', headers=hdr), timeout=60).read()
@@ -426,6 +445,7 @@ async def main():
                 fresh_by = {m['c']: m for m in got}
                 # replace the games we re-read; everything else (and any game that couldn't be read) stays as it was until the 15-minute update
                 data['meets'] = [fresh_by.get(m['c'], m) for m in prev_meets]
+                track_full(data['meets'], now)
                 print('history:', archive_started(prev_meets, now))
                 data['updated']['meets'] = int(time.time())
                 print(f'quick: {len(got)} of {len(soon)} games re-read in {time.time() - t0:.0f}s')
@@ -441,6 +461,7 @@ async def main():
             prev_meets = data['meets']
             data['meets'], done, fresh = await reclub(ctx, mode, data['meets'])
             print(f'reclub took {time.time() - t0:.0f}s')
+            track_full(data['meets'], now)
             print('history:', archive_started(prev_meets, now))
             data['updated']['meets'] = int(time.time())
             data['players'] = merge_players(fresh, now)

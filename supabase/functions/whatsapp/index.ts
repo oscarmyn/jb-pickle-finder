@@ -11,7 +11,7 @@
 
 const DATA_URL = 'https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json';
 const SITE = 'oscarmyn.github.io/jb-pickle-finder';
-const VERSION = '2026-12-16 10:30';
+const VERSION = '2026-12-16 12:00';
 const MYT = 8 * 3600e3;
 const env = (k) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : globalThis.process?.env?.[k]) || '';
 
@@ -289,6 +289,15 @@ async function clubHistory() {  // club totals for the last 30 days from game_hi
     HISTORY = { at: Date.now(), map: r.ok ? Object.fromEntries((await r.json()).map((x) => [x.club, x])) : {} }; } catch (_) { HISTORY = { at: Date.now(), map: {} }; }
   return HISTORY.map;
 }
+let FILLS = { at: 0, map: {} };
+async function clubFill() {  // how early each club's games usually get full (finished games, game_history.full_before_h)
+  if (Date.now() - FILLS.at < 30 * 60e3) return FILLS.map;
+  try { const r = await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/club_fill', { method: 'POST', headers: { apikey: 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o', 'Content-Type': 'application/json' }, body: '{"days":60}' });
+    FILLS = { at: Date.now(), map: r.ok ? Object.fromEntries((await r.json()).map((x) => [x.club, x])) : {} }; } catch (_) { FILLS = { at: Date.now(), map: {} }; }
+  return FILLS.map;
+}
+export const fillText = (f) => { if (!f || f.games < 3 || !f.filled || f.filled / f.games < 0.6 || f.median_h == null) return null; const h = +f.median_h;
+  return h < 1.5 ? 'about an hour' : h < 36 ? `about ${Math.round(h)} hours` : `about ${Math.round(h / 24)} days`; };
 async function clubRatings() {  // checked club reviews (public numbers, read with the website's public key)
   if (Date.now() - RATINGS.at < 10 * 60e3) return RATINGS.map;
   try { const r = await fetch('https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/club_ratings', { method: 'POST', headers: { apikey: 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o', 'Content-Type': 'application/json' }, body: '{}' });
@@ -334,7 +343,9 @@ export async function answerOpinion(q, D, now = Date.now()) {
   const H = await clubHistory();
   const label = names[0], rating = isClub ? R[label] : null, hist = isClub ? H[label] : null;
   if (!games.length) return `I don't see any upcoming games by *${label}* this week, so I can't judge yet 🤔 ${rating ? `Players rate them ${Number(rating.avg).toFixed(1)}/5 though.` : ''}`;
-  const v = vibe(games, rating, hist), open = games.filter((m) => playersOf(m).filter((p) => p.st === 1).length < m.cap && m.s > now / 1000).sort((a, b) => a.s - b.s);
+  const v = vibe(games, rating, hist), ft = isClub ? fillText((await clubFill())[names.find((n) => up.some((m) => m.cl === n))]) : null;
+  if (ft) v.lines.push(`⏱️ *Fills fast*: their games are usually full ${ft} before the start, so join early.`);
+  const open = games.filter((m) => playersOf(m).filter((p) => p.st === 1).length < m.cap && m.s > now / 1000).sort((a, b) => a.s - b.s);
   const verdict = v.fill == null ? pick(['Looks decent! 👍', 'Should be a fun session 😄', 'Worth a try! 🏓']) : v.fill >= 0.7 && (!rating || rating.avg >= 3.5) ? pick(["Sounds like a good one to me! 😄", "Looks like a solid choice 👌", "I'd give it a go! 🏓"]) : v.fill < 0.35 ? pick(["It's on the quieter side, but that means easy to get a spot 😉", "Not the busiest, but a relaxed option 🙂"]) : pick(['Looks decent! 👍', 'Should be a fun session 😄']);
   const vn = !isClub ? venuesOf(D).find((x) => x.n === label) : null;
   return `*${short(label)}*: ${verdict}\n\n${v.lines.join('\n')}` + (vn ? `\n🏟️ ${[vn.in && vn.out ? 'Indoor + outdoor' : vn.in ? 'Indoor' : vn.out ? 'Outdoor' : '', vn.air ? 'air-con' : '', (vn.am || []).slice(0, 3).join(', ').toLowerCase()].filter(Boolean).join(' · ')}` : '') +
@@ -780,18 +791,64 @@ async function count(from, kind) {  // anonymous usage count in the stats table:
   } catch (_) { /* counts must never break replies */ }
 }
 
+/* ---------- Telegram: same answers, free, no Meta approval. Secrets: TELEGRAM_TOKEN (from @BotFather), TELEGRAM_SECRET ---------- */
+export function tgHtml(t) {  // WhatsApp-style *bold* and _italic_ to Telegram HTML
+  return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/(^|[\s(>])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/gm, '$1<b>$2</b>').replace(/(^|[\s(>])_([^_\n]+)_(?=[\s).,!?:;]|$)/gm, '$1<i>$2</i>');
+}
+const TG_KB = { keyboard: [[{ text: 'Games tonight' }, { text: 'Courts tonight' }], [{ text: 'Games tomorrow' }, { text: 'Courts tomorrow' }],
+  [{ text: 'Beginner games' }, { text: 'Tournaments' }], [{ text: 'Weekly summary' }, { text: '📍 Games near me', request_location: true }]], resize_keyboard: true, is_persistent: true };
+async function tg(method, body) {
+  if (!env('TELEGRAM_TOKEN')) return null;
+  const r = await fetch(`https://api.telegram.org/bot${env('TELEGRAM_TOKEN')}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) await note('tg-failed-' + r.status);
+  return r.ok ? r.json() : null;
+}
+const tgSend = (chat, text, kb = TG_KB) => tg('sendMessage', { chat_id: chat, text: tgHtml(text).slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: kb });
+export async function telegram(req) {
+  if (req.headers.get('x-telegram-bot-api-secret-token') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_SECRET')) return new Response('no', { status: 401 });
+  let u; try { u = await req.json(); } catch { return new Response('ok'); }
+  const m = u.message || u.edited_message; if (!m || !m.chat) return new Response('ok');
+  const chat = m.chat.id, who = 'tg:' + chat;
+  const work = (async () => {
+    try {
+      await note('tg-received');
+      if (m.location) { await tgSend(chat, answerNear(+m.location.latitude, +m.location.longitude, await getData())); await count(who, 'near'); return; }
+      let text = m.text; if (!text) { await tgSend(chat, 'Send me a question like *games tonight* or *courts 8pm tomorrow*, or tap a button below.'); return; }
+      if (/^\/(start|help|menu)\b/.test(text)) { await tgSend(chat, "🏓 Hi! I'm the *JB Pickle Finder* bot. Ask me anything about pickleball in JB: *games tonight*, *courts 8pm tomorrow*, *who's playing DPZ*, *compare Tonton and KN*, *beginner games Saturday*, *will it rain tonight?* Or tap a button below 👇"); await count(who, 'help'); return; }
+      text = text.replace(/^\/\w+(@\w+)?\s*/, '') || text;
+      const r = await answer(text, await getData(), Date.now(), await getCtx(who));
+      await count(who, r.q.kind); await setCtx(who, contextOf(r.q));
+      if (r.q.kind === 'watch') { await tgSend(chat, `On Telegram I can't send alerts yet 🙈 Turn them on the website instead: tap 🔔 on a game or a court there.\n${SITE}`); return; }
+      if (r.askLocation) { await tgSend(chat, 'Tap *📍 Games near me* below to share your location 👇'); return; }
+      if (r.menu && !r.chat) { await tgSend(chat, "Here's what I can do 👇 Tap a button or just type your question."); return; }
+      await tgSend(chat, r.reply);
+    } catch (e) { console.error(e); await note('tg-error'); await tgSend(chat, `Sorry, I couldn't read the latest games just now. Try again in a minute, or see ${SITE}`); }
+  })();
+  const ER = globalThis.EdgeRuntime; if (ER && ER.waitUntil) ER.waitUntil(work); else await work;
+  return new Response('ok');
+}
+
 if (typeof Deno !== 'undefined') Deno.serve(async (req) => {
   const u = new URL(req.url);
   if (req.method === 'GET' && u.searchParams.has('check')) {  // health check: version and whether Gemini answers (no secrets shown)
     let gemini = 'no key', ms = null;
     if (env('GEMINI_API_KEY')) { const t = Date.now(); const out = await askAI('can i volley in the kitchen? one line', await getData(), Date.now()); ms = Date.now() - t; gemini = out ? 'ok: ' + out.slice(0, 120) : AI_ERR || 'no answer'; }
-    return new Response(JSON.stringify({ version: VERSION, gemini, ms, model: env('GEMINI_MODEL') || 'gemini-flash-lite-latest' }), { headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ version: VERSION, telegram: env('TELEGRAM_TOKEN') ? (env('TELEGRAM_SECRET') ? 'set up' : 'secret missing') : 'off', gemini, ms, model: env('GEMINI_MODEL') || 'gemini-flash-lite-latest' }), { headers: { 'Content-Type': 'application/json' } });
+  }
+  if (req.method === 'GET' && u.searchParams.get('tgsetup')) {  // one-time: point Telegram at this function (needs TELEGRAM_SECRET)
+    if (u.searchParams.get('tgsetup') !== env('TELEGRAM_SECRET') || !env('TELEGRAM_TOKEN')) return new Response('Telegram: secret or token missing or wrong', { status: 403 });
+    const a = await tg('setWebhook', { url: `${u.origin}${u.pathname}`.replace('http://', 'https://'), secret_token: env('TELEGRAM_SECRET'), allowed_updates: ['message', 'edited_message'], drop_pending_updates: true });
+    const b = await tg('setMyCommands', { commands: [{ command: 'start', description: 'What I can do' }, { command: 'menu', description: 'Quick buttons' }] });
+    const me = await tg('getMe', {});
+    return new Response(a && a.ok ? `Telegram bot @${me?.result?.username} is connected ✅ Open t.me/${me?.result?.username} and say hi.` : 'Telegram setWebhook failed', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
   if (req.method === 'GET') {  // Meta checks the webhook address once when you save it
     const ok = u.searchParams.get('hub.mode') === 'subscribe' && u.searchParams.get('hub.verify_token') === env('WA_VERIFY_TOKEN') && env('WA_VERIFY_TOKEN');
     return new Response(ok ? u.searchParams.get('hub.challenge') : 'JB Pickle Finder bot', { status: ok ? 200 : 403 });
   }
   if (req.method !== 'POST') return new Response('', { status: 405 });
+  if (req.headers.has('x-telegram-bot-api-secret-token')) return telegram(req);
   const raw = await req.text();
   await note('received');
   if (!(await hmacOk(raw, req.headers.get('x-hub-signature-256')))) { await note('bad-signature'); return new Response('bad signature', { status: 401 }); }

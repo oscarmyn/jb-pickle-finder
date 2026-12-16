@@ -207,6 +207,10 @@ button{cursor:pointer}
 .clubp{margin:8px 0 4px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .clubp .ctop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.clubp .rt{font-size:14px;font-weight:700}.clubp .rt small{color:var(--mute);font-weight:500}
 .clubp .tg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.clubp .tg span{font-size:12px;background:var(--soft);border-radius:99px;padding:2px 9px}
+.clubp .bt a.cdash{background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;text-decoration:none}
+.pill.p-hot{background:light-dark(#fff1e6,#3a2414);color:light-dark(#b45309,#fdba74)}
+.pf li{padding:10px 0;border-top:1px solid var(--line);list-style:none}.pf ul{margin:0;padding:0}.pf li:first-child{border-top:0}
+.res{display:grid;gap:12px}.res article{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}.res img{display:block;width:100%;max-height:360px;object-fit:cover}.res .rb{padding:12px 14px}.res h3{margin:0 0 4px;font:800 16px Archivo,sans-serif}.res p{margin:0;white-space:pre-line}
 .clubp .bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.clubp .bt button{border:0;background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;cursor:pointer}
 .clubp .bt .btn.bell{flex-basis:auto;order:0;padding:8px 12px;font-size:13px}
 .clubp .rv{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}.clubp .rv p{margin:6px 0}.clubp .rv .st{color:#f5a623;letter-spacing:1px}.clubp .rv small{color:var(--mute)}
@@ -296,6 +300,32 @@ dialog input,dialog select{height:46px;border:1px solid var(--line);border-radiu
   <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Cancel</button><button class="btn" style="flex:2" id="rateB">Send review</button></div>
  </form>
 </dialog>
+<dialog id="pf" class="pf">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="pfT" style="margin:0;font-size:18px">Find a partner</h2><button type="button" aria-label="Close" onclick="this.closest('dialog').close()" style="border:0;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer;flex:none">×</button></div>
+ <div id="pfL" style="margin:10px 0 14px"></div>
+ <form id="pfF">
+  <h3 style="margin:0 0 8px;font-size:15px">🙋 I'm looking for a partner</h3>
+  <div><label for="pfN">Your name</label><input id="pfN" required maxlength="40" autocomplete="name"></div>
+  <div style="display:flex;gap:8px"><div style="flex:1"><label for="pfE">Event</label><select id="pfE"><option>Any</option><option>MD</option><option>WD</option><option>XD</option></select></div><div style="flex:1"><label for="pfD">Your DUPR (optional)</label><input id="pfD" inputmode="decimal" placeholder="e.g. 2.45" maxlength="5"></div></div>
+  <div><label for="pfU">Reclub username (optional)</label><input id="pfU" placeholder="the part after reclub.co/players/@" maxlength="40" autocomplete="username"></div>
+  <div><label for="pfC">How to reach you (optional, shown publicly)</label><input id="pfC" placeholder="e.g. Telegram @you, or message me on Reclub" maxlength="60"></div>
+  <div><label for="pfO">Note (optional)</label><input id="pfO" placeholder="e.g. 2.4, steady at the kitchen, free on Saturday" maxlength="160"></div>
+  <p class="sub" id="pfM" style="white-space:normal;margin:0"></p>
+  <button class="btn" style="width:100%">Post</button>
+ </form>
+</dialog>
+<dialog id="rs">
+ <h2 style="margin-top:0">🏆 Post tournament results</h2>
+ <form id="rsF">
+  <div><label for="rsE">Tournament</label><input id="rsE" list="rsL" required maxlength="120" placeholder="e.g. NPC ver.5 (MD)"><datalist id="rsL"></datalist></div>
+  <div><label for="rsW">Winners</label><textarea id="rsW" rows="4" required maxlength="600" placeholder="🥇 Ali & Ben&#10;🥈 Chong & Dev&#10;🥉 Eva & Fay"></textarea></div>
+  <div><label for="rsP">Photo (optional)</label><input id="rsP" type="file" accept="image/*"></div>
+  <div><label for="rsB">Your name (optional)</label><input id="rsB" maxlength="40"></div>
+  <p class="sub" style="white-space:normal;margin:0">Results show here and in the weekly summary once checked, usually within a day. Only post photos you're allowed to share.</p>
+  <p class="sub" id="rsM" style="white-space:normal;margin:0"></p>
+  <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1;background:var(--soft);color:var(--ink)" onclick="this.closest('dialog').close()">Cancel</button><button class="btn" style="flex:2" id="rsS">Send</button></div>
+ </form>
+</dialog>
 <dialog id="gimg">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Share this game</h2><button type="button" aria-label="Close" onclick="this.closest('dialog').close()" style="border:0;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer">×</button></div>
  <img id="gimgI" alt="Game card image" style="display:block;width:100%;max-width:360px;margin:0 auto 14px;border-radius:14px;box-shadow:0 4px 18px #0003">
@@ -364,9 +394,10 @@ const clubHue=n=>{let h=0;for(const ch of String(n||''))h=(h*31+ch.codePointAt(0
 const clubStyle=n=>`--ch:${clubHue(n)};--cc:light-dark(hsl(${clubHue(n)} 70% 55%),hsl(${clubHue(n)} 60% 50%))`;
 let FCLUBS=[];
 // Club ratings (checked reviews only) and the latest reviews per club, from Supabase
-let RATE={},REVS={},HIST={};
+let RATE={},REVS={},HIST={},FILL={};
 const RTAGS=['Well organised','Beginner friendly','Starts on time','Good value','Fun crowd','Competitive'];
 function loadRatings(){if(!SB_KEY)return;rpc('club_ratings',{}).then(L=>{RATE=Object.fromEntries((L||[]).map(x=>[x.club,x]));if(D)route()}).catch(()=>{});
+ rpc('club_fill',{days:60}).then(L=>{FILL=Object.fromEntries((L||[]).map(x=>[x.club,x]));if(D)route()}).catch(()=>{});
  rpc('club_history',{days:30}).then(L=>{HIST=Object.fromEntries((L||[]).map(x=>[x.club,x]));if(D&&st.club)route()}).catch(()=>{})}
 function loadReviews(c){if(!SB_KEY||REVS[c])return;REVS[c]='…';rpc('club_reviews',{c}).then(L=>{REVS[c]=L||[];if(st.club===c)games()}).catch(()=>{REVS[c]=[]})}
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(5-n);
@@ -374,7 +405,7 @@ function clubPanel(c){loadReviews(c);const R=RATE[c],V=Array.isArray(REVS[c])?RE
  return `<div class="clubp"><div class="ctop"><span class="club" style="--ch:${clubHue(c)}">${esc(c)}</span>${R?`<span class="rt">★ ${Number(R.avg).toFixed(1)} <small>(${R.n} review${R.n>1?'s':''})</small></span>`:'<span class="rt"><small>No reviews yet</small></span>'}</div>
  ${HIST[c]&&HIST[c].games>0?`<div class="sub" style="white-space:normal;margin-top:6px">📊 Last 30 days: <b>${HIST[c].games}</b> game${HIST[c].games>1?'s':''} · about <b>${Math.round(HIST[c].avg_joined)}</b> players each${HIST[c].avg_fill!=null?` · usually ${Math.round(HIST[c].avg_fill*100)}% full`:''}${HIST[c].avg_dupr!=null?` · middle DUPR ~${Number(HIST[c].avg_dupr).toFixed(1)}`:''}</div>`:''}
  ${R&&R.tags&&R.tags.length?`<div class="tg">${R.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
- <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubshare="${esc(c)}">🔗 Share club page</button><button data-clubclear>Show all clubs</button></div>
+ <div class="bt"><button data-favc="${esc(c)}">${isFavC(c)?'♥ In my clubs':'♡ Add to my clubs'}</button>${bell({kind:'club',target:c,label:c},'New game alerts','Alerts on')}${SB_KEY?`<button data-rate="${esc(c)}">★ Rate this club</button>`:''}<button data-clubshare="${esc(c)}">🔗 Share club page</button><a class="cdash" href="club.html?c=${encodeURIComponent(c)}">📊 Club dashboard</a><button data-clubclear>Show all clubs</button></div>
  ${clubChart(c)}
  ${V.length?`<div class="rv">${V.slice(0,3).map(x=>`<p><span class="st">${starTxt(x.stars)}</span> ${x.comment?esc(x.comment):''} ${x.tags&&x.tags.length?`<small>· ${esc(x.tags.join(', '))}</small>`:''}<br><small>@${esc(x.username)}</small></p>`).join('')}</div>`:''}</div>`}
 let RATING={club:null,stars:0,tags:[]};
@@ -420,6 +451,40 @@ async function shareImage(c){const g=G.find(x=>x.c===c);if(!g)return;const d=doc
  I.removeAttribute('src');S.disabled=true;d.showModal();const b=await gameImage(g),u=URL.createObjectURL(b);I.src=u;D.href=u;D.download=`jb-pickle-${g.c}.png`;S.disabled=false;track('share','image');
  const file=new File([b],`jb-pickle-${g.c}.png`,{type:'image/png'}),can=navigator.canShare&&navigator.canShare({files:[file]});S.textContent='Share';const link=`https://reclub.co/m/${g.c}`;
  S.onclick=()=>{const text=`🏓 ${g.n.replace(/\s+/g,' ').trim().slice(0,80)}\n${dLabel(g.day)}, ${fmtT(g.s)} · ${g.v}\nJoin here: ${link}`;if(can)navigator.share({files:[file],text}).catch(()=>{});else{D.click();if(navigator.share)navigator.share({text}).catch(()=>{});else open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}}}
+// "Usually full N hours before": from finished games (game_history.full_before_h); needs 3+ games, most of them full
+function fillPill(g){const f=FILL[g.cl];if(!f||f.games<3||!f.filled||f.filled/f.games<0.6||g.left===0||f.median_h==null)return'';const h=+f.median_h;
+ const t=h<1.5?'an hour':h<36?Math.round(h)+' hours':Math.round(h/24)+' days';return `<span class="pill p-hot" title="${f.filled} of ${f.games} recent games got full, usually ${t} before the start">⏱️ Usually full ${t} before</span>`}
+// Partner finder for competitions (c:<reclub id>) and tournaments (t:<sportssync id>)
+let PF={},PFK=null;const PFT=()=>load('jbpf.pf',{});
+function loadPartners(keys){if(!SB_KEY||!keys.length)return;const need=keys.filter(k=>!(k in PF));if(!need.length)return;need.forEach(k=>PF[k]=[]);
+ rpc('partner_list',{p_comps:need}).then(L=>{(L||[]).forEach(x=>(PF[x.comp]=PF[x.comp]||[]).push(x));route()}).catch(()=>{})}
+let PFQ=new Set(),PFT0=0;
+function pfBtn(k,n){if(!SB_KEY)return'';if(!(k in PF)){PFQ.add(k);clearTimeout(PFT0);PFT0=setTimeout(()=>{const ks=[...PFQ];PFQ.clear();loadPartners(ks)},50)}const c=(PF[k]||[]).length;return `<button class="btn ghost" data-pf="${esc(k)}" data-pfn="${esc(n)}">🙋 Find a partner${c?` (${c})`:''}</button>`}
+function pfList(k){const L=PF[k]||[],mine=PFT();
+ $('pfL').innerHTML=L.length?`<ul>${L.map(x=>`<li><b>${esc(x.name)}</b>${x.dupr!=null?` · DUPR ${(+x.dupr).toFixed(2)}`:''} · <span class="pill p-lv" style="padding:1px 8px">${esc(x.event||'Any')}</span>${x.note?`<div class="sub" style="white-space:normal">${esc(x.note)}</div>`:''}
+  <div class="sub" style="white-space:normal">${x.username?`<a href="https://reclub.co/players/@${encodeURIComponent(x.username)}" target="_blank" rel="noopener">Reclub profile</a>`:''}${x.username&&x.contact?' · ':''}${x.contact?esc(x.contact):''}${mine[x.id]?` · <a href="#" data-pfdel="${x.id}">Remove my post</a>`:''}</div></li>`).join('')}</ul>`:'<p class="sub" style="white-space:normal">No one has posted yet. Be the first, and people looking for a partner can find you.</p>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pf]');if(b){e.preventDefault();PFK=b.dataset.pf;$('pfT').textContent='🙋 Partners: '+b.dataset.pfn.slice(0,60);pfList(PFK);$('pfM').textContent='';$('pfN').value=load('jbpf.name','')||'';$('pfU').value=load('jbpf.un','')||'';$('pf').showModal();track('tab','partner-open');return}
+ const d=e.target.closest('[data-pfdel]');if(d){e.preventDefault();const id=+d.dataset.pfdel,t=PFT()[id];rpc('partner_remove',{p_id:id,p_token:t}).then(()=>{PF[PFK]=(PF[PFK]||[]).filter(x=>x.id!==id);const m=PFT();delete m[id];keep('jbpf.pf',m);pfList(PFK);route()})}});
+$('pfF').onsubmit=async e=>{e.preventDefault();const dv=parseFloat($('pfD').value);$('pfM').textContent='Posting…';
+ try{const r=await rpc('partner_add',{p_comp:PFK,p_event:$('pfE').value,p_name:$('pfN').value,p_username:$('pfU').value,p_dupr:isNaN(dv)?null:dv,p_note:$('pfO').value,p_contact:$('pfC').value});
+  if(!r||!r.id)throw 0;const m=PFT();m[r.id]=r.token;keep('jbpf.pf',m);keep('jbpf.name',$('pfN').value);if($('pfU').value)keep('jbpf.un',$('pfU').value.replace(/^.*@/,''));
+  delete PF[PFK];await rpc('partner_list',{p_comps:[PFK]}).then(L=>{PF[PFK]=L||[]});pfList(PFK);route();$('pfM').textContent='Posted! 🙌 You can remove it here any time from this phone.';$('pfO').value='';track('tab','partner-post')}
+ catch(_){$('pfM').textContent='Could not post just now, please try again.'}};
+// Tournament results and photos (shown once approved)
+let RES=null;
+function resultsBox(){if(!SB_KEY)return'';if(RES===null){RES=[];rpc('results_list',{days:60}).then(L=>{RES=L||[];if(view()==='events')events()}).catch(()=>{})}
+ const img=x=>x.photo?`<img src="${SB_URL}/storage/v1/object/public/results/${encodeURIComponent(x.photo)}" alt="${esc(x.event)} photo" loading="lazy">`:'';
+ return `<h2 class="day" style="display:flex;justify-content:space-between;align-items:center">🏆 Recent results <button class="btn ghost" data-rs style="font-size:13px">➕ Post results</button></h2>`+(RES.length?`<div class="res">${RES.slice(0,6).map(x=>`<article>${img(x)}<div class="rb"><h3>${esc(x.event)}</h3><p>${esc(x.winners)}</p><div class="sub">${esc(new Date(x.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}${x.by_name?' · posted by '+esc(x.by_name):''}</div></div></article>`).join('')}</div>`:'<p class="sub" style="white-space:normal">No results yet. Organisers and players can post winners and a photo after a tournament.</p>')}
+async function shrink(f){if(!f)return null;const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-rs]'))return;e.preventDefault();const names=[...new Set([...(D.comps||[]).map(c=>c.n),...D.tourn.map(t=>t[1])])].slice(0,80);
+ $('rsL').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');$('rsM').textContent='';$('rs').showModal()});
+$('rsF').onsubmit=async e=>{e.preventDefault();const M=$('rsM');M.textContent='Sending…';$('rsS').disabled=true;
+ try{let photo=null;const f=$('rsP').files[0];if(f){const b=await shrink(f);photo=crypto.randomUUID()+'.jpg';
+   const up=await fetch(`${SB_URL}/storage/v1/object/results/${photo}`,{method:'POST',headers:{apikey:SB_KEY,...(SB_KEY.startsWith('eyJ')?{Authorization:'Bearer '+SB_KEY}:{}),'Content-Type':'image/jpeg','x-upsert':'false'},body:b});if(!up.ok)throw new Error('photo '+up.status)}
+  const ev=$('rsE').value,c=(D.comps||[]).find(x=>x.n===ev);await rpc('result_add',{p_event:ev,p_comp:c?'c:'+c.id:null,p_winners:$('rsW').value,p_photo:photo,p_by:$('rsB').value});
+  M.textContent='Thanks! 🏆 It will show here once checked.';$('rsF').reset();track('tab','results-post');setTimeout(()=>$('rs').close(),2500)}
+ catch(err){M.textContent='Could not send just now'+(String(err).includes('photo')?' (photo upload failed, try a smaller one)':'')+'. Please try again.'}
+ $('rsS').disabled=false};
 // Add a Reclub competition by its link: Reclub only lists far-ahead competitions in its app, so people can add them here
 function addCompBox(){return `<div class="addc"><h3>➕ Missing a competition?</h3><p class="sub" style="white-space:normal">In the Reclub app open the competition, tap Share, copy the link and paste it here. Public pickleball competitions in Malaysia show up here within about 15 minutes.</p>
  <form id="addcF" class="addcf"><input id="addcI" placeholder="https://reclub.co/c/…" autocomplete="off" aria-label="Reclub competition link"><button class="btn">Add</button></form><p class="sub" id="addcM" aria-live="polite"></p></div>`}
@@ -652,7 +717,7 @@ function card(g){
  <button class="gh" data-open="${esc(g.c)}" aria-expanded="${open}">
   <div class="t">${esc(fmtT(g.s))}<small>${g.du/60} h · ${fee}</small>${cost}</div>
   <div><h3>${esc(g.n)}</h3><div class="sub">${esc(g.v)}</div><div style="margin-top:5px"><span class="club" style="--ch:${clubHue(g.cl)}" data-club="${esc(g.cl)}" title="Show only ${esc(g.cl)} games">${featClub(g.cl)?'★ ':''}${isFavC(g.cl)?'<span class="hrt">♥</span> ':''}${esc(g.cl)}</span>${RATE[g.cl]?`<span class="crate">★ ${Number(RATE[g.cl].avg).toFixed(1)}</span>`:''}</div>
-  <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${(()=>{const v=venueOf(g.v);if(!v||!v.out||v.in)return'';const n=new Date(g.s*1000+8*3600e3),w=wxAt(v.lat,v.lng,g.day,n.getUTCHours()*60+n.getUTCMinutes());return w&&w.lvl>=2?`<span class="pill rain" title="${esc(w.text)} forecast (MET Malaysia)">🌧️ ${esc(w.text.replace('scattered ','').replace('isolated ',''))}</span>`:''})()}${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
+  <div class="pills">${spot}${g.avg!=null?`<span class="pill">DUPR ${g.avg.toFixed(2)}</span>`:''}<span class="pill p-lv">${LV[g.lv]}</span>${fillPill(g)}${(()=>{const v=venueOf(g.v);if(!v||!v.out||v.in)return'';const n=new Date(g.s*1000+8*3600e3),w=wxAt(v.lat,v.lng,g.day,n.getUTCHours()*60+n.getUTCMinutes());return w&&w.lvl>=2?`<span class="pill rain" title="${esc(w.text)} forecast (MET Malaysia)">🌧️ ${esc(w.text.replace('scattered ','').replace('isolated ',''))}</span>`:''})()}${g.g==='M'?'<span class="pill p-lv">Men</span>':g.g==='F'?'<span class="pill p-lv">Ladies</span>':''}</div></div>
  </button>
  ${open?`<div class="gd">
   <dl class="facts"><dt>When</dt><dd>${esc(dLabel(g.day))}, ${esc(fmtT(g.s))} for ${g.du/60} h</dd><dt>Where</dt><dd>${esc(g.v)} (${g.km} km from JB centre)</dd><dt>Host club</dt><dd>${esc(g.cl)}</dd><dt>Fee</dt><dd>${fee}${g.cu?' (currency as set by host)':''}${g.ph>0?` · ${rm(g.ph)} per hour (${'$'.repeat(g.tier)})`:''}</dd><dt>Players</dt><dd>${g.joined} of ${g.cap} joined${g.wait?`, ${g.wait} on waitlist`:''}${g.req?`, ${g.req} asked to join`:''}</dd></dl>
@@ -757,8 +822,8 @@ function events(){
  $('elist').innerHTML=F.map(featCard).join('')+(L.length||!F.length?'':'')+(L.length?L.map(t=>`<article class="e">${calBox(t.a)}
   <div style="flex:1"><div class="pills" style="margin:0 0 6px">${t.live?'<span class="pill live">On now</span>':''}${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
   <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}</div><div class="prize">${esc(t.pz)} <small>prize pool</small></div>
-  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a></div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
- $('eclub').innerHTML='';
+  <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a>${pfBtn('t:'+t.id,t.n)}</div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
+ $('eclub').innerHTML=resultsBox();
 }
 function comps(){
  const now=Date.now()/1000;
@@ -776,9 +841,9 @@ function comps(){
   <div class="pills">${[fee(c),c.max?c.max+' teams max':null,size(c),c.g==='M'?'Men':c.g==='F'?'Women':null].filter(Boolean).map(x=>`<span class="pill">${x}</span>`).join('')}</div>
   ${c.prize?`<div class="prize">${esc(c.prize)} <small>for the champion</small></div>`:''}
   ${c.host?`<div class="sub">By ${esc(c.host)}</div>`:''}
-  <div class="acts" style="margin-top:10px"><a class="btn" href="https://reclub.co/c/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${open?'Register on Reclub':'View on Reclub'}</a></div></div></article>`}).join(''):`<p class="empty">No Reclub competitions found${est.rg==='all'?'':' in '+esc(name)} right now. Reclub doesn't publish a full list, so some may be missing.</p>`;
+  <div class="acts" style="margin-top:10px"><a class="btn" href="https://reclub.co/c/${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${open?'Register on Reclub':'View on Reclub'}</a>${pfBtn('c:'+c.id,c.n)}</div></div></article>`}).join(''):`<p class="empty">No Reclub competitions found${est.rg==='all'?'':' in '+esc(name)} right now. Reclub doesn't publish a full list, so some may be missing.</p>`;
  const club=(est.rg==='jb'||est.rg==='all')?G.filter(g=>g.lv==='tourn').sort((a,b)=>a.s-b.s):[];
- $('eclub').innerHTML=(club.length?`<h2 class="day">Tournament-style games on Reclub this week</h2><div class="list">${club.map(card).join('')}</div>`:'')+addCompBox();
+ $('eclub').innerHTML=resultsBox()+(club.length?`<h2 class="day">Tournament-style games on Reclub this week</h2><div class="list">${club.map(card).join('')}</div>`:'')+addCompBox();
 }
 
 /* ---------- players ---------- */
