@@ -391,7 +391,7 @@ function classify(m){
 const band=v=>v==null?'':v<2.5?'Beginner room':v<3?'Intermediate room':v<3.5?'Upper-int room':'Advanced room';
 
 let D, G=[], days=[];
-const st={day:'next',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,tod:'any',map:false,...load('jbpf.g',{}),slots:{}};
+const st={day:'auto',lv:'any',q:'',sort:'time',me:null,spots:false,open:null,tod:'any',map:false,...load('jbpf.g',{}),slots:{}};
 const saveG=()=>keep('jbpf.g',{sort:st.sort,me:st.me,spots:st.spots});
 
 // Each host club gets its own colour, worked out from its name so it stays the same everywhere.
@@ -711,6 +711,8 @@ function games(){
  if(!FAV.c.length)st.mine=false;
  const base=G.filter(g=>g.s>Date.now()/1000-15*60&&(!q||(g.n+' '+g.cl+' '+g.v).toLowerCase().includes(q))&&(!st.spots||g.left>0)&&(!st.club||g.cl===st.club)&&(!st.mine||isFavC(g.cl)));
  if(st.club)$('fban').insertAdjacentHTML('beforeend',clubPanel(st.club));
+ // opens on Today; late at night when today's games are over, on the next day with games
+ if(st.day==='auto'){const t=today(),ks=[...new Set(base.map(g=>g.day))].sort();st.day=base.some(g=>g.day===t)?t:(ks.find(k=>k>t)||'next')}
  const inDay=g=>st.day==='all'||(st.day==='next'?true:g.day===st.day);
  $('days').innerHTML=[['next','Upcoming'],...days.map(k=>[k,dLabel(k)])].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${esc(l)}</button>`).join('');
  $('lvls').innerHTML=(FAV.c.length?`<button class="chip mine" data-mine aria-pressed="${!!st.mine}">♥ My clubs<small>${G.filter(g=>isFavC(g.cl)&&inDay(g)).length}</small></button>`:'')+LVCHIPS.map(([k,l])=>`<button class="chip" data-lv="${k}" aria-pressed="${st.lv===k}">${l}<small>${base.filter(g=>inDay(g)&&lvMatch(g,k)).length}</small></button>`).join('');
@@ -734,7 +736,7 @@ function games(){
   // next hour (or happening now) open by themselves, as do all groups while searching.
   const nowS=Date.now()/1000,auto=k=>k.split('|')[1]-nowS<=3600;
   $('glist').innerHTML=LEG+[...by].map(([k,gs])=>{const slots=new Map();for(const g of gs){const sk=g.day+'|'+g.s;if(!slots.has(sk))slots.set(sk,[]);slots.get(sk).push(g)}
-   return `<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2>`+[...slots].map(([sk,ss])=>{const open=q||st.slots[sk]!=null?(q||st.slots[sk]):auto(sk);
+   return `<h2 class="day">${esc(dLabel(k))} · ${gs.length} game${gs.length>1?'s':''}</h2>`+[...slots].map(([sk,ss])=>{const open=q||ss.some(g=>g.c===st.open)||(st.slots[sk]!=null?st.slots[sk]:auto(sk));
     const spots=ss.reduce((a,g)=>a+g.left,0),pl=ss.reduce((a,g)=>a+g.joined,0),names=[...new Set(ss.map(g=>g.cl||g.v))];
     return `<div class="slot${open?' open':''}"><button class="slothd" data-slot="${esc(sk)}" aria-expanded="${!!open}"><span class="st">${esc(fmtT(ss[0].s))}</span><span class="sn"><b>${ss.length} game${ss.length>1?'s':''}</b> · ${pl} in · ${spots?spots+' spot'+(spots>1?'s':'')+' left':'all full'}${ss[0].s<=nowS?' · <span class="hn">▶ happening now</span>':ss[0].s-nowS<=1800?` · <span class="hn">starts in ${Math.max(1,Math.round((ss[0].s-nowS)/60))} min</span>`:''}<small>${esc(names.slice(0,3).map(n=>n.split(/[@|(]/)[0].replace(/\s+x\s+.*$/i,'').trim()).join(' · '))}${names.length>3?` +${names.length-3}`:''}</small></span><span class="chev">${open?'▴':'▾'}</span></button>${open?`<div class="list">${ss.map(card).join('')}</div>`:''}</div>`}).join('')}).join('')}
  else $('glist').innerHTML=LEG+`<p class="day">${L.length} games</p><div class="list">${L.map(card).join('')}</div>`;
