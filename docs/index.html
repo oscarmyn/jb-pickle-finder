@@ -47,6 +47,13 @@ nav.tabs .lvl{position:relative}nav.tabs .lvl i{position:absolute;top:-1px;right
 @media (prefers-reduced-motion:reduce){nav.tabs .lvl i,.lvb.on i{animation:none}}
 .sall{width:100%;text-align:left;background:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;color:var(--courtink);border:0;border-top:1px solid var(--line);padding:8px 0 0;min-height:36px}
 .lvev{font:800 16px Archivo,sans-serif;margin:16px 0 8px}.lvl2 li.rpbox{display:block;border-top:0;padding-top:0}.lvl2 li.rpbox[hidden]{display:none}
+.sb{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--soft)}
+.sbh{margin:0 0 6px;font:700 13px Inter,sans-serif;color:var(--mute);display:flex;align-items:center}
+.sbr{display:flex;align-items:center;gap:8px;padding:4px 0}.sbn{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbg{min-width:22px;text-align:center;color:var(--mute);font-weight:600}.sbg.w{color:var(--courtink)}
+.sbp{min-width:34px;text-align:center;background:var(--court);color:#fff;border-radius:8px;font:800 18px Archivo,sans-serif;padding:2px 6px}
+.sbx{margin:8px 0 0;font-size:14px}.sbx small{display:block;color:var(--mute);font-size:12px}.sbs{color:var(--mute);font-variant-numeric:tabular-nums}
+.sbd summary{cursor:pointer;margin-top:8px;font-size:13px;font-weight:600;color:var(--courtink)}
 </style>
 </head>
 <body>
@@ -1118,14 +1125,21 @@ function liveView(fromTimer){if(!fromTimer&&!STREAMS.length&&!LVKEY){liveLoad().
  const court=s=>esc(s.title||'Stream');
  const group=L=>{const m=new Map();for(const s of L){const k=evName(s);if(!m.has(k))m.set(k,[]);m.get(k).push(s)}return [...m]};  // one block per event, its courts inside
  const player=(s,auto)=>{const e=lvEmbed(s.url);return e?`<div class="lvp"><iframe src="${esc(auto?e:e.replace(/[?&]autoplay=1&mute=1/,'?').replace(/\?&/,'?'))}" title="${esc(evName(s)+' '+(s.title||''))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`:`<a class="lvbtn" href="${esc(s.url)}" target="_blank" rel="noopener">▶ Watch on ${lvSite(s.url)}</a>`};
- const liveCard=s=>`<div class="lvc"><h2>${s.url?'<span class="lvb on"><i></i>LIVE</span>':'<span class="lvb">STARTING</span>'}${court(s)}</h2>${s.url?`<p class="mute">Sound starts muted: tap the video to unmute.</p>${player(s,true)}`:'<p class="mute">The stream for this court starts shortly. This page updates by itself.</p>'}</div>`;
+ const liveCard=s=>`<div class="lvc"><h2>${s.url?'<span class="lvb on"><i></i>LIVE</span>':'<span class="lvb">STARTING</span>'}${court(s)}</h2>${s.url?`<p class="mute">Sound starts muted: tap the video to unmute.</p>${player(s,true)}`:'<p class="mute">The stream for this court starts shortly. This page updates by itself.</p>'}${sbSrc(s)?`<div class="sbw" data-sbc="${esc(s.title||'')}" data-src="${esc(sbSrc(s))}"></div>`:''}</div>`;
  const repRow=s=>`<li><span>${court(s)}<small>${lvWhen(s.start)}${s.end?` – ${new Date(s.end).toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Kuala_Lumpur'})}`:''}</small></span><button type="button" class="lvbtn alt" style="margin:0" data-rp="${esc(s.url)}" aria-expanded="false">▶ Watch</button></li><li class="rpbox" hidden></li>`;
  $('lout').innerHTML=`
  ${live.length?group(live).map(([ev,L])=>`<h3 class="lvev">${esc(ev)}</h3><div class="lvg">${L.sort((a,b)=>court(a).localeCompare(court(b),undefined,{numeric:true})).map(liveCard).join('')}</div>`).join('')
   :`<div class="lvc" style="text-align:center;padding:28px 16px"><h2>Nothing live right now</h2><p class="mute">${soon.length?`Next: ${esc(evName(soon[0]))} · ${lvWhen(soon[0].start)}`:'When a JB tournament streams, you can watch it here.'}</p></div>`}
  ${soon.length?`<div class="lvc"><h2>🗓️ Coming up</h2><ul class="lvl2">${group(soon).map(([ev,L])=>`<li><span><span class="lvb">SOON</span>${esc(ev)}<small>${lvWhen(L[0].start)} · ${(c=>c.length>1?`${c.length} courts (${c.join(', ')})`:c[0])([...new Set(L.map(court))])} streamed live here</small></span></li>`).join('')}</ul></div>`:''}
  ${rep.length?`<div class="lvc"><h2>⏮️ Replays</h2><p class="mute">Missed it? Find your court and watch again.</p>${group(rep).slice(0,8).map(([ev,L])=>`<h3 class="lvev" style="margin-top:12px">${esc(ev)}</h3><ul class="lvl2">${L.sort((a,b)=>T(a)-T(b)||court(a).localeCompare(court(b),undefined,{numeric:true})).map(repRow).join('')}</ul>`).join('')}</div>`:''}
- <div class="lvc"><h2>📣 Streaming a JB tournament?</h2><p class="mute">Stream on YouTube Live or a public Facebook Page and send us the link: it shows here while you're live, and stays as a replay, for free.</p><a class="lvbtn" href="https://t.me/jbpicklefinder_bot" target="_blank" rel="noopener">Send us the link</a></div>`}
+ <div class="lvc"><h2>📣 Streaming a JB tournament?</h2><p class="mute">Stream on YouTube Live or a public Facebook Page and send us the link: it shows here while you're live, and stays as a replay, for free.</p><a class="lvbtn" href="https://t.me/jbpicklefinder_bot" target="_blank" rel="noopener">Send us the link</a></div>`;sbTick()}
+// Live scoreboard under each court's video (scores.js); ?scoredemo=1 shows a sample match to check the look
+function sbSrc(s){return /[?&]scoredemo=1/.test(location.search)?'demo':(s.scores||'')}
+async function sbTick(){const W=[...document.querySelectorAll('.sbw')];if(!W.length||!window.PKScores)return;
+ const bySrc={};for(const w of W)(bySrc[w.dataset.src]??=[]).push(w);
+ for(const [src,ws] of Object.entries(bySrc)){let d=null;try{d=await PKScores.load(src,ws.map(w=>w.dataset.sbc))}catch(e){}
+  for(const w of ws){const open=w.querySelector('details')?.open;w.innerHTML=d?PKScores.card(w.dataset.sbc,d):'';if(open)w.querySelector('details')?.setAttribute('open','')}}}
+setInterval(()=>{if(view()==='live')sbTick()},8000);
 // Replays open their video right in the list
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;e.preventDefault();const box=b.closest('li').nextElementSibling,open=b.getAttribute('aria-expanded')==='true';
  b.setAttribute('aria-expanded',!open);b.textContent=open?'▶ Watch':'Close';box.hidden=open;
@@ -1138,5 +1152,6 @@ setInterval(()=>refresh().catch(()=>{}),5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh().catch(()=>{})});
 }
 </script>
+<script src="scores.js" defer></script>
 </body>
 </html>
