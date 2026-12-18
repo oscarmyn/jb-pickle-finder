@@ -15,3 +15,4 @@ ul.list li{flex-direction:column;gap:2px}.t{flex:none;width:118px;font-weight:70
 ul.plain{padding-left:20px}footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:13px}
 @media (max-width:520px){ul.games li{flex-direction:column;gap:2px}.t{width:auto}}
 .btn.wa{background:#25d366;color:#06331a}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:16px}table.ct{width:100%;border-collapse:collapse;font-size:14px}.ct th,.ct td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}.ct th{border-top:0;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.ct .n{text-align:right;white-space:nowrap}h3{font-size:16px;margin:18px 0 4px}

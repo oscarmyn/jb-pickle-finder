@@ -13,6 +13,7 @@ SB = 'https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/'
 KEY = 'sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o'
 TRAIN = re.compile(r'drill|training|coach|clinic|academy', re.I)
 BEGIN = re.compile(r'beginner|newbie|novice|first.?timer|all\s*levels?|open to all|everyone welcome', re.I)
+NONEW = re.compile(r'no\s*-?\s*newbie|no\s*beginner|[❌🚫⛔]\s*\|?\s*(newbie|beginner)|(newbie|beginner)\s*[❌🚫]|not for (complete |total )?beginners', re.I)
 e = lambda t: html.escape(str(t if t is not None else ''), quote=True)
 
 
@@ -43,7 +44,9 @@ def players(m):
 
 def level(m, avg):
     if TRAIN.search(m['n']): return 'Training / coaching'
-    if avg is None: return 'Beginner friendly' if BEGIN.search(m['n'] + ' ' + (m.get('k') or '')) else ''
+    t = m['n'] + ' ' + (m.get('k') or '')
+    if NONEW.search(t): return 'No beginners' if avg is None else ('Intermediate' if avg < 3.2 else 'Advanced')
+    if avg is None: return 'Beginner friendly' if BEGIN.search(t) else ''
     return 'Beginner friendly' if avg < 2.6 else 'Intermediate' if avg < 3.2 else 'Advanced'
 
 
@@ -59,7 +62,7 @@ def page(title, desc, path, body, ld=None, crumbs=()):
 <link rel="icon" href="/icons/icon-192.png"><link rel="stylesheet" href="/seo.css">{lds}</head>
 <body><header><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="28" height="28">Pickle Kaki</a><a class="app" href="/">Open the live list ›</a></header>
 <main><nav class="crumbs">{nav}</nav>{body}</main>
-<footer><p><a href="/clubs/">All JB clubs</a> · <a href="/venues/">Venues &amp; courts</a> · <a href="/tournaments/">Tournaments</a> · <a href="/start.html">New to pickleball?</a></p>
+<footer><p><a href="/pickleball-courts-johor-bahru.html">Court prices</a> · <a href="/pickleball-jb-singapore.html">From Singapore?</a> · <a href="/clubs/">All JB clubs</a> · <a href="/venues/">Venues</a> · <a href="/tournaments/">Tournaments</a> · <a href="/start.html">New to pickleball?</a></p>
 <p>Pickle Kaki lists every pickleball game, court and tournament in Johor Bahru, updated every 5 minutes. It is independent and not run by Reclub, AFA, GoodPlay, SportsSync or DUPR. Page updated {datetime.datetime.now(MYT):%-d %b %Y}.</p></footer></body></html>'''
 
 
@@ -206,6 +209,101 @@ def main():
     open(os.path.join(out, 'tournaments', 'index.html'), 'w').write(page(
         'Pickleball tournaments in Johor Bahru & Malaysia | Pickle Kaki', 'Upcoming pickleball tournaments in Johor Bahru and around Malaysia: dates, venues, prize pools, categories and registration.', 'tournaments/',
         f'<h1>Upcoming pickleball tournaments</h1><p class="sub">Johor Bahru first, then the rest of Malaysia.</p><ul class="list">{"".join(t_rows)}</ul>', None, [('Tournaments', '')]))
+
+    # ---------- guide pages: every court with prices, and pickleball in JB for Singaporeans ----------
+    cfg = {}
+    try:
+        cfg = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json')))
+    except Exception:
+        pass
+    seen, courts = set(), []
+    for c in D.get('afa', []) + D.get('extra', []) + cfg.get('listed_venues', []):
+        if c.get('id') in seen or not c.get('n'): continue
+        seen.add(c.get('id')); courts.append(c)
+    for x in courts:
+        x['_wa'] = next((w['wa'] for w in WA if any(m in x['n'].lower() for m in w['match'])), None)
+        x['_g'] = len(vens.get(x['n'], {}).get('games', []))
+    def feats(c):
+        f = []
+        if c.get('air'): f.append('Air-conditioned')
+        elif c.get('in'): f.append('Indoor')
+        if c.get('out'): f.append('Outdoor')
+        return f + [a for a in (c.get('am') or []) if a in ('Paddle Rental', 'Shower', 'Free Parking', 'Food', 'Proshop')][:3]
+    def price(c, sgd=False):
+        if c.get('pmin') is None: return 'see venue'
+        a, b = c['pmin'], c.get('pmax') or c['pmin']
+        rm = f'RM{a:g}' + (f'–{b:g}' if b != a else '')
+        return rm + (f' (≈ S${a * RATE:.0f}' + (f'–{b * RATE:.0f}' if b != a else '') + ')' if sgd else '')
+    def acts(c):
+        out = f'<a href="{e(c["book"])}" rel="nofollow noopener" target="_blank">Book ({e(c.get("src") or "online")})</a>' if c.get('book') else ''
+        if c.get('_wa'): out += f' · <a href="https://wa.me/{c["_wa"]}" rel="nofollow noopener" target="_blank">WhatsApp</a>'
+        return out
+    def vlink(c):
+        s = slug(c['n'])
+        return f'<a href="/venues/{s}.html">{e(c["n"])}</a>' if os.path.exists(os.path.join(out, 'venues', s + '.html')) else e(c['n'])
+    def faq_html(F):
+        return '<h2>Questions people ask</h2>' + ''.join(f'<h3>{e(q)}</h3><p>{a}</p>' for q, a in F)
+    def faq_ld(F):
+        return {'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': re.sub('<[^>]+>', '', a)}} for q, a in F]}
+    RATE = 0.30  # RM → S$, rough; shown as "≈"
+    priced = [c for c in courts if c.get('pmin') is not None]
+    lo = min((c['pmin'] for c in priced), default=None); hi = max((c.get('pmax') or c['pmin'] for c in priced), default=None)
+    ncourts = sum(c.get('c') or 0 for c in courts)
+    upd = f'{datetime.datetime.now(MYT):%-d %b %Y}'
+    rows = ''.join(f'<tr><td>{vlink(c)}<small>{e(c.get("area") or "Johor Bahru")}</small></td><td class="n">{c.get("c") or "–"}</td><td>{price(c)}</td><td><small>{e(", ".join(feats(c)) or "–")}</small></td><td><small>{acts(c)}</small></td></tr>'
+                   for c in sorted(courts, key=lambda c: (c.get('pmin') is None, c.get('pmin') or 0, -(c.get('c') or 0))))
+    air = [c for c in courts if c.get('air')]
+    big = sorted(courts, key=lambda c: -(c.get('c') or 0))[:3]
+    cheap = sorted(priced, key=lambda c: c['pmin'])[:3]
+    F1 = [('How much does a pickleball court cost in Johor Bahru?', f'Court rental in JB runs from about RM{lo:g} to RM{hi:g} per court per hour (checked {upd}). Off-peak daytime is cheapest; evenings and weekends cost more.' if lo is not None else 'Prices are on each venue below.'),
+          ('How do I book a pickleball court in JB?', 'Most JB venues take bookings online through the AFA app, Courtsite or GoodPlay. Tap Book next to a venue above. Some also take bookings by WhatsApp.'),
+          ('Which JB pickleball courts are air-conditioned?', (', '.join(e(c['n']) for c in air) + ' list air-conditioning.') if air else 'Check each venue; most JB courts are indoor halls.'),
+          ('Which venue has the most courts?', ', '.join(f'{e(c["n"])} ({c["c"]} courts)' for c in big if c.get('c')) + '.'),
+          ("I don't have a group. Where can I find people to play with?", f'JB clubs post open games every day: {len(G)} are listed on <a href="/">Pickle Kaki</a> for the next two weeks, with levels, fees and spots left. Join one on Reclub and the club pairs you up.')]
+    body = f"""<h1>Pickleball courts in Johor Bahru: prices &amp; booking</h1>
+<p class="sub">{len(courts)} venues · {ncourts} courts · from RM{lo:g}/hour · updated {upd}</p>
+<p>Every pickleball venue in JB we track, with court counts, hourly prices and where to book. For courts that are free <b>right now</b>, open the <a href="/#courts">live Courts tab</a>: it shows open slots for the next few days, updated every few minutes.</p>
+<p><a class="btn" href="/#courts">See available courts now</a> <a class="btn alt" href="/">Find a game to join</a></p>
+<div class="tw"><table class="ct"><tr><th>Venue</th><th class="n">Courts</th><th>Price / hour</th><th>Features</th><th>Book</th></tr>{rows}</table></div>
+<h2>Quick picks</h2><ul class="plain">
+<li><b>Cheapest:</b> {', '.join(f'{vlink(c)} ({price(c)})' for c in cheap)}</li>
+{f'<li><b>Air-conditioned:</b> {", ".join(vlink(c) for c in air)}</li>' if air else ''}
+<li><b>Most courts:</b> {', '.join(f'{vlink(c)} ({c["c"]})' for c in big if c.get('c'))}</li></ul>
+{faq_html(F1)}
+<p class="mute">Prices come from the venues' booking pages and change with time of day; check when you book. Pickle Kaki is independent and not run by any venue or booking app.</p>"""
+    open(os.path.join(out, 'pickleball-courts-johor-bahru.html'), 'w').write(page(
+        'Pickleball courts in Johor Bahru (JB): prices, booking & map | Pickle Kaki',
+        f'All {len(courts)} pickleball venues in Johor Bahru with prices (RM{lo:g}–{hi:g}/hour), court counts, air-con and how to book on AFA, Courtsite, GoodPlay or WhatsApp. Updated daily.',
+        'pickleball-courts-johor-bahru.html', body, [faq_ld(F1)], [('Pickleball courts in JB', '')]))
+    urls.append((f'{SITE}/pickleball-courts-johor-bahru.html', 'daily'))
+
+    # Singaporeans: courts by distance from the Johor Bahru CIQ (Bangunan Sultan Iskandar), prices in RM and S$
+    CIQ = (1.4627, 103.7643)
+    def km(c):
+        if not c.get('lat'): return None
+        import math
+        dy, dx = (c['lat'] - CIQ[0]) * 111.0, (c['lng'] - CIQ[1]) * 111.0 * math.cos(math.radians(CIQ[0]))
+        return (dx * dx + dy * dy) ** 0.5
+    near = sorted([c for c in courts if km(c) is not None], key=km)
+    sg_games = [m for m in G if re.search(r'🇸🇬|\bSG\b|singapore', m['n'] + ' ' + (m.get('k') or ''), re.I)]
+    rows2 = ''.join(f'<tr><td>{vlink(c)}<small>{e(c.get("area") or "")}</small></td><td class="n">{km(c):.0f} km</td><td>{price(c, True)}</td><td><small>{acts(c)}</small></td></tr>' for c in near)
+    F2 = [('How far are JB pickleball courts from the Causeway?', f'The closest venues are about {km(near[0]):.0f}–{km(near[2]):.0f} km from the JB checkpoint (straight-line distance): {", ".join(e(c["n"]) for c in near[:3])}.' if len(near) > 2 else 'See the list above.'),
+          ('How much is a court in Singapore dollars?', f'About S${lo * RATE:.0f}–{hi * RATE:.0f} per court per hour (RM{lo:g}–{hi:g}), so a doubles game split four ways is only a few dollars each. Conversion is approximate.' if lo is not None else 'See the list above.'),
+          ('Can Singaporeans join open games in JB?', f'Yes. JB clubs post open games on Reclub and many welcome Singapore players: {len(sg_games)} upcoming games mention Singapore right now. Find them on <a href="/">Pickle Kaki</a> and join on Reclub.'),
+          ('How do I book a JB court from Singapore?', 'Book online through the AFA app, Courtsite or GoodPlay (tap Book above), or WhatsApp the venue where a number is listed.')]
+    body2 = f"""<h1>Pickleball in JB for Singaporeans</h1>
+<p class="sub">Courts closest to the Causeway, prices in RM and S$, and open games that welcome Singapore players · updated {upd}</p>
+<p>JB courts cost a fraction of Singapore prices and are much easier to book, especially in the evenings and at weekends. Here are all {len(near)} JB venues we track, closest to the JB checkpoint (CIQ) first.</p>
+<p><a class="btn" href="/#courts">See available courts now</a> <a class="btn alt" href="/">Find a game to join</a></p>
+<div class="tw"><table class="ct"><tr><th>Venue</th><th class="n">From CIQ</th><th>Price / hour</th><th>Book</th></tr>{rows2}</table></div>
+{f'<h2>Open games that welcome Singapore players</h2>{game_rows(sg_games[:12])}' if sg_games else ''}
+{faq_html(F2)}
+<p class="mute">Distances are straight-line from the JB CIQ; driving takes longer at peak hours. S$ prices use roughly RM1 = S$0.30.</p>"""
+    open(os.path.join(out, 'pickleball-jb-singapore.html'), 'w').write(page(
+        'Pickleball in JB for Singaporeans: courts near the Causeway, prices in S$ | Pickle Kaki',
+        f'Play pickleball in Johor Bahru from Singapore: {len(near)} courts sorted by distance from the JB checkpoint, prices from about S${lo * RATE:.0f}/hour, and open games that welcome Singapore players.',
+        'pickleball-jb-singapore.html', body2, [faq_ld(F2)], [('Pickleball in JB for Singaporeans', '')]))
+    urls.append((f'{SITE}/pickleball-jb-singapore.html', 'daily'))
 
     today = datetime.date.today().isoformat()
     open(os.path.join(out, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
