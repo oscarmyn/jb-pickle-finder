@@ -1,0 +1,16 @@
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f8,#0b1120);--card:light-dark(#fff,#141c2f);--ink:light-dark(#0e1626,#e9eef8);--mute:light-dark(#5d677b,#97a3ba);--line:light-dark(#e2e7f0,#24304a);--soft:light-dark(#eef2fa,#1c2740);--court:#123a8f;--courtink:light-dark(#123a8f,#9db8ff)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--court);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
+header a{color:#fff;text-decoration:none}.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px}.app{color:#d7f23c!important;font-weight:600;font-size:14px}
+main{max-width:860px;margin:0 auto;padding:16px 16px 40px}a{color:var(--courtink)}
+.crumbs{font-size:13px;color:var(--mute);margin-bottom:10px}
+h1{font-size:28px;line-height:1.2;margin:6px 0}h2{font-size:19px;margin:28px 0 10px}.sub{color:var(--mute);margin:0 0 10px}.mute{color:var(--mute);font-size:14px}
+.hero{display:flex;gap:16px;align-items:center}.logo{border-radius:50%;background:#fff;object-fit:cover;flex:none}
+.rate{margin:4px 0;font-weight:700;color:#8a6100}.rate span{font-weight:400;color:var(--mute);font-size:14px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--court);color:#fff;text-decoration:none;font-weight:600;margin:4px 6px 4px 0}.btn.alt{background:var(--soft);color:var(--ink)}
+ul.games,ul.list{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:16px}
+ul.games li,ul.list li{display:flex;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}ul.games li:first-child,ul.list li:first-child{border-top:0}
+ul.list li{flex-direction:column;gap:2px}.t{flex:none;width:118px;font-weight:700;font-size:14px;color:var(--courtink)}
+.b a{font-weight:600;text-decoration:none;color:var(--ink)}small{display:block;color:var(--mute);font-size:13px}
+ul.plain{padding-left:20px}footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:13px}
+@media (max-width:520px){ul.games li{flex-direction:column;gap:2px}.t{width:auto}}

@@ -28,6 +28,7 @@ while :; do
   python scripts/weekly_post.py   # Monday 9am: weekly summary to the Telegram channel (once a week)
   # publish last, so what was sent (alerts, channel posts) is remembered even if this run is stopped right after
   scripts/publish.sh || echo "publish failed"
+  [ "$KIND" = normal ] && scripts/seo_publish.sh   # once a day: the club/venue/tournament pages Google reads
   echo "update ($KIND) took $(( $(date +%s) - START ))s"
   NEXT=$(( ( $(date +%s) / 300 + 1 ) * 300 + 60 ))   # 1 minute past the next 5-minute mark
   if [ $(( (NEXT / 300) % 3 )) -eq 0 ]; then KIND=normal; else KIND=quick; fi   # :00, :15, :30, :45 are normal updates
