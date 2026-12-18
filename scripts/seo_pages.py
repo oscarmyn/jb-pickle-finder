@@ -62,7 +62,7 @@ def page(title, desc, path, body, ld=None, crumbs=()):
 <link rel="icon" href="/icons/icon-192.png"><link rel="stylesheet" href="/seo.css">{lds}</head>
 <body><header><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="28" height="28">Pickle Kaki</a><a class="app" href="/">Open the live list ›</a></header>
 <main><nav class="crumbs">{nav}</nav>{body}</main>
-<footer><p><a href="/pickleball-courts-johor-bahru.html">Court prices</a> · <a href="/pickleball-jb-singapore.html">From Singapore?</a> · <a href="/clubs/">All JB clubs</a> · <a href="/venues/">Venues</a> · <a href="/tournaments/">Tournaments</a> · <a href="/start.html">New to pickleball?</a></p>
+<footer><p><a href="/pickleball-courts-johor-bahru.html">Court prices</a> · <a href="/pickleball-jb-singapore.html">From Singapore?</a> · <a href="/clubs/">All JB clubs</a> · <a href="/venues/">Venues</a> · <a href="/tournaments/">Tournaments</a> · <a href="/awards.html">Club awards</a> · <a href="/market.html">Gear market</a> · <a href="/start.html">New to pickleball?</a></p>
 <p>Pickle Kaki lists every pickleball game, court and tournament in Johor Bahru, updated every 5 minutes. It is independent and not run by Reclub, AFA, GoodPlay, SportsSync or DUPR. Page updated {datetime.datetime.now(MYT):%-d %b %Y}.</p></footer></body></html>'''
 
 
@@ -105,7 +105,7 @@ def main():
             print('ratings skipped:', x)
     G = sorted([m for m in D.get('meets', []) if now - 900 < m['s'] < now + 14 * 86400], key=lambda m: m['s'])
     logos = D.get('clogo', {})
-    urls = [(f'{SITE}/', 'hourly'), (f'{SITE}/start.html', 'weekly'), (f'{SITE}/weekly.html', 'daily'), (f'{SITE}/clubs/', 'daily'), (f'{SITE}/venues/', 'daily'), (f'{SITE}/tournaments/', 'daily')]
+    urls = [(f'{SITE}/', 'hourly'), (f'{SITE}/start.html', 'weekly'), (f'{SITE}/awards.html', 'daily'), (f'{SITE}/market.html', 'daily'), (f'{SITE}/weekly.html', 'daily'), (f'{SITE}/clubs/', 'daily'), (f'{SITE}/venues/', 'daily'), (f'{SITE}/tournaments/', 'daily')]
     for d in ('clubs', 'venues', 'tournaments'):
         os.makedirs(os.path.join(out, d), exist_ok=True)
         for f in os.listdir(os.path.join(out, d)):  # pages of clubs/venues that are gone get removed
