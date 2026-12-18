@@ -341,6 +341,47 @@ async def goodplay(ctx):
     return out
 
 
+def court_slots(v):
+    """{(day, minute of day): free courts} from a venue's availability strings ('HH:MM AM|' + one base-36 digit per half hour)."""
+    out = {}
+    for day, raw in (v.get('d') or {}).items():
+        try:
+            t0, s = raw.split('|', 1)
+            hm, ap = t0.split(' ')
+            h, m = map(int, hm.split(':'))
+            start = (h % 12 + (12 if ap.upper() == 'PM' else 0)) * 60 + m
+        except Exception:
+            continue
+        for i, ch in enumerate(s):
+            if ch != '.':
+                try: out[(day, start + i * 30)] = int(ch, 36)
+                except ValueError: pass
+    return out
+
+
+def freed_courts(prev, cur, old_list, now):
+    """'Just opened': court slots in the next 36 hours (7am-11pm) that were fully booked at the last check and now have a court free,
+    usually a cancellation. Kept for 3 hours while still free; dropped once the slot is gone or booked again."""
+    tz = datetime.timezone(datetime.timedelta(hours=8))
+    ts = lambda day, mins: datetime.datetime.fromisoformat(day).replace(tzinfo=tz).timestamp() + mins * 60
+    by_id = {v['id']: v for v in cur if v.get('d')}
+    keep = []
+    for f in old_list or []:
+        v = by_id.get(f['id'])
+        free = court_slots(v).get((f['day'], f['t'])) if v else None
+        if free and now - f['at'] < 3 * 3600 and ts(f['day'], f['t']) > now + 600:
+            keep.append({**f, 'free': free})
+    have = {(f['id'], f['day'], f['t']) for f in keep}
+    for vid, v in by_id.items():
+        if vid not in prev: continue
+        before, after = court_slots(prev[vid]), court_slots(v)
+        for (day, t), free in after.items():
+            if free > 0 and before.get((day, t)) == 0 and 7 * 60 <= t <= 23 * 60 and now + 900 < ts(day, t) < now + 36 * 3600 and (vid, day, t) not in have:
+                keep.append({'id': vid, 'n': v['n'], 'day': day, 't': t, 'free': free, 'at': int(now)})
+    keep.sort(key=lambda f: (-f['at'], f['day'], f['t']))
+    return keep[:12]
+
+
 def track_full(meets, now):
     """Remembers when each game first became full (state/full_at.json), for "usually full N hours before" predictions."""
     path = os.path.join(STATE, 'full_at.json')
@@ -448,7 +489,7 @@ async def main():
     do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
-            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'clogo': old.get('clogo', {})}
+            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'clogo': old.get('clogo', {}), 'freed': old.get('freed', [])}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -538,6 +579,7 @@ async def main():
                 data['updated']['comps'] = int(time.time())
             except Exception as e:
                 print('reclub comps FAILED:', e)
+        prev_courts = {v['id']: v for v in data.get('afa', []) + data.get('extra', []) if v.get('id') is not None}
         try:
             data['afa'] = await afa(ctx)
             data['updated']['afa'] = int(time.time())
@@ -556,6 +598,11 @@ async def main():
             print('goodplay FAILED:', e)
             gp = [v for v in data.get('extra', []) if v.get('src') == 'GoodPlay']
         data['extra'] = gp + CFG.get('listed_venues', [])
+        try:
+            data['freed'] = freed_courts(prev_courts, data['afa'] + data['extra'], data.get('freed'), time.time())
+            print('just opened:', len(data['freed']))
+        except Exception as e:
+            print('freed FAILED:', e)
         if side:  # let a side update that's mid-way finish, so two publishes never overlap
             stop.set()
             await side

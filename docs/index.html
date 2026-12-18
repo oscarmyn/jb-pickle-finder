@@ -55,6 +55,13 @@ nav.tabs .lvl{position:relative}nav.tabs .lvl i{position:absolute;top:-1px;right
 .sbx{margin:8px 0 0;font-size:14px}.sbx small{display:block;color:var(--mute);font-size:12px}.sbs{color:var(--mute);font-variant-numeric:tabular-nums}
 .sbd summary{cursor:pointer;margin-top:8px;font-size:13px;font-weight:600;color:var(--courtink)}
 .btn.wa{background:#25d366;color:#06331a;border-color:#25d366}
+.freed{border:1px solid #9be3b5;background:light-dark(#effbf3,#0f2a1b);border-radius:16px;padding:10px 12px;margin:10px 0}
+.frh{margin:0 0 6px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.frh small{font-weight:500;color:var(--mute)}
+.frh i{width:10px;height:10px;border-radius:50%;background:#1fbf5b;box-shadow:0 0 0 0 rgba(31,191,91,.6);animation:frp 1.6s infinite}
+@keyframes frp{0%{box-shadow:0 0 0 0 rgba(31,191,91,.6)}70%{box-shadow:0 0 0 10px rgba(31,191,91,0)}100%{box-shadow:0 0 0 0 rgba(31,191,91,0)}}
+@media (prefers-reduced-motion:reduce){.frh i{animation:none}}
+.frc{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:8px 0;border-top:1px solid light-dark(#cdeed8,#1d4a31);text-decoration:none;color:var(--ink)}.frc:first-of-type{border-top:0}
+.frc b{grid-column:1}.frc span{grid-column:1;font-size:14px;color:var(--mute)}.frc small{grid-column:2;grid-row:1/3;align-self:center;color:#14803d;font-weight:600;font-size:12px}
 </style>
 </head>
 <body>
@@ -184,6 +191,7 @@ nav.tabs .lvl{position:relative}nav.tabs .lvl i{position:absolute;top:-1px;right
 .v .acts{margin-top:12px}
 </style>
 <main class="wrap" id="v-courts" hidden>
+ <div id="cfreed"></div>
  <section class="ask">
   <h2>Find an available court</h2>
   <div class="chips" id="cdays" role="group" aria-label="Day" style="padding-top:0"></div>
@@ -695,7 +703,7 @@ const I18N={
 'Doubles':['Beregu','双打'],'Singles':['Perseorangan','单打'],'No games this week':['Tiada permainan minggu ini','本周无球局'],
 'Show all clubs':['Semua kelab','显示所有俱乐部'],'♡ Add to my clubs':['♡ Tambah ke kelab saya','♡ 加入我的俱乐部'],'♥ In my clubs':['♥ Dalam kelab saya','♥ 已在我的俱乐部'],
 '★ Rate this club':['★ Nilai kelab ini','★ 评价这个俱乐部'],'🔔 New game alerts':['🔔 Makluman permainan baru','🔔 新球局提醒'],'🔗 Share club page':['🔗 Kongsi halaman kelab','🔗 分享俱乐部页面'],
-'No reviews yet':['Belum ada ulasan','暂无评价'],'⏱️ Starting soon':['⏱️ Bermula tak lama lagi','⏱️ 即将开始'],'next 3 hours, by start time':['3 jam akan datang, ikut masa mula','未来3小时，按开始时间'],
+'No reviews yet':['Belum ada ulasan','暂无评价'],'⏱️ Starting soon':['⏱️ Bermula tak lama lagi','⏱️ 即将开始'],'Just opened':['Baru dibuka','刚空出'],'courts that were fully booked':['gelanggang yang tadi penuh','之前已订满的场地'],'next 3 hours, by start time':['3 jam akan datang, ikut masa mula','未来3小时，按开始时间'],
 '🔔 Alert me about last-minute spots':['🔔 Maklumkan slot saat akhir','🔔 有临时空位时提醒我'],'🔔 Alert me about last-minute spots at my level':['🔔 Maklumkan slot saat akhir tahap saya','🔔 有适合我等级的临时空位时提醒我'],
 'under 40%':['bawah 40%','低于40%'],'75%+ filling fast':['75%+ cepat penuh','75%+ 快满了'],'full':['penuh','已满'],
 'Search game, club or venue':['Cari permainan, kelab atau tempat','搜索球局、俱乐部或场地'],'Loading…':['Memuatkan…','加载中…'],
@@ -813,6 +821,9 @@ async function toggleWatch(btn){
   else{const id=await rpc('watch_add',{sub:sub.toJSON(),w});W.push({...w,id});track('alert',w.kind)}
   keep('jbpf.w',W);route()}
  catch(e){btn.disabled=false;alert(e.message==='blocked'?'Notifications are turned off for this site. Turn them on in your browser or phone settings, then try again.':/too many/.test(e.message)?'You have 30 alerts waiting already. Stop some first.':'Could not set the alert. Check your connection and try again.')}}
+document.addEventListener('click',e=>{const f=e.target.closest('[data-freed]');if(!f)return;e.preventDefault();const [id,day,at]=f.dataset.freed.split('|');
+ cst.focus=isNaN(+id)?id:+id;cst.day=day;cst.at=Math.max(0,Math.min(NS-cst.len,+at));cst.picked=true;track('tab','freed');
+ if(view()==='courts'){courts();scrollTo({top:0,behavior:'smooth'})}else location.hash='#courts'});
 document.addEventListener('click',async e=>{const rp=e.target.closest('[data-rep]');if(rp){e.preventDefault();if(!confirmRep(rp))return;try{await rpc('review_report',{p_id:+rp.dataset.rep});rp.outerHTML='<small class="mute"> · reported, thanks</small>'}catch(_){rp.title='Could not report it, try again'}}});
 function confirmRep(b){if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent='🚩 Report?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='🚩'}},4000);return false}
 document.addEventListener('click',e=>{const ra=e.target.closest('[data-rate]');if(ra){e.preventDefault();openRate(ra.dataset.rate);return}
@@ -929,6 +940,7 @@ function winText(g,a,len){const parts=[];let allBooked=true;
   i=j+1}
  return `<div class="status ${allBooked?'no':'part'}">${parts.join(' · ')}</div>`}
 function courts(){
+ $('cfreed').innerHTML=freedStrip();
  const cdays=[...new Set(VEN().flatMap(a=>Object.keys(a.d||{})))].filter(k=>k>=today()).sort();
  if(!cst.day||!cdays.includes(cst.day))cst.day=cdays[0];
  if(cst.day===today()&&!cst.picked){const n=new Date(),k=Math.ceil((n.getHours()*60+n.getMinutes()-G0)/30);
@@ -973,7 +985,11 @@ const featOf=t=>FEAT.find(f=>t.n.toLowerCase().includes(f.match.toLowerCase())&&
 const daysTo=k=>Math.round((new Date(k+'T00:00:00Z')-new Date(today()+'T00:00:00Z'))/864e5);
 const soon=k=>{const n=daysTo(k);return n<=0?'Today':n===1?'Tomorrow':`In ${n} days`};
 function featTourn(){return (D?.tourn||[]).map(([id,n,a,b,v,rg,pz])=>({id,n,a,b,v,rg,pz})).filter(t=>t.b>=today()).map(t=>({...t,f:featOf(t)})).filter(t=>t.f)}
-function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+botCard()+soonCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
+// 🟢 Just opened: court slots that were fully booked and now have a court free (usually a cancellation), from data.freed
+function freedStrip(){const now=Date.now()/1000,F=(D&&D.freed||[]).filter(f=>Date.parse(f.day+'T00:00:00+08:00')/1000+f.t*60>now+600).slice(0,3);
+ if(!F.length)return'';const ago=t=>{const m=Math.max(1,Math.round((now-t)/60));return m<60?`${m} min ago`:`${Math.round(m/60)}h ago`};
+ return `<div class="freed"><p class="frh"><i aria-hidden="true"></i>Just opened <small>courts that were fully booked</small></p>${F.map(f=>`<a href="#courts" class="frc" data-freed="${esc(f.id)}|${esc(f.day)}|${(f.t-G0)/30}"><b>${esc(f.n)}</b><span>${esc(dLabel(f.day))}, ${lab((f.t-G0)/30)} · ${f.free} court${f.free>1?'s':''} free</span><small>${ago(f.at)}</small></a>`).join('')}</div>`}
+function banner(){const t=featTourn()[0];$('fban').innerHTML=installCard()+botCard()+freedStrip()+soonCard()+(t?`<a class="fban" href="#events" data-feat="${esc(t.id)}"><div><b>Featured</b> · ${esc(t.n)}<div class="x">${esc(fmtD(t.a))} · ${esc(t.f.tagline||t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div></div><span class="go">See it ›</span></a>`:'')}
 function shareT(t){const url=`https://sportssync.asia/tournament/${encodeURIComponent(t.id)}`,L=(D.tcats||{})[t.id]||[],open1=L.filter(c=>c[1]!=null&&c[2]&&c[1]<c[2]);
  const txt=`🏆 ${t.n}\n📅 ${t.a===t.b?fmtD(t.a):fmtD(t.a)+' – '+fmtD(t.b)} · 📍 ${t.v.split(' · ')[0]}${t.pz?`\n💰 ${t.pz} prize pool`:''}${open1.length&&open1.length<L.length?`\n🟢 Spots left: ${open1.map(c=>c[0]+' ('+(c[2]-c[1])+')').join(', ')}`:''}\nSign up: ${url}`;
  openShare(()=>tournImage(t),`jb-pickle-tournament-${t.id}.png`,txt)}
