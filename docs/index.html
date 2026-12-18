@@ -62,6 +62,13 @@ nav.tabs .lvl{position:relative}nav.tabs .lvl i{position:absolute;top:-1px;right
 @media (prefers-reduced-motion:reduce){.frh i{animation:none}}
 .frc{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:8px 0;border-top:1px solid light-dark(#cdeed8,#1d4a31);text-decoration:none;color:var(--ink)}.frc:first-of-type{border-top:0}
 .frc b{grid-column:1}.frc span{grid-column:1;font-size:14px;color:var(--mute)}.frc small{grid-column:2;grid-row:1/3;align-self:center;color:#14803d;font-weight:600;font-size:12px}
+.mbtn{border:0;background:#ffffff22;color:#fff;border-radius:12px;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;flex:none}.mbtn[aria-expanded=true]{background:#d7f23c;color:#123a8f}
+header.top{position:relative}
+.menu{position:absolute;top:100%;right:max(8px,calc((100vw - 980px)/2));z-index:60;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 140px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.25);padding:8px;margin-top:6px}
+.menu .mh{margin:8px 10px 4px;font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.menu a{display:grid;grid-template-columns:32px 1fr;gap:0 8px;align-items:center;padding:8px 10px;border-radius:12px;text-decoration:none;color:var(--ink)}.menu a:hover,.menu a:focus-visible{background:var(--soft)}
+.menu a span{grid-row:1/3;font-size:20px;text-align:center}.menu a b{font-weight:600;font-size:15px}.menu a small{color:var(--mute);font-size:12px;line-height:1.3}
+.menu .mf{margin:6px 10px 2px;font-size:12px}.menu .mf a{display:inline;padding:0;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -84,7 +91,24 @@ nav.tabs .lvl{position:relative}nav.tabs .lvl i{position:absolute;top:-1px;right
   <h1>Pickle Kaki</h1>
   <select class="lang" id="lang" aria-label="Language"><option value="en">🌐 EN</option><option value="ms">🌐 BM</option><option value="zh">🌐 中文</option></select>
   <span class="upd" id="upd">Loading…</span>
+  <button type="button" class="mbtn" id="menuBtn" aria-label="More pages" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
  </div>
+ <nav class="menu" id="menu" hidden aria-label="More pages">
+  <p class="mh">For you</p>
+  <a href="me.html"><span>🙋</span><b>My pickleball</b><small>Your games, clubs and DUPR</small></a>
+  <a href="start.html"><span>🌱</span><b>New to pickleball?</b><small>Rules, gear and your first game</small></a>
+  <p class="mh">Explore JB</p>
+  <a href="pickleball-courts-johor-bahru.html"><span>💰</span><b>Court prices</b><small>Every venue, price per hour, how to book</small></a>
+  <a href="clubs/"><span>🏓</span><b>All clubs</b><small>Who plays where, and their games</small></a>
+  <a href="venues/"><span>📍</span><b>Venues</b><small>Courts, directions and open games</small></a>
+  <a href="weekly.html"><span>📊</span><b>This week in JB</b><small>Busiest games and the week ahead</small></a>
+  <a href="pickleball-jb-singapore.html"><span>🇸🇬</span><b>From Singapore?</b><small>Courts near the Causeway, prices in S$</small></a>
+  <p class="mh">Community</p>
+  <a href="awards.html"><span>🏆</span><b>Club awards</b><small>This month's busiest and best clubs</small></a>
+  <a href="market.html"><span>🛒</span><b>Gear market</b><small>Buy and sell paddles, shoes, bags</small></a>
+  <a href="https://t.me/jbpickleball" target="_blank" rel="noopener"><span>📣</span><b>Daily games channel</b><small>Today's games every morning on Telegram</small></a>
+  <p class="mf"><a href="privacy.html">Privacy</a></p>
+ </nav>
 </header>
 <div class="stale" id="stale" hidden><div class="wrap"></div></div>
 
@@ -1127,6 +1151,12 @@ const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)thro
 function refresh(){loadRatings();get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[],j.bot||null]);if(n!==JSON.stringify([FEAT,FCLUBS,BOT])){FEAT=j.items||[];FCLUBS=j.clubs||[];BOT=j.bot||null;if(D)route()}}).catch(()=>{});
  return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
+// ☰ menu: the other pages, one tap from the header
+(()=>{const b=document.getElementById('menuBtn'),m=document.getElementById('menu');if(!b)return;
+ const set=o=>{m.hidden=!o;b.setAttribute('aria-expanded',o)};
+ b.addEventListener('click',e=>{e.stopPropagation();set(m.hidden);if(!m.hidden){track('tab','menu');m.querySelector('a')?.focus({preventScroll:true})}});
+ document.addEventListener('click',e=>{if(!m.hidden&&!m.contains(e.target))set(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden){set(false);b.focus()}})})();
 // 💬 WhatsApp a venue to book (numbers in venues.json, from public venue listings)
 var VWA=[];fetch('venues.json?t='+Math.floor(Date.now()/36e5)).then(r=>r.json()).then(j=>{VWA=j.venues||[];if(view()==='courts')courts()}).catch(()=>{});
 function waNum(name){const n=String(name||'').toLowerCase();const v=VWA.find(v=>v.match.some(m=>n.includes(m)));return v?v.wa:''}
