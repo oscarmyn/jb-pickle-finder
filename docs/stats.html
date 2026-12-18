@@ -37,6 +37,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right;f
  <div class="tiles" id="tiles"></div>
  <div class="card"><h2>Visitors per day</h2><div class="chart" id="chart"></div><div class="tip" id="tip"></div></div>
  <div class="grid2">
+  <div class="card"><h2>Where visitors come from</h2><div id="tsrc"></div><p class="mute" style="font-size:12px">Tag any link you post with <b>?ref=</b>, e.g. picklekaki.com/?ref=hainan, to see it here.</p></div>
   <div class="card"><h2>Games opened on Reclub</h2><div id="tjoin"></div></div>
   <div class="card"><h2>Court bookings tapped</h2><div id="tbook"></div></div>
   <div class="card"><h2>Events tapped</h2><div id="tevent"></div></div>
@@ -69,6 +70,8 @@ async function load(){
  $('tjoin').innerHTML=table(pick('join'),'Game');
  $('tbook').innerHTML=table(pick('book'),'Venue');
  $('tevent').innerHTML=table([...pick('featured').map(x=>({...x,name:'★ '+x.name})),...pick('event'),...pick('comp')],'Event');
+ const SRCN={google:"🔎 Google",direct:"Typed in / app / WhatsApp chat",telegram:"✈️ Telegram",share:"🔗 Shared game",["share-club"]:"🔗 Shared club",banner:"🖼️ Court banner QR",qr:"📱 QR code",["wa-channel"]:"💬 WhatsApp channel",whatsapp:"💬 WhatsApp",facebook:"Facebook",instagram:"Instagram",reclub:"Reclub",tiktok:"TikTok",youtube:"YouTube"},SR=S.sources||[];
+ $('tsrc').innerHTML=SR.length?`<table><tr><th>From</th><th class="n">People</th><th class="n">Joined a game</th><th class="n">Booked</th></tr>${SR.map(x=>`<tr><td>${esc(SRCN[x.source]||x.source)}</td><td class="n">${x.people}</td><td class="n">${x.joined}</td><td class="n">${x.booked}</td></tr>`).join('')}</table>`:'<p class="empty">Shows up after you run stats-2.sql in Supabase.</p>';
  const tabs=Object.entries(S.tabs||{}).sort((a,b)=>b[1]-a[1]);
  $('ttabs').innerHTML=tabs.length?`<table><tr><th>Tab</th><th class="n">Opens</th></tr>${tabs.map(([t,n])=>`<tr><td>${esc(t[0].toUpperCase()+t.slice(1))}</td><td class="n">${n}</td></tr>`).join('')}</table>`:'<p class="empty">Nothing yet.</p>';
  $('note').textContent=`Last ${DAYS} days, Malaysia time. Updated ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}.`;

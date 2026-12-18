@@ -59,7 +59,7 @@ def build(data, now):
     soon = [c for c in data.get('comps', []) if c.get('rg') in ('jb', 'jo', 'bp', 'kg') and c.get('rd') and now < c['rd'] < now + 4 * 86400]
     if soon:
         L += ['', '🏆 <b>Registration closing soon</b>'] + [f"• {esc(c['n'][:60])} (closes {datetime.datetime.fromtimestamp(c['rd'], MYT):%a %-d %b})\n  reclub.co/c/{c['id']}" for c in soon[:2]]
-    L += ['', f"All games &amp; courts: {SITE}", 'Ask me anything: @jbpicklefinder_bot 🤖']
+    L += ['', f"All games &amp; courts: {SITE}/?ref=telegram", 'Ask me anything: @jbpicklefinder_bot 🤖']
     return '\n'.join(L)
 
 
