@@ -148,12 +148,20 @@ def main():
         v = vens.setdefault(c['n'], {'games': [], 'la': c.get('lat'), 'lo': c.get('lng'), 'book': None, 'area': None})
         v['book'], v['area'], v['src'] = c.get('book'), c.get('area'), c.get('src')
         v['la'] = v['la'] or c.get('lat'); v['lo'] = v['lo'] or c.get('lng')
+    try:
+        WA = json.load(open(os.path.join(out, 'venues.json'))).get('venues', [])
+    except Exception:
+        WA = []
     v_index = []
     for v, x in sorted(vens.items(), key=lambda x: (-len(x[1]['games']), x[0].lower())):
         s, ms = slug(v), x['games']
         cls = sorted({short(m['cl']) for m in ms if m.get('cl')})
         mp = f'https://www.google.com/maps/search/?api=1&query={x["la"]},{x["lo"]}' if x.get('la') else f'https://www.google.com/maps/search/?api=1&query={urllib.request.quote(v + " Johor Bahru")}'
         book = f'<a class="btn alt" href="{e(x["book"])}" rel="nofollow noopener" target="_blank">Book a court ({e(x.get("src") or "online")})</a> ' if x.get('book') else ''
+        wa = next((w['wa'] for w in WA if any(m in v.lower() for m in w['match'])), None)
+        if wa:
+            msg = urllib.request.quote(f"Hi! I found you on Pickle Kaki (picklekaki.com). I'd like to book a pickleball court at {v}. Is it available?")
+            book += f'<a class="btn wa" href="https://wa.me/{wa}?text={msg}" rel="nofollow noopener" target="_blank">💬 WhatsApp to book</a> '
         clubs_here = ('<h2>Clubs playing here</h2><ul class="plain">' + ''.join('<li><a href="/clubs/%s.html">%s</a></li>' % (slug(c), e(c)) for c in cls) + '</ul>') if cls else ''
         desc = f'{v}: pickleball courts in {x.get("area") or "Johor Bahru"}. {len(ms)} open game{"s" if len(ms) != 1 else ""} coming up' + (f' by {", ".join(cls[:3])}' if cls else '') + (', court booking' if x.get('book') else '') + ', directions and times.'
         body = f'''<h1>{e(v)}</h1><p class="sub">Pickleball {"courts" if x.get("book") else "venue"} in {e(x.get("area") or "Johor Bahru")}</p>

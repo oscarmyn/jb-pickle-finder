@@ -54,6 +54,7 @@ nav.tabs .lvl{position:relative}nav.tabs .lvl i{position:absolute;top:-1px;right
 .sbp{min-width:34px;text-align:center;background:var(--court);color:#fff;border-radius:8px;font:800 18px Archivo,sans-serif;padding:2px 6px}
 .sbx{margin:8px 0 0;font-size:14px}.sbx small{display:block;color:var(--mute);font-size:12px}.sbs{color:var(--mute);font-variant-numeric:tabular-nums}
 .sbd summary{cursor:pointer;margin-top:8px;font-size:13px;font-weight:600;color:var(--courtink)}
+.btn.wa{background:#25d366;color:#06331a;border-color:#25d366}
 </style>
 </head>
 <body>
@@ -767,6 +768,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)
  else if(/reclub\.co\/players\//.test(h))track('player',null);
  else if((m=h.match(/sportssync\.asia\/tournament\/([^/?#]+)/)))track(a.closest('.feat,.fban')?'featured':'event',decodeURIComponent(m[1]));
  else if(/google\.[a-z.]+\/maps|maps\.app|waze\.com/.test(h))track('directions',a.closest('article')?.querySelector('h3')?.textContent?.trim());
+ else if(/wa\.me/.test(h))track('wa',a.closest('article')?.querySelector('h3')?.textContent?.trim()||h)
  else if(/afa-sports|goodplay\.my|courtsite\.my/.test(h))track('book',a.closest('article')?.querySelector('h3')?.textContent?.trim()||h)},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-share]'))track('share',e.target.closest('[data-share]').dataset.share)},true);
 $('rateF').addEventListener('submit',async e=>{e.preventDefault();const u=$('rateU').value.trim().replace(/^@/,'');
@@ -952,7 +954,7 @@ function courts(){
   ${status}${wxNote(v,cst.day,G0+cst.at*30)}
   ${v.note?'':`<div class="strip" aria-hidden="true">${g.map((x,i)=>`<span class="${x===null||x==='.'?'':x===0?'b':x>=v.c?'f':'s'}${i>=cst.at&&i<cst.at+cst.len?' sel':''}" title="${lab(i)}: ${x===null?'closed':x==='.'?'passed':x+' of '+v.c+' available'}"></span>`).join('')}</div>
   <div class="hrs"><span>7am</span><span>12pm</span><span>6pm</span><span>12am</span></div>`}
-  <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${!v.note&&!ok&&cst.day>=today()?bell({kind:'court',target:String(v.id),label:v.n,day:cst.day,start_min:G0+cst.at*30,end_min:G0+(cst.at+cst.len)*30,need:cst.need},`Alert me if ${cst.need} available ${lab(cst.at)}–${end}`,'Alert set'):''}${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
+  <div class="acts"><a class="btn" href="${esc(v.book||'https://book.afa-sports.com/?auth='+v.id)}" target="_blank" rel="noopener">Book on ${esc(v.src||'AFA')}</a>${waBtn(v.n,cst.day,cst.at!=null?lab(cst.at):'')}${!v.note&&!ok&&cst.day>=today()?bell({kind:'court',target:String(v.id),label:v.n,day:cst.day,start_min:G0+cst.at*30,end_min:G0+(cst.at+cst.len)*30,need:cst.need},`Alert me if ${cst.need} available ${lab(cst.at)}–${end}`,'Alert set'):''}${v.lat?`<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}" target="_blank" rel="noopener">Directions</a>`:''}</div>
  </article>`}).join('');
 }
 
@@ -1102,6 +1104,12 @@ const get=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)thro
 function refresh(){loadRatings();get('featured.json').then(j=>{const n=JSON.stringify([j.items||[],j.clubs||[],j.bot||null]);if(n!==JSON.stringify([FEAT,FCLUBS,BOT])){FEAT=j.items||[];FCLUBS=j.clubs||[];BOT=j.bot||null;if(D)route()}}).catch(()=>{});
  return Promise.allSettled(SRC.map(get)).then(rs=>{const ok=rs.filter(r=>r.status==='fulfilled').map(r=>r.value).sort((a,b)=>(b.generated||0)-(a.generated||0));
  if(!ok.length)throw new Error('no data');if(D&&ok[0].generated<=D.generated)return;D=ok[0];prep();tick();route()})}
+// 💬 WhatsApp a venue to book (numbers in venues.json, from public venue listings)
+var VWA=[];fetch('venues.json?t='+Math.floor(Date.now()/36e5)).then(r=>r.json()).then(j=>{VWA=j.venues||[];if(view()==='courts')courts()}).catch(()=>{});
+function waNum(name){const n=String(name||'').toLowerCase();const v=VWA.find(v=>v.match.some(m=>n.includes(m)));return v?v.wa:''}
+function waBtn(name,day,time){const w=waNum(name);if(!w)return'';const d=day?new Date(day+'T12:00:00+08:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'';
+ const msg=`Hi! I found you on Pickle Kaki (picklekaki.com). I'd like to book a pickleball court at ${name}${d?` on ${d}`:''}${time?` from ${time}`:''}. Is it available?`;
+ return `<a class="btn alt wa" href="https://wa.me/${w}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp</a>`}
 // 📺 Live tab: tournament streams from live.json (YouTube and public Facebook play here; other links get a button)
 var STREAMS=[];var lvNow=s=>{const a=Date.parse(s.start),b=s.end?Date.parse(s.end):a+10*3600e3,n=Date.now();return n<a?'soon':n<=b?'live':'rep'};
 function lvEmbed(u){try{const x=new URL(u),h=x.hostname.replace(/^www\.|^m\./,'');

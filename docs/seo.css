@@ -14,3 +14,4 @@ ul.list li{flex-direction:column;gap:2px}.t{flex:none;width:118px;font-weight:70
 .b a{font-weight:600;text-decoration:none;color:var(--ink)}small{display:block;color:var(--mute);font-size:13px}
 ul.plain{padding-left:20px}footer{max-width:860px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:13px}
 @media (max-width:520px){ul.games li{flex-direction:column;gap:2px}.t{width:auto}}
+.btn.wa{background:#25d366;color:#06331a}
