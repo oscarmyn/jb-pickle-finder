@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pickle Kaki · My pickleball</title>
+<meta name="description" content="Your JB pickleball in one place: upcoming games, games played, favourite clubs and DUPR over time.">
+<link rel="icon" href="icons/icon-192.png">
+<meta property="og:title" content="My pickleball · Pickle Kaki"><meta property="og:image" content="https://picklekaki.com/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f8,#0b1120);--card:light-dark(#fff,#141c2f);--ink:light-dark(#0e1626,#e9eef8);--mute:light-dark(#5d677b,#97a3ba);--line:light-dark(#e2e7f0,#24304a);--soft:light-dark(#eef2fa,#1c2740);--court:#123a8f;--courtink:light-dark(#123a8f,#9db8ff);--ball:#d7f23c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--court);color:#fff;padding:18px 16px}header a{color:var(--ball);font-weight:600;text-decoration:none;font-size:14px}
+header h1{font:800 24px Archivo,sans-serif;margin:6px 0 2px}header p{margin:0;color:#c9d6f5;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.card h2{font:800 17px Archivo,sans-serif;margin:0 0 10px}
+form{display:flex;gap:8px}input{flex:1;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0 12px;font:inherit}
+.btn{border:0;border-radius:12px;padding:0 18px;height:46px;font:600 15px Inter,sans-serif;background:var(--court);color:#fff;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.tile{background:var(--soft);border-radius:14px;padding:12px}.tile b{display:block;font:800 26px Archivo,sans-serif}.tile span{color:var(--mute);font-size:13px}
+ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}li small{display:block;color:var(--mute)}
+a{color:var(--courtink)}.mute{color:var(--mute);font-size:13px}
+svg.trend{width:100%;height:120px;display:block}
+.rbtn{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:4px 12px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:34px}
+.rform{margin-top:8px;display:grid;gap:8px}.stars button{border:0;background:none;font-size:30px;line-height:1;color:#c9cfdb;cursor:pointer;padding:2px 4px;min-width:44px;min-height:44px}.stars button.on{color:#f5b400}
+.tgs{display:flex;flex-wrap:wrap;gap:6px}.tgs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 11px;font:500 13px Inter,sans-serif;cursor:pointer}.tgs button[aria-pressed=true]{background:var(--court);color:#fff;border-color:var(--court)}
+textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:8px 12px;font:inherit}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--soft);margin-left:6px}
+</style>
+</head>
+<body>
+<header><a href="./">← Pickle Kaki</a><h1>🙋 My pickleball</h1><p>Your games, clubs and DUPR, from public Reclub info</p></header>
+<main>
+ <div class="card"><h2>Your Reclub username</h2>
+  <form id="f"><input id="u" placeholder="e.g. alston-foo-797 (the @ name under your photo)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Reclub username"><button class="btn">Show</button></form>
+  <p class="mute">It's the part after reclub.co/players/@ on your Reclub profile. Saved on this phone only.</p></div>
+ <div id="out"></div>
+ <p class="mute">Games played are counted from 15 Dec 2026, when Pickle Kaki started keeping game history. Only JB games listed on this site are included. Everything here is already public on Reclub. Don't want to be shown? See the <a href="privacy.html">privacy page</a>.</p>
+</main>
+<script>
+const SB='https://nfamgmuuijfgynttiydz.supabase.co',KEY='sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o';
+const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const myt=t=>new Date(t*1000+8*3600e3),dk=t=>myt(t).toISOString().slice(0,10);
+const fmtDay=t=>myt(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+const fmtT=t=>{const d=myt(t),h=d.getUTCHours(),m=d.getUTCMinutes();return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''}${h<12?'am':'pm'}`};
+const short=n=>String(n||'').split(/[@|(]/)[0].replace(/\s+x\s+.*$/i,'').trim();
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let D=null;
+async function data(){if(D)return D;for(const u of SRC){try{const r=await fetch(u+'?t='+Date.now());if(r.ok)return D=await r.json()}catch(e){}}return D={meets:[]}}
+async function past(u){try{const r=await fetch(SB+'/rest/v1/rpc/player_games',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({u,days:365})});return r.ok?await r.json():null}catch(e){return null}}
+function trend(pts){if(pts.length<2)return'';const W=600,H=120,P=10,xs=pts.map(p=>p.t),ys=pts.map(p=>p.d),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys)-.05,y1=Math.max(...ys)+.05;
+ const X=t=>P+(x1===x0?0:(t-x0)/(x1-x0))*(W-2*P),Y=d=>H-P-(d-y0)/(y1-y0)*(H-2*P);
+ return `<svg class="trend" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="DUPR over time"><polyline fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" points="${pts.map(p=>X(p.t).toFixed(1)+','+Y(p.d).toFixed(1)).join(' ')}"/>${pts.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.d).toFixed(1)}" r="4" fill="currentColor"><title>${fmtDay(p.t)}: ${p.d.toFixed(3)}</title></circle>`).join('')}</svg>`}
+async function show(u){u=u.trim().replace(/^@/,'').replace(/^.*reclub\.co\/players\/@/,'').toLowerCase();if(!u)return;keep('jbpf.un',u);history.replaceState(null,'','#'+encodeURIComponent(u));
+ $('out').innerHTML='<div class="card">Looking you up…</div>';
+ const [d,H]=await Promise.all([data(),past(u)]);const now=Date.now()/1000;
+ const up=(d.meets||[]).filter(m=>m.s+600>now).map(m=>{const me=(m.p||'').split('~').map(x=>x.split('|')).find(p=>(p[4]||'').toLowerCase()===u);if(!me)return null;const j=(m.p||'').split('~').filter(x=>x.split('|')[1]==='1').length;return{m,st:+me[1],j,name:me[0],d:me[2]?+me[2]:null}}).filter(Boolean).sort((a,b)=>a.m.s-b.m.s);
+ const P=(H||[]).map(x=>({...x,t:Date.parse(x.starts_at)/1000}));
+ const name=up[0]?.name||'';
+ if(!up.length&&!P.length){$('out').innerHTML=`<div class="card"><h2>No games found for @${esc(u)}</h2><p>We couldn't find this username in any upcoming JB game${H===null?'':' or game history'}. Check the spelling on your Reclub profile.</p></div>`;return}
+ const clubs={},full={};for(const x of P){const c=short(x.club)||'Other';clubs[c]=(clubs[c]||0)+1;(full[c]??={})[x.club]=((full[c]||{})[x.club]||0)+1}
+ const fullOf=c=>Object.entries(full[c]||{}).sort((a,b)=>b[1]-a[1])[0]?.[0]||c;
+ const recent=[...new Set(P.filter(x=>now-x.t<28*86400&&x.club).map(x=>short(x.club)))].slice(0,6);ME=u;
+ const venues={};for(const x of P){venues[x.venue]=(venues[x.venue]||0)+1}
+ const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
+ const hours=P.reduce((a,x)=>a+(x.minutes||120)/60,0),spent=P.reduce((a,x)=>a+(+x.fee||0),0);
+ const dp=P.filter(x=>x.dupr!=null).map(x=>({t:x.t,d:+x.dupr})).sort((a,b)=>a.t-b.t);
+ const nowD=up.find(x=>x.d!=null)?.d??(dp.length?dp[dp.length-1].d:null);
+ const ST={1:'',2:'<span class="tag">⏳ waitlist</span>',4:'<span class="tag">🙋 asked to join</span>'};
+ $('out').innerHTML=`
+ <div class="card"><h2>${esc(name||'@'+u)}${name?` <span class="mute">@${esc(u)}</span>`:''}</h2><div class="tiles">
+  <div class="tile"><b>${up.filter(x=>x.st===1).length}</b><span>upcoming games</span></div>
+  <div class="tile"><b>${P.length}</b><span>games played</span></div>
+  <div class="tile"><b>${Math.round(hours)}</b><span>hours on court</span></div>
+  <div class="tile"><b>${nowD!=null?nowD.toFixed(2):'–'}</b><span>DUPR now</span></div></div>
+  ${P.length?`<p class="mute">About RM${Math.round(spent)} in game fees so far · ${P.length} game${P.length>1?'s':''} since 15 Dec 2026</p>`:''}</div>
+ ${up.length?`<div class="card"><h2>📅 Coming up</h2><ul>${up.map(x=>`<li><a href="https://reclub.co/m/${esc(x.m.c)}" target="_blank" rel="noopener">${esc(x.m.n.replace(/\s+/g,' ').trim().slice(0,70))}</a>${ST[x.st]||''}<small>${fmtDay(x.m.s)}, ${fmtT(x.m.s)} · ${esc(x.m.v)} · ${x.j}/${x.m.cap} joined</small></li>`).join('')}</ul></div>`:''}
+ ${dp.length>=2?`<div class="card"><h2>📈 DUPR over time</h2><div style="color:var(--courtink)">${trend(dp)}</div><p class="mute">From ${dp[0].d.toFixed(2)} to ${dp[dp.length-1].d.toFixed(2)} (${(dp[dp.length-1].d-dp[0].d>=0?'+':'')+(dp[dp.length-1].d-dp[0].d).toFixed(2)}) across your games here.</p></div>`:''}
+ ${recent.length?`<div class="card"><h2>⭐ Rate your clubs</h2><p class="mute">You played with these clubs in the last 4 weeks. Your rating helps other players pick a good game.</p><ul>${recent.map(c=>`<li><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(c)}</span><button class="rbtn" data-rc="${esc(fullOf(c))}" data-rn="${esc(c)}">★ Rate</button></div><div class="rslot"></div></li>`).join('')}</ul></div>`:''}
+ ${P.length?`<div class="card"><h2>👑 Your clubs</h2><ul>${top(clubs,5).map(([c,n])=>`<li>${esc(c)}<small>${n} game${n>1?'s':''}</small></li>`).join('')}</ul>${Object.keys(venues).length>1?`<p class="mute">Favourite venue: ${esc(top(venues,1)[0][0])}</p>`:''}</div>
+ <div class="card"><h2>🏓 Games played</h2><ul>${P.slice(0,15).map(x=>`<li>${esc(String(x.title||'').replace(/\s+/g,' ').trim().slice(0,70))}<small>${fmtDay(x.t)}, ${fmtT(x.t)} · ${esc(x.venue)} · ${x.joined}/${x.cap} players${x.dupr!=null?` · your DUPR ${(+x.dupr).toFixed(2)}`:''}</small></li>`).join('')}</ul></div>`
+ :`<div class="card"><h2>🏓 Games played</h2><p>${H===null?'Game history is not switched on yet.':'None yet. Your finished games will show here from now on.'}</p></div>`}`;
+}
+// rating a club right here (same review as on the main page; it shows once Reclub confirms you played there)
+let ME='';const RTAGS=['Well organised','Beginner friendly','Starts on time','Good value','Fun crowd','Competitive'];
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-rc]');
+ if(b){const slot=b.closest('li').querySelector('.rslot');if(slot.innerHTML){slot.innerHTML='';return}
+  slot.innerHTML=`<div class="rform" data-club="${esc(b.dataset.rc)}" data-stars="0"><div class="stars">${[1,2,3,4,5].map(n=>`<button type="button" data-st="${n}" aria-label="${n} star${n>1?'s':''}">★</button>`).join('')}</div>
+  <div class="tgs">${RTAGS.map(t=>`<button type="button" data-tg="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>
+  <textarea maxlength="400" placeholder="Anything else? (optional)" aria-label="Comment"></textarea><div><button type="button" class="btn" data-send>Send rating</button> <span class="mute" data-msg></span></div></div>`;return}
+ const st=e.target.closest('[data-st]');if(st){const f=st.closest('.rform');f.dataset.stars=st.dataset.st;f.querySelectorAll('[data-st]').forEach(x=>x.classList.toggle('on',+x.dataset.st<=+st.dataset.st));return}
+ const tg=e.target.closest('[data-tg]');if(tg){tg.setAttribute('aria-pressed',tg.getAttribute('aria-pressed')!=='true');return}
+ const sd=e.target.closest('[data-send]');if(sd){const f=sd.closest('.rform'),m=f.querySelector('[data-msg]');
+  if(!+f.dataset.stars){m.textContent='Tap the stars first.';return}
+  sd.disabled=true;m.textContent='Sending…';
+  try{const r=await fetch(SB+'/rest/v1/rpc/review_add',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_club:f.dataset.club,p_username:ME,p_stars:+f.dataset.stars,p_tags:[...f.querySelectorAll('[data-tg][aria-pressed=true]')].map(x=>x.dataset.tg),p_comment:f.querySelector('textarea').value})});
+   if(!r.ok)throw 0;f.innerHTML='<p class="mute">Thanks! 🙌 Your rating shows on the club within about 15 minutes.</p>'}
+  catch(_){sd.disabled=false;m.textContent='Could not send it. Try again in a moment.'}}
+});
+$('f').onsubmit=e=>{e.preventDefault();show($('u').value)};
+const start=decodeURIComponent(location.hash.slice(1))||load('jbpf.un','');if(start){$('u').value=start;show(start)}
+</script>
+</body>
+</html>

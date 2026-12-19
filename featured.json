@@ -1,0 +1,17 @@
+{
+  "_how": "Paid placements. Each entry pins a SportsSync tournament (matched by name) to the top of Events and adds a banner on Games until the 'until' date. Remove an entry, or let its date pass, to end it.",
+  "items": [
+    {
+      "match": "Hainan Kopi Cup",
+      "until": "2027-01-03",
+      "tagline": "ATP Club, Masai"
+    }
+  ],
+  "_how_clubs": "Paid club highlights. Each entry in 'clubs' gives that host club's game cards a lime outline and a star on its tag until 'until'. Match is part of the club name as shown on Reclub.",
+  "clubs": [],
+  "_how_bot": "WhatsApp bot. Set live to true once Meta has approved the number; until then the bot card only shows with ?bot at the end of the site address.",
+  "bot": {
+    "number": "15559111712",
+    "live": false
+  }
+}
