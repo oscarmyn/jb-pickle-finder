@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JB Club Awards · Pickle Kaki</title>
+<meta name="description" content="Monthly awards for Johor Bahru pickleball clubs, from real game data: busiest club, fastest to fill, fullest games, most beginner-friendly, best rated.">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="canonical" href="https://picklekaki.com/awards.html">
+<meta property="og:title" content="JB Club Awards · Pickle Kaki"><meta property="og:image" content="https://picklekaki.com/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f8,#0b1120);--card:light-dark(#fff,#141c2f);--ink:light-dark(#0e1626,#e9eef8);--mute:light-dark(#5d677b,#97a3ba);--line:light-dark(#e2e7f0,#24304a);--soft:light-dark(#eef2fa,#1c2740);--court:#123a8f;--courtink:light-dark(#123a8f,#9db8ff);--ball:#d7f23c;--gold:#c8930a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--court);color:#fff;padding:18px 16px}header a{color:var(--ball);font-weight:600;text-decoration:none;font-size:14px}
+header h1{font:800 26px Archivo,sans-serif;margin:6px 0 2px}header p{margin:0;color:#c9d6f5;font-size:14px}
+main{max-width:980px;margin:0 auto;padding:16px 14px 48px}
+.months{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.months button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:0 14px;min-height:40px;font:600 14px Inter,sans-serif;cursor:pointer}.months button[aria-pressed=true]{background:var(--court);color:#fff;border-color:var(--court)}
+.note{background:var(--soft);border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.aw{display:flex;align-items:center;gap:10px}.aw .ic{font-size:28px}.aw h2{font:800 18px Archivo,sans-serif;margin:0}.aw p{margin:0;color:var(--mute);font-size:13px}
+.win{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:light-dark(#fff8e1,#2a2410);border:1px solid light-dark(#f1d77a,#5a4a14)}
+.win img,.win .ph{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#fff;flex:none}.win .ph{display:grid;place-items:center;font:800 18px Archivo,sans-serif;color:#08142f}
+.win b{display:block;font:800 17px Archivo,sans-serif}.win small{color:var(--mute)}
+.ru{list-style:none;margin:0;padding:0;font-size:14px}.ru li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line)}.ru li:first-child{border-top:0}.ru span{color:var(--mute);white-space:nowrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.btn{border:0;border-radius:12px;padding:0 14px;min-height:42px;font:600 14px Inter,sans-serif;background:var(--court);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}.btn.alt{background:var(--soft);color:var(--ink)}
+.empty{color:var(--mute);font-size:14px;margin:0}a{color:var(--courtink)}
+footer{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<header><a href="./">← Pickle Kaki</a><h1>🏆 JB Club Awards</h1><p>Every month, from real game data: who's busiest, who fills fastest, who welcomes beginners</p></header>
+<main>
+ <div class="months" id="months" role="group" aria-label="Month"></div>
+ <div class="note" id="note">Loading…</div>
+ <div class="grid" id="out"></div>
+</main>
+<footer><p>How it works: awards count finished games on Reclub that Pickle Kaki tracks in Johor Bahru. A club needs at least 3 games in the month to qualify (5 for Fullest games, and 3 verified reviews for Best rated). Line-ups hidden on Reclub don't count towards player totals. Winners are final on the 1st of the next month.</p></footer>
+<script>
+const SB='https://nfamgmuuijfgynttiydz.supabase.co/rest/v1/rpc/',KEY='sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o';
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const AW={
+ busiest:{ic:'🔥',t:'Busiest club',d:'Most players across all games',f:v=>`${Math.round(v)} players`},
+ fastest:{ic:'⚡',t:'Fastest to fill',d:'Games usually full this long before they start',f:v=>v>=24?`full ~${Math.round(v/24)} day${v>=48?'s':''} early`:`full ~${Math.round(v)}h early`},
+ fullest:{ic:'💯',t:'Fullest games',d:'Highest average turnout per game',f:v=>`${Math.round(v*100)}% full`},
+ beginners:{ic:'🌱',t:'Most beginner-friendly',d:'Most games open to beginners',f:v=>`${v} beginner game${v>1?'s':''}`},
+ rated:{ic:'⭐',t:'Best rated',d:'Highest average player review',f:v=>`★ ${Number(v).toFixed(1)}`},
+ most_games:{ic:'📅',t:'Most games hosted',d:'Most games organised this month',f:v=>`${v} games`}};
+const short=n=>String(n||'').split(/[@|(（]/)[0].replace(/\s+x\s+.*$/i,'').trim()||String(n||'').trim();
+const slug=s=>String(s).toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60).replace(/-$/,'')||'x';
+const mName=m=>new Date(m+'-01T12:00:00+08:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
+let LOGO={},CUR=null,DATA=null;
+async function rpc(f,b){const r=await fetch(SB+f,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(b||{})});if(!r.ok)throw new Error(r.status);return r.json()}
+function monthsList(){const out=[],d=new Date(Date.now()+8*3600e3);let y=d.getUTCFullYear(),m=d.getUTCMonth();
+ for(let i=0;i<4;i++){out.push(`${y}-${String(m+1).padStart(2,'0')}`);m--;if(m<0){m=11;y--}}return out.filter(x=>x>='2026-12')}
+const avatar=(c,sz)=>LOGO[c]?`<img src="${esc(LOGO[c])}" alt="" width="${sz}" height="${sz}" onerror="this.style.visibility='hidden'">`:`<span class="ph" style="background:hsl(${hue(c)} 70% 62%)">${esc(short(c).split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</span>`;
+async function show(m){CUR=m;$('months').innerHTML=monthsList().map(x=>`<button data-m="${x}" aria-pressed="${x===m}">${esc(mName(x))}</button>`).join('');
+ $('note').textContent='Loading…';$('out').innerHTML='';
+ try{DATA=await rpc('club_awards',{p_month:m+'-01'})}catch(e){$('note').textContent='Awards are switching on soon.';return}
+ const live=m===monthsList()[0],fmt=d=>d?new Date(d+'T12:00:00+08:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'';
+ $('note').innerHTML=live?`<b>Standings so far</b> · ${fmt(DATA.from)}–${fmt(DATA.to)} · ${DATA.games} games from ${DATA.clubs} clubs. Final winners on 1 ${esc(new Date(new Date(m+'-01T12:00:00+08:00').setMonth(new Date(m+'-01').getMonth()+1)).toLocaleDateString('en-GB',{month:'long'}))}.`
+  :`<b>Final winners</b> · ${DATA.games} games from ${DATA.clubs} clubs.`;
+ const A=DATA.awards||{};
+ $('out').innerHTML=Object.entries(AW).map(([k,a])=>{const L=A[k]||[];const w=L[0];
+  return `<div class="card"><div class="aw"><span class="ic" aria-hidden="true">${a.ic}</span><div><h2>${a.t}</h2><p>${a.d}</p></div></div>
+  ${w?`<div class="win">${avatar(w.club,56)}<div><b>${esc(short(w.club))}</b><small>${esc(a.f(w.v))}${k==='most_games'?'':` · ${w.games} games`}</small></div></div>
+  ${L.length>1?`<ol class="ru" start="2">${L.slice(1).map((x,i)=>`<li>${i+2}. ${esc(short(x.club))}<span>${esc(a.f(x.v))}</span></li>`).join('')}</ol>`:''}
+  <div class="acts"><button class="btn" data-badge="${k}">Share badge</button><a class="btn alt" href="clubs/${slug(short(w.club))}.html">Club page</a></div>`
+  :'<p class="empty">Not enough games yet for this award.</p>'}</div>`}).join('')}
+// Badge picture for the winner (1080×1350) to post on WhatsApp / Instagram
+async function badge(k){const a=AW[k],w=(DATA.awards[k]||[])[0];if(!w)return;const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+ try{await document.fonts.load('800 80px Archivo');await document.fonts.load('600 40px Inter')}catch(e){}
+ const F=(wt,sz,f)=>`${wt} ${sz}px ${f||'Inter'}, system-ui, sans-serif`,c=w.club,nm=short(c);
+ const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#123a8f');g.addColorStop(1,'#0b1f52');x.fillStyle=g;x.fillRect(0,0,W,H);
+ const gl=x.createRadialGradient(W/2,520,0,W/2,520,560);gl.addColorStop(0,'rgba(245,197,66,.35)');gl.addColorStop(1,'rgba(245,197,66,0)');x.fillStyle=gl;x.fillRect(0,0,W,H);
+ x.textAlign='center';x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('PICKLE KAKI · JB CLUB AWARDS',W/2,110);
+ x.fillStyle='#c9d6f5';x.font=F(600,34);x.fillText(mName(CUR).toUpperCase()+(CUR===monthsList()[0]?' · SO FAR':''),W/2,160);
+ x.font='150px system-ui';x.fillText(a.ic,W/2,340);
+ x.fillStyle='#f5c542';x.font=F(800,76,'Archivo');x.fillText(a.t,W/2,450);
+ const L=await new Promise(ok=>{if(!LOGO[c])return ok(null);const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=LOGO[c];setTimeout(()=>ok(null),4000)});
+ const R=150,cy=680;x.fillStyle='#fff';x.beginPath();x.arc(W/2,cy,R+10,0,7);x.fill();x.save();x.beginPath();x.arc(W/2,cy,R,0,7);x.clip();
+ if(L){const s=Math.max(2*R/L.width,2*R/L.height);x.drawImage(L,W/2-L.width*s/2,cy-L.height*s/2,L.width*s,L.height*s)}else{x.fillStyle=`hsl(${hue(c)} 70% 62%)`;x.fillRect(W/2-R,cy-R,2*R,2*R);x.fillStyle='#08142f';x.font=F(800,110,'Archivo');x.fillText(nm.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase(),W/2,cy+38)}
+ x.restore();
+ x.fillStyle='#fff';let fs=84;x.font=F(800,fs,'Archivo');while(x.measureText(nm).width>W-140&&fs>44){fs-=4;x.font=F(800,fs,'Archivo')}x.fillText(nm,W/2,940);
+ x.fillStyle='#d7f23c';x.font=F(700,46);x.fillText(a.f(w.v),W/2,1020);x.fillStyle='#c9d6f5';x.font=F(500,34);x.fillText(`${w.games} games this month · Johor Bahru`,W/2,1075);
+ x.fillStyle='#c9d6f5';x.font=F(600,34);x.fillText('picklekaki.com/awards',W/2,H-70);
+ const blob=await new Promise(ok=>cv.toBlob(ok,'image/png')),file=new File([blob],`pickle-kaki-award-${k}.png`,{type:'image/png'});
+ const text=`${a.ic} ${nm}: ${a.t}, JB Club Awards ${mName(CUR)}${CUR===monthsList()[0]?' (so far)':''}!\nSee all the awards: https://picklekaki.com/awards.html?ref=award`;
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text});return}catch(e){if(e.name==='AbortError')return}}
+ const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=file.name;l.click();try{await navigator.clipboard.writeText(text)}catch(e){}}
+document.addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){show(m.dataset.m);return}const b=e.target.closest('[data-badge]');if(b)badge(b.dataset.badge)});
+fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json').then(r=>r.json()).then(d=>{LOGO=d.clogo||{};if(DATA)show(CUR)}).catch(()=>{});
+show(monthsList()[0]);
+</script>
+</body>
+</html>
