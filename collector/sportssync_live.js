@@ -7,9 +7,12 @@ async ({ ids, board }) => {
   const junior = (s) => /\bU ?1\d\b|under ?1\d|junior|kids|boys?\b|girls?\b/i.test(s);  // no player names for children's categories
   for (const id of ids) {
     const page = await get('/tournament/' + id + '/live_courts');
-    if (!page || !page.querySelector('#courts-container')) continue;
-    const courts = [];
-    for (const c of page.querySelectorAll('.court-card')) {
+    const on = page && page.querySelector('#courts-container');
+    // the Live page is taken down when a tournament ends (or isn't up yet): the tournament page says which
+    const info = !on || board ? await get('/tournament/' + id) : null;
+    if (!on && !info) continue;
+    const done = !!info?.querySelector('.td-pill.is-completed'), courts = [];
+    for (const c of on && !done ? page.querySelectorAll('.court-card') : []) {
       const o = { c: c.dataset.court || '', st: c.dataset.courtStatus || '' };
       if (c.classList.contains('court-livestreaming') && /^\d+$/.test(c.dataset.ongoingId || '')) o.w = c.dataset.ongoingId;  // SportsSync is filming this court
       for (const h of c.querySelectorAll('h4')) {
@@ -23,10 +26,8 @@ async ({ ids, board }) => {
       }
       if (o.now || o.next) courts.push(o);
     }
-    out[id] = { courts };
-    if (!board) continue;
-    const info = await get('/tournament/' + id);
-    if (!info) continue;
+    out[id] = { courts, done };
+    if (!board || !info) continue;
     const cats = [], seenCat = new Set();
     for (const a of info.querySelectorAll('.td-cat a[href*="brackets?category="]')) {
       const cid = a.getAttribute('href').match(/category=(\d+)/)?.[1];
@@ -55,13 +56,15 @@ async ({ ids, board }) => {
       }
       for (const r of d.querySelectorAll('.bracket-round')) {
         const stage = tx(r.querySelector('h3'));
-        for (const m of r.querySelectorAll('.bracket-match')) add(m, stage, [...m.querySelectorAll('.bracket-team')].map(t => [tx(t.querySelector('.font-semibold')) || (jr || t.querySelector('.position-code') ? '' : tx(t.querySelector('.flex-col') || t.querySelector('.min-w-0'))), score(t)]));
+        for (const m of r.querySelectorAll('.bracket-match')) add(m, stage, [...m.querySelectorAll('.bracket-team')].map(t => [tx(t.querySelector('.font-semibold')) || (jr || t.querySelector('.position-code') ? '' : tx(t.querySelector('.flex-col') || t.querySelector('a') || t.querySelector('.min-w-0'))), score(t)]));
       }
       if (G.length || M.length) B.push({ n: name, g: G, m: M });
       const all = [...d.querySelectorAll('[data-match-id][data-completed]')];
       if (!all.length || all.some(m => m.dataset.completed !== 'true')) continue;
-      const r = await get('/tournament/' + id + '/matches/results?category=' + cid), w = r?.querySelector('.winner-card.first-place .font-bold.text-lg'), pl = tx(w?.nextElementSibling);
-      if (tx(w) && (pl || !jr)) win.push([name, tx(w), jr ? '' : pl]);
+      const r = await get('/tournament/' + id + '/matches/results?category=' + cid), pod = ['first', 'second', 'third'].map(k => {
+        const w = r?.querySelector('.winner-card.' + k + '-place .text-center > div'), pl = tx(w?.nextElementSibling?.querySelector('a') ? w.nextElementSibling : null);
+        return tx(w) && (pl || !jr) ? [tx(w), jr ? '' : pl] : ['', '']; });
+      if (pod[0][0]) win.push([name, pod[0][0], pod[0][1], pod[1][0], pod[2][0]]);
     }
     out[id].board = B; out[id].win = win;
   }

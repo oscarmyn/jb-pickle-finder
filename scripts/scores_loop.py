@@ -44,13 +44,13 @@ async def main():
                     ctx = await browser.new_context(user_agent=collect.UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur')
                     ctx.set_default_timeout(60000)
                     try:
-                        live = await collect.tourn_live(ctx, data['tourn'], live or data.get('tlive'), board)
+                        live = await collect.tourn_live(ctx, data['tourn'] + collect.past_tourn(data.get('tpast', []) + data['tourn']), live or data.get('tlive'), board)
                     finally:
                         await ctx.close()
                     if board:
                         board_at = time.time()
                     if live:
-                        wait = EVERY
+                        wait = EVERY if any(not v.get('done') for v in live.values()) else 300
                     now = json.dumps({k: {**v, 'at': 0} for k, v in live.items()})
                     if live or last not in (None, now):
                         await asyncio.to_thread(publish, {'at': int(time.time()), 'live': live})

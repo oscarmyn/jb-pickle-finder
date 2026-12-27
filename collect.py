@@ -210,14 +210,25 @@ async def tourn_cats(ctx, tourn):
     return cats, close
 
 
+def past_tourn(tourn, today=None):
+    """Johor tournaments that ended in the last 3 days, latest first: their results stay on the Events page."""
+    today = today or datetime.datetime.now(MYT).date().isoformat()
+    since = (datetime.date.fromisoformat(today) - datetime.timedelta(days=3)).isoformat()
+    keep = {t[0]: t for t in tourn if t[5] in ('jb', 'jo', 'bp', 'kg') and since <= t[3] < today}
+    return sorted(keep.values(), key=lambda t: t[3], reverse=True)
+
+
 async def tourn_live(ctx, tourn, old, board):
     """Scores of the tournaments being played today, from SportsSync's public Live and Results pages."""
     now = datetime.datetime.now(MYT)
     today = now.date().isoformat()
     home = ('jb', 'jo', 'bp', 'kg')
-    ids = [t[0] for t in sorted(tourn, key=lambda t: t[5] not in home) if t[2] <= today <= t[3]][:8]
+    old = old or {}
+    week = [t[0] for t in sorted(tourn, key=lambda t: t[5] not in home) if t[2] <= today][:12]
+    # a finished tournament is read once more for its final results, then left alone
+    ids = [i for i in week if not (old.get(i, {}).get('done') and (old[i].get('board') or not board))][:8]
     if not ids:
-        return {}
+        return {i: old[i] for i in week if i in old}
     page = await ctx.new_page()
     try:
         await page.goto('https://www.sportssync.asia/tournament/index', wait_until='domcontentloaded')
@@ -225,8 +236,10 @@ async def tourn_live(ctx, tourn, old, board):
     finally:
         await page.close()
     out = {}
-    for tid in ids:  # one that couldn't be read keeps its last scores; standings and champions are only read when asked
-        cur, prev = res.get(tid), (old or {}).get(tid) or {}
+    for tid in week:  # one that couldn't be read keeps its last scores; standings and champions are only read when asked
+        cur, prev = res.get(tid), old.get(tid) or {}
+        if not cur and not prev.get('done') and time.time() - prev.get('at', 0) > 900:
+            prev = {**prev, 'courts': []}  # never keep showing a score that stopped updating
         out[tid] = {'win': prev.get('win', []), 'board': prev.get('board', []), **cur, 'at': int(time.time())} if cur else prev
     print('sportssync live:', {k: [len(v.get('courts', [])), len(v.get('win', []))] for k, v in out.items()})
     return {k: v for k, v in out.items() if v}
@@ -500,7 +513,7 @@ async def main():
     do_tourn = mode != 'quick' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
-            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'tclose': old.get('tclose', {}), 'tlive': old.get('tlive', {}), 'clogo': old.get('clogo', {}), 'freed': old.get('freed', [])}
+            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'tclose': old.get('tclose', {}), 'tlive': old.get('tlive', {}), 'tpast': past_tourn(old.get('tpast', []) + old.get('tourn', [])), 'clogo': old.get('clogo', {}), 'freed': old.get('freed', [])}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -508,7 +521,7 @@ async def main():
         ctx.set_default_timeout(60000)
         async def live_pass():
             try:
-                data['tlive'] = {k: {**v, 'board': []} for k, v in (await tourn_live(ctx, data['tourn'], data.get('tlive'), False)).items()}
+                data['tlive'] = {k: {**v, 'board': []} for k, v in (await tourn_live(ctx, data['tourn'] + data['tpast'], data.get('tlive'), False)).items()}
             except Exception as e:
                 print('sportssync live FAILED:', e)
         async def soon_pass():
@@ -629,6 +642,7 @@ async def main():
     data['generated'] = int(time.time())
     data['clogo'] = load(os.path.join(STATE, 'club_logos.json'), {})
     today = datetime.datetime.now(MYT).date().isoformat()
+    data['tpast'] = past_tourn(data['tpast'] + data['tourn'], today)
     data['tourn'] = [t for t in data['tourn'] if t[3] >= today]
     data['comps'] = [c for c in data['comps'] if (c.get('e') or c['s']) >= now - 6 * 3600]
     save(os.path.join(DOCS, 'data.json'), data)
