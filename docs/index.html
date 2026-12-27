@@ -1033,16 +1033,16 @@ function signBy(id){const c=(D.tclose||{})[id];if(!c)return'';const n=Math.round
  return n<0?'<span class="pill p-no">Sign-ups closed</span>':`<span class="pill ${n<=3?'p-hot':'p-go'}">${n===0?'Last day to sign up':n===1?'Sign-ups close tomorrow':'Sign up by '+esc(fmtD(c))}</span>`}
 // Tournaments being played today: score on each court, who's next, and champions so far (SportsSync's public Live page, every ~5 minutes)
 const catShort=s=>String(s||'').replace(/\s*\([^)]*\)/g,'').trim();
-// newest first: the live reader (~20 s), the score updater's own file (~1 min), then what came with the page data
+// newest first: the live reader (~20 s), the score updater's own file (under a minute), then what came with the page data
 var LIVEX={},LIVEF=0,LIVEG=0,OPENB=new Set();
 const liveOf=id=>{const a=(D.tlive||{})[id],b=LIVEX[id];if(!a||!b)return b||a;return (b.at||0)>=(a.at||0)?b:{...b,...a,board:b.board&&b.board.length?b.board:a.board}};
 const liveIds=()=>(D&&D.tourn||[]).filter(t=>t[2]<=today()&&t[3]>=today()&&(est.rg==='all'||t[5]===est.rg)).map(t=>t[0]).slice(0,6);
 async function liveTick(force){if(!D||document.hidden||view()!=='events'||est.type==='c')return;const ids=liveIds();if(!ids.length)return;const now=Date.now();
  const put=(id,v)=>{const o=LIVEX[id]||{};LIVEX[id]=(v.at||0)>=(o.at||0)?{...o,...v}:{...v,...o,board:v.board||o.board,win:v.win||o.win}};
- if(force||now-LIVEG>70000){LIVEG=now;try{const u='https://api.github.com/repos/oscarmyn/jb-pickle-finder/contents/scores.json?ref=scores';let q=await fetch(u,{headers:{Accept:'application/vnd.github.raw+json'}});if(!q.ok)q=await fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/scores/scores.json?t='+Math.floor(now/6e4));if(q.ok){const j=await q.json();for(const[id,v]of Object.entries(j.live||{}))put(id,v)}}catch(e){}}
+ if(force||now-LIVEG>15000){LIVEG=now;try{const q=await fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/scores/scores.json?t='+Math.floor(now/15e3));if(q.ok){const j=await q.json();for(const[id,v]of Object.entries(j.live||{}))put(id,v)}}catch(e){}}
  if(LIVEF<3)await Promise.all(ids.map(async id=>{try{const q=await fetch('https://nfamgmuuijfgynttiydz.supabase.co/functions/v1/live-scores?id='+id);if(!q.ok)throw 0;put(id,await q.json());LIVEF=0}catch(e){LIVEF++}}));
  for(const el of document.querySelectorAll('[data-lbox]')){const h=liveBox(el.dataset.lbox);if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}}
-setInterval(()=>liveTick(),20000);
+setInterval(()=>liveTick(),20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)liveTick()});
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.bd;if(k)e.target.open?OPENB.add(k):OPENB.delete(k)},true);
 // standings, results and knockout rounds of each category
 function boardBox(id,B){if(!B||!B.length)return'';
@@ -1086,7 +1086,7 @@ function events(){
   <div style="flex:1"><div class="pills" style="margin:0 0 6px">${t.live?'<span class="pill live">▶ Happening now</span>':signBy(t.id)}${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
   <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}</div>${t.pz?`<div class="prize">${esc(t.pz)} <small>prize pool</small></div>`:''}${tcats(t.id)}
   <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button>${pfBtn('t:'+t.id,t.n)}</div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
- $('eclub').innerHTML='';if(NOW.length)liveTick(Date.now()-LIVEG>70000);
+ $('eclub').innerHTML='';if(NOW.length)liveTick();
 }
 function comps(){
  const now=Date.now()/1000;

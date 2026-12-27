@@ -1,4 +1,4 @@
-"""Live scores of today's tournaments, about once a minute, while the main updater is busy with everything else.
+"""Live scores of today's tournaments, about twice a minute, while the main updater is busy with everything else.
 Started by scripts/loop.sh. Reads SportsSync's public pages and publishes scores.json alone on the "scores" branch."""
 import asyncio, json, os, shutil, subprocess, sys, tempfile, time
 
@@ -7,7 +7,7 @@ sys.path.insert(0, ROOT)
 import collect  # noqa: E402
 from playwright.async_api import async_playwright  # noqa: E402
 
-EVERY = 60          # seconds between score updates while matches are on
+EVERY = 25          # seconds between score updates while matches are on
 BOARD_EVERY = 300   # standings and results
 
 
