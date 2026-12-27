@@ -14,8 +14,13 @@ BOARD_EVERY = 300   # standings and results
 def publish(data):
     d = tempfile.mkdtemp()
     try:
-        with open(os.path.join(d, 'scores.json'), 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+        # GitHub's file server keeps each address for 5 minutes, so every 30 seconds has its own file: s/<unix time / 30>.json.
+        # A few are written ahead for the time until the next publish; scores.json is the fallback.
+        os.mkdir(os.path.join(d, 's'))
+        slot = int(time.time()) // 30
+        for name in ['scores'] + [f's/{n}' for n in range(slot - 2, slot + 4)]:
+            with open(os.path.join(d, name + '.json'), 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
         url = f"https://x-access-token:{os.environ['GITHUB_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}.git"
         for c in (['init', '-q', '-b', 'scores'], ['add', '-A'],
                   ['-c', 'user.name=jb-pickle-finder-bot', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-qm', 'Scores'],

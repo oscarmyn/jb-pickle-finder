@@ -11,6 +11,7 @@ async ({ ids, board }) => {
     const courts = [];
     for (const c of page.querySelectorAll('.court-card')) {
       const o = { c: c.dataset.court || '', st: c.dataset.courtStatus || '' };
+      if (c.classList.contains('court-livestreaming') && /^\d+$/.test(c.dataset.ongoingId || '')) o.w = c.dataset.ongoingId;  // SportsSync is filming this court
       for (const h of c.querySelectorAll('h4')) {
         const b = h.nextElementSibling, k = /current/i.test(tx(h)) ? 'now' : /next/i.test(tx(h)) ? 'next' : null;
         if (!b || !k) continue;

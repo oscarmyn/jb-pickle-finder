@@ -17,6 +17,7 @@ export function parse(html: string) {
   const courts = [];
   for (const c of document.querySelectorAll('.court-card') as any) {
     const o: any = { c: c.getAttribute('data-court') || '', st: c.getAttribute('data-court-status') || '' };
+    if (/court-livestreaming/.test(c.getAttribute('class') || '') && /^\d+$/.test(c.getAttribute('data-ongoing-id') || '')) o.w = c.getAttribute('data-ongoing-id');  // SportsSync is filming this court
     for (const h of c.querySelectorAll('h4')) {
       const b = h.nextElementSibling, k = /current/i.test(tx(h)) ? 'now' : /next/i.test(tx(h)) ? 'next' : null;
       if (!b || !k) continue;
