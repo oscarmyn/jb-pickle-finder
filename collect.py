@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(ROOT, 'docs')
 STATE = os.path.join(ROOT, 'state')
 CFG = json.load(open(os.path.join(ROOT, 'config.json'), encoding='utf-8'))
-JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync', 'comps', 'goodplay', 'sportssync_cats')}
+JS = {n: open(os.path.join(ROOT, 'collector', n + '.js'), encoding='utf-8').read() for n in ('reclub', 'afa', 'sportssync', 'comps', 'goodplay', 'sportssync_cats', 'sportssync_live')}
 MYT = datetime.timezone(datetime.timedelta(hours=8))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 JBPickleFinder/1.0'
 
@@ -208,6 +208,28 @@ async def tourn_cats(ctx, tourn):
     if not cats:
         raise RuntimeError('no categories parsed, keeping previous data')
     return cats, close
+
+
+async def tourn_live(ctx, tourn, old, results):
+    """Scores of the tournaments being played today, from SportsSync's public Live and Results pages."""
+    now = datetime.datetime.now(MYT)
+    today = now.date().isoformat()
+    home = ('jb', 'jo', 'bp', 'kg')
+    ids = [t[0] for t in sorted(tourn, key=lambda t: t[5] not in home) if t[2] <= today <= t[3]][:8]
+    if not ids:
+        return {}
+    page = await ctx.new_page()
+    try:
+        await page.goto('https://www.sportssync.asia/tournament/index', wait_until='domcontentloaded')
+        res = await page.evaluate(JS['sportssync_live'], {'ids': ids, 'results': results})
+    finally:
+        await page.close()
+    out = {}
+    for tid in ids:  # one that couldn't be read keeps its last scores; champions are only re-read on the longer updates
+        cur, prev = res.get(tid), (old or {}).get(tid) or {}
+        out[tid] = {'win': prev.get('win', []), **cur, 'at': int(time.time())} if cur else prev
+    print('sportssync live:', {k: [len(v.get('courts', [])), len(v.get('win', []))] for k, v in out.items()})
+    return {k: v for k, v in out.items() if v}
 
 
 AFA_DIR = 'https://community.afa-sports.com/directory/v1/sports_complex'
@@ -478,12 +500,17 @@ async def main():
     do_tourn = mode != 'quick' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
-            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'tclose': old.get('tclose', {}), 'clogo': old.get('clogo', {}), 'freed': old.get('freed', [])}
+            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'tclose': old.get('tclose', {}), 'tlive': old.get('tlive', {}), 'clogo': old.get('clogo', {}), 'freed': old.get('freed', [])}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
         ctx = await browser.new_context(user_agent=UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur', viewport={'width': 1200, 'height': 900})
         ctx.set_default_timeout(60000)
+        async def live_pass(results=False):
+            try:
+                data['tlive'] = await tourn_live(ctx, data['tourn'], data.get('tlive'), results)
+            except Exception as e:
+                print('sportssync live FAILED:', e)
         async def soon_pass():
             """Re-read who joined the games starting in the next 36 hours (the ones people are deciding on right now)."""
             t0 = time.time()
@@ -504,6 +531,7 @@ async def main():
                 return False
         if mode == 'quick':
             await soon_pass()
+            await live_pass()
             await browser.close()
             data['generated'] = int(time.time())
             save(os.path.join(DOCS, 'data.json'), data)
@@ -522,6 +550,7 @@ async def main():
 
         async def side_updates():
             while not stop.is_set():
+                await live_pass()
                 if await soon_pass() and not stop.is_set():
                     await publish_now('side')
                 nxt = (int(time.time()) // 300 + 1) * 300 + 60  # :01, :06, :11 ... like the loop's own slots
@@ -562,6 +591,7 @@ async def main():
             data['tcats'], data['tclose'] = await tourn_cats(ctx, data['tourn'])
         except Exception as e:
             print('sportssync categories FAILED:', e)
+        await live_pass(results=True)
         if mode != 'live' or not data.get('comps') or new_links:
             try:
                 data['comps'] = await competitions(ctx)
