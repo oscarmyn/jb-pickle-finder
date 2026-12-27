@@ -43,6 +43,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right;f
   <div class="card"><h2>Events tapped</h2><div id="tevent"></div></div>
   <div class="card"><h2>Tabs opened</h2><div id="ttabs"></div></div>
  </div>
+ <div class="card"><h2>Is the data updating?</h2><div id="health"><p class="empty">Checking…</p></div></div>
  <p class="mute" id="note"></p>
 </main>
 <script>
@@ -50,8 +51,12 @@ const SB_URL='https://nfamgmuuijfgynttiydz.supabase.co',SB_KEY='sb_publishable_r
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let DAYS=30,NAMES={};
 const fmtD=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+// each source with its last successful update; ⚠️ when it's been quiet for longer than it should
+function health(d){const now=Date.now()/1000,h=new Date(Date.now()+8*3600e3).getUTCHours(),night=h<8,U=d.updated||{};
+ const ago=s=>s<5400?Math.max(1,Math.round(s/60))+' min ago':s<172800?Math.round(s/3600)+' hours ago':Math.round(s/86400)+' days ago';
+ $('health').innerHTML=`<table><tr><th>Source</th><th class="n">Last update</th></tr>${[['Games (Reclub)','meets',2],['Courts (AFA)','afa',2],['Tournaments (SportsSync)','tourn',10],['Reclub competitions','comps',6],['Weather','weather',8]].map(([n,k,max])=>{const a=U[k]?now-U[k]:1e9,bad=a>(max+(night?9:0))*3600;return `<tr><td>${bad?'⚠️':'✅'} ${n}</td><td class="n">${U[k]?ago(a):'never'}</td></tr>`}).join('')}</table>`}
 async function names(){try{const d=await fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json').then(r=>r.json());
- for(const m of d.meets||[])NAMES['join:'+m.c]=m.n.trim()+' · '+m.v;for(const t of d.tourn||[])NAMES['event:'+t[0]]=NAMES['featured:'+t[0]]=t[1]}catch(e){}}
+ health(d);for(const m of d.meets||[])NAMES['join:'+m.c]=m.n.trim()+' · '+m.v;for(const t of d.tourn||[])NAMES['event:'+t[0]]=NAMES['featured:'+t[0]]=t[1]}catch(e){}}
 function table(rows,label){if(!rows.length)return'<p class="empty">Nothing yet.</p>';
  return `<table><tr><th>${label}</th><th class="n">Taps</th><th class="n">People</th></tr>${rows.slice(0,12).map(r=>`<tr><td>${esc(r.name)}</td><td class="n">${r.n}</td><td class="n">${r.people}</td></tr>`).join('')}</table>`}
 async function load(){
@@ -70,7 +75,7 @@ async function load(){
  $('tjoin').innerHTML=table(pick('join'),'Game');
  $('tbook').innerHTML=table(pick('book'),'Venue');
  $('tevent').innerHTML=table([...pick('featured').map(x=>({...x,name:'★ '+x.name})),...pick('event'),...pick('comp')],'Event');
- const SRCN={google:"🔎 Google",direct:"Typed in / app / WhatsApp chat",telegram:"✈️ Telegram",share:"🔗 Shared game",["share-club"]:"🔗 Shared club",banner:"🖼️ Court banner QR",qr:"📱 QR code",["wa-channel"]:"💬 WhatsApp channel",whatsapp:"💬 WhatsApp",facebook:"Facebook",instagram:"Instagram",reclub:"Reclub",tiktok:"TikTok",youtube:"YouTube"},SR=S.sources||[];
+ const SRCN={google:"🔎 Google",direct:"Typed in / app / WhatsApp chat",telegram:"✈️ Telegram",share:"🔗 Shared game",post:"📣 Post maker",award:"🥇 Award badge",["share-club"]:"🔗 Shared club",banner:"🖼️ Court banner QR",qr:"📱 QR code",["wa-channel"]:"💬 WhatsApp channel",whatsapp:"💬 WhatsApp",facebook:"Facebook",instagram:"Instagram",reclub:"Reclub",tiktok:"TikTok",youtube:"YouTube"},SR=S.sources||[];
  $('tsrc').innerHTML=SR.length?`<table><tr><th>From</th><th class="n">People</th><th class="n">Joined a game</th><th class="n">Booked</th></tr>${SR.map(x=>`<tr><td>${esc(SRCN[x.source]||x.source)}</td><td class="n">${x.people}</td><td class="n">${x.joined}</td><td class="n">${x.booked}</td></tr>`).join('')}</table>`:'<p class="empty">Shows up after you run stats-2.sql in Supabase.</p>';
  const tabs=Object.entries(S.tabs||{}).sort((a,b)=>b[1]-a[1]);
  $('ttabs').innerHTML=tabs.length?`<table><tr><th>Tab</th><th class="n">Opens</th></tr>${tabs.map(([t,n])=>`<tr><td>${esc(t[0].toUpperCase()+t.slice(1))}</td><td class="n">${n}</td></tr>`).join('')}</table>`:'<p class="empty">Nothing yet.</p>';

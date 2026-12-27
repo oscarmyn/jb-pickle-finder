@@ -155,23 +155,6 @@ async def competitions(ctx):
 MONTHS = {m: i for i, m in enumerate(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], 1)}
 
 
-MON = r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
-DATE_LINE = re.compile(rf'{MON} \d{{1,2}}(, \d{{4}})?( - {MON} \d{{1,2}}(, \d{{4}})?)?')
-
-
-def parse_dates(s):
-    if not DATE_LINE.fullmatch(s.strip()):
-        return None
-    toks = re.findall(MON + r' (\d{1,2})(?:, (\d{4}))?', s)
-    if not toks:
-        return None
-    year = int(next((t[2] for t in reversed(toks) if t[2]), datetime.date.today().year))
-    end = datetime.date(year, MONTHS[toks[-1][0]], int(toks[-1][1]))
-    sy = int(toks[0][2]) if toks[0][2] else (year if MONTHS[toks[0][0]] <= end.month else year - 1)
-    start = datetime.date(sy, MONTHS[toks[0][0]], int(toks[0][1]))
-    return start.isoformat(), end.isoformat()
-
-
 def region(text):
     t = text.lower()
     for key, words in CFG['regions']:
@@ -188,19 +171,14 @@ async def sportssync(ctx):
     today = datetime.datetime.now(MYT).date().isoformat()
     out = []
     for it in items:
-        lines = it['lines']
-        prize = next((l for l in lines if re.match(r'^(Prize Pool:\s*)?RM', l)), None)
-        if not prize:  # RM prize = Malaysian tournament; skip other countries
+        name, a, b, venue, prize = it['name'], it['a'], it['b'] or it['a'], it['venue'][:90], it['prize']
+        if not name or not re.fullmatch(r'\d{4}-\d\d-\d\d', a or '') or b < today:
             continue
-        di = next((i for i, l in enumerate(lines) if parse_dates(l)), None)
-        if di is None:
+        rg = region(name + ' ' + venue)
+        # RM prize = Malaysian tournament; without a prize, keep it only when the place is one we know
+        if not prize.startswith('RM') and (prize or rg == 'other'):
             continue
-        a, b = parse_dates(lines[di])
-        if b < today:
-            continue
-        name = lines[0]
-        venue = ' · '.join(dict.fromkeys(l for l in lines[di + 1:] if l != prize))[:90]
-        out.append([it['id'], name, a, b, venue, region(name + ' ' + venue), re.sub(r'^Prize Pool:\s*', '', prize).replace('.00', '')])
+        out.append([it['id'], name, a, b, venue, rg, prize.replace('.00', '')])
     out.sort(key=lambda x: x[2])
     print('sportssync: kept', len(out), 'Malaysian tournaments')
     if not out:
@@ -212,13 +190,24 @@ async def tourn_cats(ctx, tourn):
     """Categories and entries left for Johor tournaments (SportsSync), refreshed every normal update."""
     ids = [t[0] for t in tourn if t[5] in ('jb', 'jo', 'bp', 'kg')][:15]
     if not ids:
-        return {}
+        return {}, {}
     page = await ctx.new_page()
     await page.goto('https://www.sportssync.asia/tournament/index', wait_until='domcontentloaded')
     res = await page.evaluate(JS['sportssync_cats'], ids)
     await page.close()
-    print('sportssync categories:', {k: len(v) for k, v in res.items()})
-    return res
+    cats, close = res['cats'], {}
+    starts = {t[0]: t[2] for t in tourn}
+    for tid, txt in res['close'].items():  # "27 Dec": the last such day on or before the tournament starts
+        d, m, y = (txt.split() + [''])[:3]
+        if m[:3] in MONTHS:
+            sy = int(starts[tid][:4])
+            iso = next((x for x in (f'{yy}-{MONTHS[m[:3]]:02d}-{int(d):02d}' for yy in ([int(y)] if y else [sy, sy - 1])) if x <= starts[tid]), None)
+            if iso:
+                close[tid] = iso
+    print('sportssync categories:', {k: len(v) for k, v in cats.items()}, '| closing dates:', len(close))
+    if not cats:
+        raise RuntimeError('no categories parsed, keeping previous data')
+    return cats, close
 
 
 AFA_DIR = 'https://community.afa-sports.com/directory/v1/sports_complex'
@@ -486,10 +475,10 @@ async def main():
     now = int(time.time())
     runs = load(os.path.join(STATE, 'runs.json'), {})
     mode = pick_mode(runs, now)
-    do_tourn = mode != 'live' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
+    do_tourn = mode != 'quick' and now - runs.get('tourn', 0) > CFG['tournaments_every_hours'] * 3600 - 600
     old = load(os.path.join(DOCS, 'data.json'), {})
     data = {'meets': old.get('meets', []), 'tourn': old.get('tourn', []), 'afa': old.get('afa', []), 'comps': old.get('comps', []), 'extra': old.get('extra', []),
-            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'clogo': old.get('clogo', {}), 'freed': old.get('freed', [])}
+            'players': old.get('players', []), 'updated': old.get('updated', {}), 'weather': old.get('weather'), 'tcats': old.get('tcats', {}), 'tclose': old.get('tclose', {}), 'clogo': old.get('clogo', {}), 'freed': old.get('freed', [])}
     print('mode:', mode, '| tournaments:', do_tourn)
     async with async_playwright() as p:
         browser = await p.chromium.launch()
@@ -570,7 +559,7 @@ async def main():
                 print('tournaments FAILED:', e)
         new_links = listed_comps() - set(load(os.path.join(STATE, 'comps.json'), {}))  # a newly added link shows within 15 minutes
         try:
-            data['tcats'] = await tourn_cats(ctx, data['tourn'])
+            data['tcats'], data['tclose'] = await tourn_cats(ctx, data['tourn'])
         except Exception as e:
             print('sportssync categories FAILED:', e)
         if mode != 'live' or not data.get('comps') or new_links:

@@ -53,6 +53,10 @@ const slug=s=>String(s).toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/
 const mName=m=>new Date(m+'-01T12:00:00+08:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
 let LOGO={},CUR=null,DATA=null;
+// counts visits that arrive from a shared link (?ref=post, ?ref=award), same anonymous daily code as the main page
+try{const ref=new URLSearchParams(location.search).get('ref');if(ref&&!localStorage.getItem('jbpf.notrack')){const d=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);let v=null;try{v=JSON.parse(localStorage.getItem('jbpf.v'))}catch(e){}
+ if(!v||v.d!==d){v={d,id:Math.random().toString(36).slice(2,12)};localStorage.setItem('jbpf.v',JSON.stringify(v))}
+ fetch(SB+'track',{method:'POST',keepalive:true,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({k:'visit',t:ref.slice(0,40),v:v.id})}).catch(()=>{})}}catch(e){}
 async function rpc(f,b){const r=await fetch(SB+f,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(b||{})});if(!r.ok)throw new Error(r.status);return r.json()}
 function monthsList(){const out=[],d=new Date(Date.now()+8*3600e3);let y=d.getUTCFullYear(),m=d.getUTCMonth();
  for(let i=0;i<4;i++){out.push(`${y}-${String(m+1).padStart(2,'0')}`);m--;if(m<0){m=11;y--}}return out.filter(x=>x>='2026-12')}

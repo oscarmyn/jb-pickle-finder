@@ -1,7 +1,7 @@
 {
   "name": "Pickle Kaki",
   "short_name": "Pickle Kaki",
-  "description": "Pickleball games, free courts, events and players in Johor Bahru.",
+  "description": "Pickleball games, available courts, events and players in Johor Bahru.",
   "id": "./",
   "start_url": "./#games",
   "scope": "./",
