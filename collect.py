@@ -210,7 +210,7 @@ async def tourn_cats(ctx, tourn):
     return cats, close
 
 
-async def tourn_live(ctx, tourn, old, results):
+async def tourn_live(ctx, tourn, old, board):
     """Scores of the tournaments being played today, from SportsSync's public Live and Results pages."""
     now = datetime.datetime.now(MYT)
     today = now.date().isoformat()
@@ -221,13 +221,13 @@ async def tourn_live(ctx, tourn, old, results):
     page = await ctx.new_page()
     try:
         await page.goto('https://www.sportssync.asia/tournament/index', wait_until='domcontentloaded')
-        res = await page.evaluate(JS['sportssync_live'], {'ids': ids, 'results': results})
+        res = await page.evaluate(JS['sportssync_live'], {'ids': ids, 'board': board})
     finally:
         await page.close()
     out = {}
-    for tid in ids:  # one that couldn't be read keeps its last scores; champions are only re-read on the longer updates
+    for tid in ids:  # one that couldn't be read keeps its last scores; standings and champions are only read when asked
         cur, prev = res.get(tid), (old or {}).get(tid) or {}
-        out[tid] = {'win': prev.get('win', []), **cur, 'at': int(time.time())} if cur else prev
+        out[tid] = {'win': prev.get('win', []), 'board': prev.get('board', []), **cur, 'at': int(time.time())} if cur else prev
     print('sportssync live:', {k: [len(v.get('courts', [])), len(v.get('win', []))] for k, v in out.items()})
     return {k: v for k, v in out.items() if v}
 
@@ -506,9 +506,9 @@ async def main():
         browser = await p.chromium.launch()
         ctx = await browser.new_context(user_agent=UA, locale='en-MY', timezone_id='Asia/Kuala_Lumpur', viewport={'width': 1200, 'height': 900})
         ctx.set_default_timeout(60000)
-        async def live_pass(results=False):
+        async def live_pass():
             try:
-                data['tlive'] = await tourn_live(ctx, data['tourn'], data.get('tlive'), results)
+                data['tlive'] = {k: {**v, 'board': []} for k, v in (await tourn_live(ctx, data['tourn'], data.get('tlive'), False)).items()}
             except Exception as e:
                 print('sportssync live FAILED:', e)
         async def soon_pass():
@@ -591,7 +591,7 @@ async def main():
             data['tcats'], data['tclose'] = await tourn_cats(ctx, data['tourn'])
         except Exception as e:
             print('sportssync categories FAILED:', e)
-        await live_pass(results=True)
+        await live_pass()
         if mode != 'live' or not data.get('comps') or new_links:
             try:
                 data['comps'] = await competitions(ctx)

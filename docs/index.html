@@ -283,6 +283,9 @@ header.top{position:relative}
 .ls{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0}.ls span{min-width:0;line-height:1.3}.ls b{font-weight:600;display:block;overflow-wrap:anywhere}.ls small{color:var(--mute);font-size:12px;display:block;overflow-wrap:anywhere}
 .ls i{font:800 22px Archivo,sans-serif;min-width:40px;text-align:center;border-radius:10px;padding:3px 6px;background:var(--card);font-variant-numeric:tabular-nums}.ls.up i{background:var(--court);color:#fff}
 .lx{color:var(--mute)}.lh{font-weight:700;font-size:13px;margin:12px 0 2px}.lnx{list-style:none;margin:0;padding:0}.lnx li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:14px}.lnx li:first-child{border-top:0}.lnx li span{flex:1;min-width:0;overflow-wrap:anywhere}.lnx small{color:var(--mute);white-space:nowrap;flex:none;margin:0}.lnx em{color:var(--mute);font-style:normal}
+.bd{border-top:1px solid var(--line)}.bd summary{cursor:pointer;padding:12px 0;font-weight:600;font-size:14px;line-height:1.35}.bd summary small{color:var(--mute);font-weight:500;display:block;margin-left:14px}
+.bgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}.bgrid table{border-collapse:collapse;width:100%;font-size:14px;align-self:start}.bgrid th{font-size:12.5px;color:var(--mute);text-align:center;padding:4px;width:32px}.bgrid td{border-top:1px solid var(--line);padding:6px 4px;text-align:center;font-variant-numeric:tabular-nums}.bgrid th:first-child,.bgrid td:first-child{text-align:left;width:auto;overflow-wrap:anywhere}
+.bm{list-style:none;margin:0;padding:0;font-size:14px}.bm li{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.bm li:first-child{border-top:0}.bm span{color:var(--mute);overflow-wrap:anywhere;line-height:1.3}.bm span:first-child{text-align:right}.bm .w{color:var(--ink);font-weight:600}.bm b{font-variant-numeric:tabular-nums;min-width:48px;text-align:center}.bm b{font-family:Archivo,sans-serif}
 .lup,.lnone{margin:8px 0 0;font-size:12.5px;color:var(--mute)}
 .pill.p-hot{background:light-dark(#fff1e6,#3a2414);color:light-dark(#b45309,#fdba74)}
 .tc{margin-top:8px;font-size:13px}.tc summary{cursor:pointer;font-weight:600;color:light-dark(#15803d,#86efac)}.tc.full summary{color:light-dark(#b91c1c,#fca5a5)}.tc.some summary{color:light-dark(#b45309,#fdba74)}.tc:not(.full):not(.some) summary{color:var(--mute)}.tc ul{margin:6px 0 0;padding:0;list-style:none}.tc li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line)}.tc small{color:var(--mute)}.tc .cf{color:light-dark(#b91c1c,#fca5a5)}.tc .co{color:light-dark(#15803d,#86efac)}
@@ -719,7 +722,7 @@ async function drawMap(list){$('glist').innerHTML=`<div id="gmap" class="gmap"><
  if(!pts.length)$('gmap').insertAdjacentHTML('beforeend','<p class="empty" style="position:absolute;inset:0;z-index:500">No games with a location match these filters.</p>')}
 // Language: English / Bahasa Melayu / 中文 for the app's own labels (game titles and names stay as the hosts wrote them)
 const I18N={
-'Games':['Permainan','球局'],'Courts':['Gelanggang','场地'],'Events':['Acara','赛事'],'Players':['Pemain','球员'],'Market':['Pasar','市场'],'Up next':['Seterusnya','接下来'],'Champions':['Juara','冠军'],'Coming up':['Akan datang','即将举行'],'Full scores and brackets':['Skor penuh dan bracket','完整比分和对阵'],'Sign-ups closed':['Pendaftaran ditutup','报名已截止'],'Last day to sign up':['Hari terakhir mendaftar','报名最后一天'],'Sign-ups close tomorrow':['Pendaftaran tutup esok','明天截止报名'],
+'Games':['Permainan','球局'],'Courts':['Gelanggang','场地'],'Events':['Acara','赛事'],'Players':['Pemain','球员'],'Market':['Pasar','市场'],'Up next':['Seterusnya','接下来'],'Champions':['Juara','冠军'],'Coming up':['Akan datang','即将举行'],'Standings and results':['Kedudukan dan keputusan','排名和赛果'],'Results':['Keputusan','赛果'],'Sign-ups closed':['Pendaftaran ditutup','报名已截止'],'Last day to sign up':['Hari terakhir mendaftar','报名最后一天'],'Sign-ups close tomorrow':['Pendaftaran tutup esok','明天截止报名'],
 'Upcoming':['Akan datang','即将'],'Today':['Hari ini','今天'],'Tomorrow':['Esok','明天'],'All':['Semua','全部'],
 'Beginner OK':['Pemula OK','新手可'],'Intermediate':['Pertengahan','中级'],'No newbie':['Bukan pemula','不收新手'],'Training':['Latihan','训练'],
 'Tournament':['Kejohanan','比赛'],'Level not stated':['Tahap tak dinyatakan','未注明等级'],'All levels':['Semua tahap','所有等级'],
@@ -1030,17 +1033,39 @@ function signBy(id){const c=(D.tclose||{})[id];if(!c)return'';const n=Math.round
  return n<0?'<span class="pill p-no">Sign-ups closed</span>':`<span class="pill ${n<=3?'p-hot':'p-go'}">${n===0?'Last day to sign up':n===1?'Sign-ups close tomorrow':'Sign up by '+esc(fmtD(c))}</span>`}
 // Tournaments being played today: score on each court, who's next, and champions so far (SportsSync's public Live page, every ~5 minutes)
 const catShort=s=>String(s||'').replace(/\s*\([^)]*\)/g,'').trim();
-function liveBox(id){const x=(D.tlive||{})[id];if(!x)return'';const C=x.courts||[],W=x.win||[],m=Math.max(0,Math.round((Date.now()/1000-(x.at||0))/60));
+// newest first: the live reader (~20 s), the score updater's own file (~1 min), then what came with the page data
+var LIVEX={},LIVEF=0,LIVEG=0,OPENB=new Set();
+const liveOf=id=>{const a=(D.tlive||{})[id],b=LIVEX[id];if(!a||!b)return b||a;return (b.at||0)>=(a.at||0)?b:{...b,...a,board:b.board&&b.board.length?b.board:a.board}};
+const liveIds=()=>(D&&D.tourn||[]).filter(t=>t[2]<=today()&&t[3]>=today()&&(est.rg==='all'||t[5]===est.rg)).map(t=>t[0]).slice(0,6);
+async function liveTick(force){if(!D||document.hidden||view()!=='events'||est.type==='c')return;const ids=liveIds();if(!ids.length)return;const now=Date.now();
+ const put=(id,v)=>{const o=LIVEX[id]||{};LIVEX[id]=(v.at||0)>=(o.at||0)?{...o,...v}:{...v,...o,board:v.board||o.board,win:v.win||o.win}};
+ if(force||now-LIVEG>70000){LIVEG=now;try{const u='https://api.github.com/repos/oscarmyn/jb-pickle-finder/contents/scores.json?ref=scores';let q=await fetch(u,{headers:{Accept:'application/vnd.github.raw+json'}});if(!q.ok)q=await fetch('https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/scores/scores.json?t='+Math.floor(now/6e4));if(q.ok){const j=await q.json();for(const[id,v]of Object.entries(j.live||{}))put(id,v)}}catch(e){}}
+ if(LIVEF<3)await Promise.all(ids.map(async id=>{try{const q=await fetch('https://nfamgmuuijfgynttiydz.supabase.co/functions/v1/live-scores?id='+id);if(!q.ok)throw 0;put(id,await q.json());LIVEF=0}catch(e){LIVEF++}}));
+ for(const el of document.querySelectorAll('[data-lbox]')){const h=liveBox(el.dataset.lbox);if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}}
+setInterval(()=>liveTick(),20000);
+document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.bd;if(k)e.target.open?OPENB.add(k):OPENB.delete(k)},true);
+// standings, results and knockout rounds of each category
+function boardBox(id,B){if(!B||!B.length)return'';
+ return B.map((c,i)=>{const k=id+'|'+i,done=c.m.filter(m=>m[1]),ko=c.m.filter(m=>!/^group/i.test(m[0])),gm=done.filter(m=>/^group/i.test(m[0]));
+  const row=m=>{const a=m[4].split(' ').map(Number),b=m[5].split(' ').map(Number),w=a.length>1?a.filter((x,j)=>x>b[j]).length-b.filter((x,j)=>x>a[j]).length:a[0]-b[0];
+   return `<li><span class="${w>0?'w':''}">${esc(m[2])}</span><b>${m[4]!==''&&(m[1]||+m[4]||+m[5])?a.map((x,j)=>x+'–'+(b[j]??'')).join('<br>'):'vs'}</b><span class="${w<0?'w':''}">${esc(m[3])}</span></li>`};
+  const rounds=[...new Set(ko.map(m=>m[0]))];
+  return `<details class="bd" data-bd="${esc(k)}"${OPENB.has(k)?' open':''}><summary>${esc(catShort(c.n)||c.n)} <small>${done.length} of ${c.m.length} matches played</small></summary>
+  ${c.g.length?`<div class="bgrid">${c.g.map(([n,R])=>`<table><tr><th>${esc(n)}</th><th>W</th><th>L</th></tr>${R.map(x=>`<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</table>`).join('')}</div>`:''}
+  ${rounds.map(n=>`<p class="lh">${esc(n)}</p><ul class="bm">${ko.filter(m=>m[0]===n).map(row).join('')}</ul>`).join('')}
+  ${gm.length?`<p class="lh">Results</p><ul class="bm">${gm.slice().reverse().map(row).join('')}</ul>`:''}</details>`}).join('')}
+function liveBox(id){const x=liveOf(id);if(!x)return'<p class="lnone">Loading scores…</p>';const C=x.courts||[],W=x.win||[],ago=Math.max(0,Math.round(Date.now()/1000-(x.at||0)));
  const on=C.filter(c=>c.now&&c.st==='active'),nx=C.flatMap(c=>[c.st==='upcoming'&&c.now?{...c.now,c:c.c}:null,c.next?{...c.next,c:c.c}:null].filter(Boolean)).slice(0,4);
  const side=(n,i)=>{const s=n.s||[],lead=+s[i]>+s[1-i];return `<div class="ls${lead?' up':''}"><span><b>${esc(n.t[i])}</b>${n.p&&n.p[i]&&n.p[i]!==n.t[i]?`<small>${esc(n.p[i].replace(/\s*\/\s*/g,' / '))}</small>`:''}</span><i>${esc(s[i]??'')}</i></div>`};
- if(!on.length&&!nx.length&&!W.length)return'<p class="lnone">No match on court right now.</p>';
+ if(!on.length&&!nx.length&&!W.length&&!(x.board||[]).length)return'<p class="lnone">No match on court right now.</p>';
  return `<div class="lbox">${on.length?`<div class="lgrid">${on.map(c=>`<div class="lm"><p><b>${esc(c.c)}</b> ${esc(catShort(c.now.g))}</p>${side(c.now,0)}${side(c.now,1)}${c.now.x&&!/^set \d+ in progress$/i.test(c.now.x)?`<small class="lx">${esc(c.now.x)}</small>`:''}</div>`).join('')}</div>`:''}
  ${nx.length?`<p class="lh">Up next</p><ul class="lnx">${nx.map(n=>`<li><span>${esc(n.t[0])} <em>vs</em> ${esc(n.t[1])}</span><small>${esc(n.c)}</small></li>`).join('')}</ul>`:''}
  ${W.length?`<p class="lh">Champions</p><ul class="lnx">${W.map(w=>`<li><span>🏆 ${esc(w[1])}</span><small>${esc(catShort(w[0]))}</small></li>`).join('')}</ul>`:''}
- <p class="lup">Scores from SportsSync, ${m<2?'just now':m+' min ago'}</p></div>`}
+ ${(x.board||[]).length?`<p class="lh">Standings and results</p>${boardBox(id,x.board)}`:''}
+ <p class="lup">Scores from SportsSync · ${ago<75?'live':Math.round(ago/60)+' min ago'}</p></div>`}
 const liveFirst=t=>`<article class="e now">${calBox(t.a)}<div style="flex:1;min-width:0"><div class="pills" style="margin:0 0 6px"><span class="pill live">▶ Happening now</span>${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
-  <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div>${liveBox(t.id)}
-  <div class="acts" style="margin-top:10px"><a class="btn" href="https://www.sportssync.asia/tournament/${encodeURIComponent(t.id)}/live_courts" target="_blank" rel="noopener">Full scores and brackets</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button></div></div></article>`;
+  <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}${t.pz?' · '+esc(t.pz)+' prize pool':''}</div><div data-lbox="${esc(t.id)}">${liveBox(t.id)}</div>
+  <div class="acts" style="margin-top:10px"><button class="btn ghost" data-share="${esc(t.id)}">Share</button></div></div></article>`;
 function tcats(id){const L=(D.tcats||{})[id];if(!L||!L.length)return'';const known=L.filter(c=>c[1]!=null&&c[2]),open=known.filter(c=>c[1]<c[2]);
  const head=known.length===L.length?(open.length?(open.length===L.length?`${open.length} categor${open.length>1?'ies':'y'} open`:`Spots left: ${open.map(c=>`${esc(c[0])} (${c[2]-c[1]})`).join(', ')}`):'All categories full'):`${L.length} categor${L.length>1?'ies':'y'}`;
  const cls=known.length===L.length&&!open.length?'tc full':known.length===L.length&&open.length<L.length?'tc some':'tc';
@@ -1061,7 +1086,7 @@ function events(){
   <div style="flex:1"><div class="pills" style="margin:0 0 6px">${t.live?'<span class="pill live">▶ Happening now</span>':signBy(t.id)}${t.a!==t.b?`<span class="pill p-lv">${esc(dmy(t.a)+' – '+dmy(t.b))}</span>`:''}</div>
   <h3>${esc(t.n)}</h3><div class="sub" style="white-space:normal">${esc(t.v)}</div>${t.pz?`<div class="prize">${esc(t.pz)} <small>prize pool</small></div>`:''}${tcats(t.id)}
   <div class="acts" style="margin-top:10px"><a class="btn" href="https://sportssync.asia/tournament/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Details and sign up</a><button class="btn ghost" data-share="${esc(t.id)}">Share</button>${pfBtn('t:'+t.id,t.n)}</div></div></article>`).join(''):`<p class="empty">No ${esc(name)} tournaments are listed on SportsSync right now.</p>`);
- $('eclub').innerHTML='';
+ $('eclub').innerHTML='';if(NOW.length)liveTick(Date.now()-LIVEG>70000);
 }
 function comps(){
  const now=Date.now()/1000;

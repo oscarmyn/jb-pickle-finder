@@ -10,6 +10,8 @@ export PYTHONUNBUFFERED=1
 END=$((SECONDS + ${LOOP_SECONDS:-18000}))
 FIRST="${MODE:-}"
 KIND=normal
+python scripts/scores_loop.py &   # live tournament scores, about every minute
+SCORES=$!; trap 'kill $SCORES 2>/dev/null' EXIT
 handover() { echo "time's up: starting the next run"
   gh workflow run refresh.yml --ref main -f mode=auto || echo "could not start the next run; the timed start will pick up"; }
 while :; do
