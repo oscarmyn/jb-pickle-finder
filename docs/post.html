@@ -44,7 +44,7 @@ label{display:block;font-weight:600;margin:12px 0 6px}
 </main>
 <script>
 const $=id=>document.getElementById(id),W=1080,H=1350,MYT=8*3600e3,NAVY='#123a8f',DEEP='#0b1f52',LIME='#d7f23c',GOLD='#f5c542';
-const LINK='picklekaki.com/?ref=post',KEY='sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o';
+const TAG=(new URLSearchParams(location.search).get('ref')||'post').replace(/[^a-z0-9-]/gi,'').slice(0,20)||'post',LINK='picklekaki.com/?ref='+TAG,KEY='sb_publishable_rFXCTqdDYpsEE6GfNDL1Cg_00X_Js8o';
 const KINDS={games:'🏓 Games',courts:'🏟️ Courts tonight',events:'🏆 Tournaments',awards:'🥇 Club awards'},LANGS={en:'English',ms:'BM',zh:'中文'};
 let D=null,AW=null,QR=null,st={k:'games',d:0,l:'en'},blob=null,run=0;
 const key=(ms)=>new Date(ms+MYT).toISOString().slice(0,10),day=i=>key(Date.now()+i*864e5);
@@ -84,7 +84,7 @@ function caption(){const l=st.l,P=(en,ms,zh)=>({en,ms,zh}[l]),end=P('Free to use
  if(st.k==='events'){const e=events();if(!e.L.length)return'';const o={day:'numeric',month:'short'};
   return [P('🏆 Upcoming pickleball tournaments in Johor','🏆 Kejohanan pickleball akan datang di Johor','🏆 柔佛匹克球赛事预告'),'',...e.L.map(t=>`${dName(t.a,l,o)} · ${t.n}${t.pz?` · ${t.pz}`:''}${t.c&&t.c>=day(0)?` · ${P('sign up by','daftar sebelum','报名截止')} ${dName(t.c,l,o)}`:''}`),'',P('Need a partner? Find one here 👇','Perlukan pasangan? Cari di sini 👇','缺搭档？来这里找 👇'),end].join('\n')}
  const a=awards();if(!a.L.length)return'';const mn=new Date(a.m+'-15T00:00:00Z').toLocaleDateString(LOC[l],{month:'long',year:'numeric'});
- return [a.final?P(`🥇 JB Club Awards, ${mn}: the winners!`,`🥇 Anugerah Kelab JB, ${mn}: pemenang!`,`🥇 新山俱乐部大奖 ${mn}：得奖名单！`):P(`🥇 JB Club Awards, ${mn}: who's leading?`,`🥇 Anugerah Kelab JB, ${mn}: siapa mendahului?`,`🥇 新山俱乐部大奖 ${mn}：目前领先`),'',...a.L.map(x=>l==='en'?`${x.t}: ${x.n} (${x.v})`:`${AWT[l][x.k]}: ${x.n}`),'',P('Tag your club 👇','Tag kelab anda 👇','标记你的俱乐部 👇'),'picklekaki.com/awards.html?ref=post'].join('\n')}
+ return [a.final?P(`🥇 JB Club Awards, ${mn}: the winners!`,`🥇 Anugerah Kelab JB, ${mn}: pemenang!`,`🥇 新山俱乐部大奖 ${mn}：得奖名单！`):P(`🥇 JB Club Awards, ${mn}: who's leading?`,`🥇 Anugerah Kelab JB, ${mn}: siapa mendahului?`,`🥇 新山俱乐部大奖 ${mn}：目前领先`),'',...a.L.map(x=>l==='en'?`${x.t}: ${x.n} (${x.v})`:`${AWT[l][x.k]}: ${x.n}`),'',P('Tag your club 👇','Tag kelab anda 👇','标记你的俱乐部 👇'),'picklekaki.com/awards.html?ref='+TAG].join('\n')}
 
 /* ---------- picture ---------- */
 const F=(w,s,f='Inter')=>`${w} ${s}px ${f}, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif`;
@@ -117,7 +117,7 @@ async function draw(){const cv=document.createElement('canvas');cv.width=W;cv.he
  if(empty)txt(empty,X,y0+120,F(800,64,'Archivo'),T.ac);
  // footer: where to go, with a QR for screens and printouts
  const qs=164,qy=H-qs-52;x.fillStyle=st.k==='awards'?DEEP:'#fff';if(st.k!=='awards'){x.beginPath();x.roundRect(R-qs,qy,qs,qs,16);x.fill()}
- try{const q=(await loadQR())(0,'M');q.addData('https://'+(st.k==='awards'?'picklekaki.com/awards.html?ref=post':LINK));q.make();const n=q.getModuleCount(),c=(qs-24)/n;x.fillStyle=DEEP;for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(R-qs+12+k*c,qy+12+r*c,c+.4,c+.4)}catch(e){}
+ try{const q=(await loadQR())(0,'M');q.addData('https://'+(st.k==='awards'?'picklekaki.com/awards.html?ref='+TAG:LINK));q.make();const n=q.getModuleCount(),c=(qs-24)/n;x.fillStyle=DEEP;for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(R-qs+12+k*c,qy+12+r*c,c+.4,c+.4)}catch(e){}
  txt('picklekaki.com',X,qy+88,F(800,62,'Archivo'),T.fg);txt('Every game and court in JB, in one place',X,qy+138,F(500,30),T.mu,'left',680);
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 function loadQR(){return QR||(QR=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=()=>ok(window.qrcode);s.onerror=no;document.head.appendChild(s)}))}
