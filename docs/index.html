@@ -1231,7 +1231,7 @@ function liveBar(){liveLoad().then(()=>{const L=STREAMS.filter(s=>s.url&&lvNow(s
  if(view()==='live')liveView(true)})}
 var LVKEY='';
 function liveView(fromTimer){if(!fromTimer&&!STREAMS.length&&!LVKEY){liveLoad().then(()=>liveView(true))}
- const evName=s=>s.event||'Live pickleball',T=s=>Date.parse(s.start),live=STREAMS.filter(s=>lvNow(s)==='live'),soon=STREAMS.filter(s=>lvNow(s)==='soon'&&!STREAMS.some(x=>lvNow(x)==='live'&&evName(x)===evName(s))).sort((a,b)=>T(a)-T(b)),rep=STREAMS.filter(s=>lvNow(s)==='rep'&&s.url).sort((a,b)=>T(b)-T(a));
+ const evName=s=>s.event||'Live pickleball',T=s=>Date.parse(s.start),live=STREAMS.filter(s=>lvNow(s)==='live'),soon=STREAMS.filter(s=>lvNow(s)==='soon'&&!STREAMS.some(x=>lvNow(x)==='live'&&evName(x)===evName(s))).sort((a,b)=>T(a)-T(b)),rep=STREAMS.filter(s=>lvNow(s)==='rep'&&s.url&&!/\/channel\//.test(s.url)).sort((a,b)=>T(b)-T(a));
  const key=JSON.stringify([live,soon,rep]);if(fromTimer&&key===LVKEY)return;LVKEY=key;  // don't reload playing videos every minute
  document.getElementById('livewrap')?.remove();
  const court=s=>esc(s.title||'Stream');
