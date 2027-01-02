@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /score.html
+Sitemap: https://picklekaki.com/sitemap.xml

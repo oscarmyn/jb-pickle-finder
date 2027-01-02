@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pickle Kaki · This week in JB pickleball</title>
+<meta name="description" content="This week's JB pickleball in one post: busiest games, most active clubs, tournaments and rain outlook.">
+<link rel="icon" href="icons/icon-192.png">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Pickle Kaki">
+<meta property="og:title" content="This week in JB pickleball">
+<meta property="og:description" content="Busiest games, most active clubs, tournaments and the rain outlook for Johor Bahru this week.">
+<meta property="og:image" content="https://picklekaki.com/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f8,#0b1120);--card:light-dark(#fff,#141c2f);--ink:light-dark(#0e1626,#e9eef8);--mute:light-dark(#5d677b,#97a3ba);--line:light-dark(#e2e7f0,#24304a);--soft:light-dark(#eef2fa,#1c2740);--court:#123a8f;--ball:#d7f23c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--court);color:#fff;padding:18px 16px}header a{color:var(--ball);font-weight:600;text-decoration:none;font-size:14px}
+header h1{font:800 24px Archivo,sans-serif;margin:6px 0 2px}header p{margin:0;color:#c9d6f5;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.card h2{font:800 17px Archivo,sans-serif;margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tile{background:var(--soft);border-radius:14px;padding:12px}.tile b{display:block;font:800 26px Archivo,sans-serif}.tile span{color:var(--mute);font-size:13px}
+ol{margin:0;padding-left:22px}ol li{margin:0 0 8px}ol li small{color:var(--mute);display:block}
+a{color:light-dark(#123a8f,#9db8ff)}
+pre{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:12px;margin:0 0 12px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:320px;overflow:auto}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:11px 16px;font:600 15px Inter,sans-serif;background:var(--court);color:#fff;cursor:pointer;text-decoration:none}
+.btn.alt{background:var(--soft);color:var(--ink)}
+#img{display:block;width:100%;max-width:380px;margin:0 auto 12px;border-radius:14px;box-shadow:0 4px 18px #0003}
+.mute{color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<header><a href="./">← Pickle Kaki</a><h1>This week in JB pickleball</h1><p id="range">Loading…</p></header>
+<main id="main"><div class="card">Loading this week's games…</div></main>
+<script>
+const SRC=['https://raw.githubusercontent.com/oscarmyn/jb-pickle-finder/site/data.json','data.json'];
+const JB=['jb','jo','bp','kg'];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const myt=t=>new Date(t*1000+8*3600e3);
+const dayKey=t=>myt(t).toISOString().slice(0,10);
+const fmtDay=k=>new Date(k+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+const fmtT=t=>{const d=myt(t),h=d.getUTCHours(),m=d.getUTCMinutes();return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''}${h<12?'am':'pm'}`};
+const clean=s=>String(s).replace(/\s+/g,' ').trim();
+const short=n=>clean(n).split(/[@|(]/)[0].replace(/\s+x\s+.*$/i,'').trim();
+const players=m=>(m.p||'').split('~').filter(Boolean).map(x=>{const [n,st,d]=x.split('|');return{st:+st,d:d===''||d==null?null:+d}});
+const NONEW=/no\s*-?\s*newbie|no\s*beginner|❌\s*(newbie|beginner)|newbie\s*❌|nonewbie|not for (complete |total )?beginners|🚫\s*(newbie|beginner)/i;
+const BEGIN=/beginner|newbie|novice|first.?timer|no experience needed|all\s*levels?|open to all|everyone welcome/i;
+const TRAIN=/drill|training|coach|clinic|academy session/i;
+let W=null;
+
+function build(D){
+ const now=Date.now()/1000,end=now+7*86400;
+ const G=(D.meets||[]).filter(m=>m.s>now&&m.s<end&&!TRAIN.test(m.n)).map(m=>{const ps=players(m),j=ps.filter(p=>p.st===1).length,ds=ps.filter(p=>p.st===1&&p.d!=null).map(p=>p.d);
+  return{...m,j,fill:m.cap?j/m.cap:0,ph:m.f!=null&&m.du?m.f/(m.du/60):null,avg:ds.length>=3?ds.reduce((a,b)=>a+b,0)/ds.length:null,begin:BEGIN.test(m.n+' '+(m.k||''))&&!NONEW.test(m.n+' '+(m.k||''))}});
+ const clubs={};for(const g of G){if(!g.cl)continue;const c=clubs[short(g.cl)]||(clubs[short(g.cl)]={n:short(g.cl),games:0,j:0,cap:0});c.games++;c.j+=g.j;c.cap+=g.cap}
+ const topClubs=Object.values(clubs).sort((a,b)=>b.j-a.j||b.games-a.games).slice(0,5);
+ const busiest=[...G].sort((a,b)=>b.j-a.j).slice(0,5);
+ const value=G.filter(g=>g.ph!=null&&g.ph>0&&g.j>=8&&g.j<g.cap).sort((a,b)=>a.ph-b.ph).slice(0,3);
+ const free=G.filter(g=>g.f===0&&g.j<g.cap).slice(0,3);
+ const beginners=G.filter(g=>g.begin&&g.j<g.cap).sort((a,b)=>b.j-a.j).slice(0,3);
+ const comps=[...(D.comps||[]).filter(c=>JB.includes(c.rg)&&c.s>now&&c.s<now+30*86400).map(c=>({n:clean(c.n),s:c.s,v:c.v,url:'https://reclub.co/c/'+c.id})),
+  ...(D.tourn||[]).map(([id,n,a,b,v,rg])=>({id,n,a,v,rg})).filter(t=>JB.includes(t.rg)&&t.a>=dayKey(now)&&t.a<=dayKey(now+30*86400)).map(t=>({n:clean(t.n),day:t.a,v:t.v,url:'https://sportssync.asia/tournament/'+encodeURIComponent(t.id)}))]
+  .sort((a,b)=>(a.day||dayKey(a.s)).localeCompare(b.day||dayKey(b.s))).slice(0,4);
+ const wx=D.weather?.towns?.['Johor Bahru']?.d||{},wet=[];for(let i=0;i<7;i++){const k=dayKey(now+i*86400),f=wx[k];if(f&&f[2]&&f[2][1]>=2)wet.push(fmtDay(k).slice(0,3))}
+ const venues=new Set(G.map(g=>g.v)).size,joined=G.reduce((a,g)=>a+g.j,0),spots=G.reduce((a,g)=>a+Math.max(0,g.cap-g.j),0);
+ return{G,topClubs,busiest,value,free,beginners,comps,wet,venues,joined,spots,from:dayKey(now),to:dayKey(now+6*86400)};
+}
+
+function text(w){
+ const L=[];
+ L.push(`🏓 *This week in JB pickleball* (${fmtDay(w.from)} – ${fmtDay(w.to)})`,'');
+ L.push(`*${w.G.length} games* at ${w.venues} venues · ${w.joined} players already in · ${w.spots} spots still open`,'');
+ if(w.busiest.length){L.push('🔥 *Busiest games*');w.busiest.forEach((g,i)=>L.push(`${i+1}. ${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.cl||g.v)} · ${g.j}/${g.cap}${g.j>=g.cap?' (full)':''}\n   reclub.co/m/${g.c}`));L.push('')}
+ if(w.topClubs.length){L.push('👑 *Most active clubs*');w.topClubs.forEach((c,i)=>L.push(`${['🥇','🥈','🥉','4.','5.'][i]} ${c.n} · ${c.games} game${c.games>1?'s':''}, ${c.j} players`));L.push('')}
+ if(w.beginners.length){L.push('🌱 *New to pickleball? Try these*');w.beginners.forEach(g=>L.push(`• ${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.v)} · ${g.j}/${g.cap}\n   reclub.co/m/${g.c}`));L.push('')}
+ if(w.value.length){L.push('💰 *Best value (busy and cheap)*');w.value.forEach(g=>L.push(`• ${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.v)} · ~RM${g.ph.toFixed(1)}/h\n   reclub.co/m/${g.c}`));L.push('')}
+ if(w.free.length){L.push('🆓 *Free games*');w.free.forEach(g=>L.push(`• ${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.v)}\n   reclub.co/m/${g.c}`));L.push('')}
+ if(w.comps.length){L.push('🏆 *Coming up in Johor*');w.comps.forEach(c=>L.push(`• ${fmtDay(c.day||dayKey(c.s))} · ${c.n.slice(0,60)}\n   ${c.url.replace('https://','')}`));L.push('')}
+ L.push(w.wet.length>=5?'🌧️ Rainy week ahead: wet evenings most days. Indoor courts are your friend!':w.wet.length?`🌧️ Rain likely in the evening on ${w.wet.join(', ')}. Indoor courts are your friend!`:'☀️ Evenings look mostly dry this week. Enjoy!');
+ L.push('','All games, courts and alerts: picklekaki.com');
+ return L.join('\n');
+}
+
+async function image(w){
+ const Wd=1080,H=1350,cv=document.createElement('canvas');cv.width=Wd;cv.height=H;const x=cv.getContext('2d');
+ try{await document.fonts.load('800 80px Archivo');await document.fonts.load('600 40px Inter')}catch(e){}
+ const F=(wt,s,f)=>`${wt} ${s}px ${f||'Inter'}, system-ui, sans-serif`;
+ const bg=x.createLinearGradient(0,0,Wd,H);bg.addColorStop(0,'#123a8f');bg.addColorStop(1,'#0b1f52');x.fillStyle=bg;x.fillRect(0,0,Wd,H);
+ x.fillStyle='#d7f23c';x.beginPath();x.arc(Wd-120,120,46,0,7);x.fill();x.fillStyle='#123a8f';for(const [a,b] of [[-14,-14],[14,-10],[-8,14],[16,16],[0,0]]){x.beginPath();x.arc(Wd-120+a,120+b,5,0,7);x.fill()}
+ x.fillStyle='#d7f23c';x.font=F(800,34,'Archivo');x.fillText('PICKLE KAKI',72,110);
+ x.fillStyle='#fff';x.font=F(800,76,'Archivo');x.fillText('This week in',72,220);x.fillText('JB pickleball',72,302);
+ x.fillStyle='#c9d6f5';x.font=F(500,34);x.fillText(`${fmtDay(w.from)} – ${fmtDay(w.to)}`,72,358);
+ const tiles=[[w.G.length,'games'],[w.joined,'players in'],[w.spots,'spots open']];tiles.forEach(([n,l],i)=>{const tx=72+i*318;x.fillStyle='#ffffff1a';x.beginPath();x.roundRect(tx,400,298,150,22);x.fill();x.fillStyle='#d7f23c';x.font=F(800,64,'Archivo');x.fillText(n,tx+26,478);x.fillStyle='#fff';x.font=F(600,30);x.fillText(l,tx+26,525)});
+ const fit=(s,max)=>{let t=s;while(x.measureText(t).width>max&&t.length>3)t=t.slice(0,-2);return t===s?s:t.trim()+'…'};
+ let y=625;x.fillStyle='#fff';x.font=F(800,40,'Archivo');x.fillText('🔥 Busiest games',72,y);y+=20;
+ x.font=F(600,32);for(const g of w.busiest.slice(0,4)){y+=56;x.fillStyle='#d7f23c';x.fillText(`${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)}`,72,y);x.fillStyle='#fff';x.fillText(fit(short(g.cl||g.v),560),300,y);x.textAlign='right';x.fillStyle='#c9d6f5';x.fillText(`${g.j}/${g.cap}`,Wd-72,y);x.textAlign='left'}
+ y+=92;x.fillStyle='#fff';x.font=F(800,40,'Archivo');x.fillText('👑 Most active clubs',72,y);y+=20;
+ x.font=F(600,32);w.topClubs.slice(0,3).forEach((c,i)=>{y+=56;x.fillStyle='#fff';x.fillText(`${['🥇','🥈','🥉'][i]} ${fit(c.n,620)}`,72,y);x.textAlign='right';x.fillStyle='#c9d6f5';x.fillText(`${c.games} game${c.games>1?'s':''} · ${c.j} players`,Wd-72,y);x.textAlign='left'});
+ y+=80;x.fillStyle=w.wet.length?'#ffd0c7':'#d7f23c';x.font=F(600,32);x.fillText(w.wet.length>=5?'🌧️ Rainy week: play indoors most evenings':w.wet.length?`🌧️ Evening rain likely: ${w.wet.join(', ')}`:'☀️ Evenings look mostly dry',72,Math.min(y,H-120));
+ x.fillStyle='#c9d6f5';x.font=F(500,30);x.fillText('All games & courts: picklekaki.com',72,H-56);
+ return new Promise(ok=>cv.toBlob(ok,'image/png'));
+}
+
+// Instagram / WhatsApp status story: 1080 x 1920, top 5 busiest games
+async function story(w){
+ const Wd=1080,H=1920,cv=document.createElement('canvas');cv.width=Wd;cv.height=H;const x=cv.getContext('2d');
+ try{await document.fonts.load('800 80px Archivo');await document.fonts.load('600 40px Inter')}catch(e){}
+ const F=(wt,sz,f)=>`${wt} ${sz}px ${f||'Inter'}, system-ui, sans-serif`,fit=(t,max)=>{let s=t;while(x.measureText(s).width>max&&s.length>3)s=s.slice(0,-2);return s===t?t:s.trim()+'…'};
+ const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#123a8f');bg.addColorStop(1,'#081639');x.fillStyle=bg;x.fillRect(0,0,Wd,H);
+ x.globalAlpha=.06;x.strokeStyle='#fff';x.lineWidth=12;x.strokeRect(80,1380,Wd-160,700);x.beginPath();x.moveTo(Wd/2,1380);x.lineTo(Wd/2,H);x.stroke();x.globalAlpha=1;
+ x.fillStyle='#d7f23c';x.beginPath();x.arc(Wd-140,200,60,0,7);x.fill();x.fillStyle='#123a8f';for(const [a,b] of [[-18,-18],[18,-13],[-10,18],[20,20],[0,0]]){x.beginPath();x.arc(Wd-140+a,200+b,7,0,7);x.fill()}
+ x.fillStyle='#d7f23c';x.font=F(800,40,'Archivo');x.fillText('PICKLE KAKI',80,210);
+ x.fillStyle='#fff';x.font=F(800,108,'Archivo');x.fillText('Busiest games',80,380);x.fillText('this week 🔥',80,500);
+ x.fillStyle='#c9d6f5';x.font=F(500,40);x.fillText(`${fmtDay(w.from)} – ${fmtDay(w.to)} · ${w.G.length} games in JB`,80,575);
+ let y=640;for(const [i,g] of w.busiest.slice(0,5).entries()){x.fillStyle='#ffffff14';x.beginPath();x.roundRect(80,y,Wd-160,165,28);x.fill();
+  x.fillStyle='#d7f23c';x.font=F(800,64,'Archivo');x.fillText(String(i+1),120,y+105);
+  x.fillStyle='#fff';x.font=F(700,44);x.fillText(fit(short(g.cl||g.v),560),210,y+68);x.fillStyle='#c9d6f5';x.font=F(500,34);x.fillText(fit(`${fmtDay(dayKey(g.s)).slice(0,3)} ${fmtT(g.s)} · ${short(g.v)}`,560),210,y+116);
+  const pct=g.cap?Math.min(1,g.j/g.cap):0;x.fillStyle='#ffffff26';x.beginPath();x.roundRect(210,y+136,560,12,6);x.fill();x.fillStyle=pct>=1?'#ff8a7a':'#d7f23c';x.beginPath();x.roundRect(210,y+136,Math.max(12,560*pct),12,6);x.fill();
+  x.textAlign='right';x.fillStyle='#fff';x.font=F(800,52,'Archivo');x.fillText(`${g.j}/${g.cap}`,Wd-120,y+100);x.textAlign='left';y+=185}
+ y+=50;if(w.topClubs[0]){x.fillStyle='#fff';x.font=F(800,44,'Archivo');x.fillText('👑 Most active club',80,y);x.fillStyle='#d7f23c';x.font=F(700,44);x.fillText(fit(w.topClubs[0].n,900),80,y+64);y+=130}
+ x.fillStyle='#d7f23c';x.beginPath();x.roundRect(80,H-230,Wd-160,150,40);x.fill();x.fillStyle='#0b1f52';x.textAlign='center';x.font=F(800,48,'Archivo');x.fillText('Find your game 👉',Wd/2,H-162);x.font=F(600,34);x.fillText('picklekaki.com',Wd/2,H-112);x.textAlign='left';
+ return new Promise(ok=>cv.toBlob(ok,'image/png'))}
+const li=g=>`<li><a href="https://reclub.co/m/${esc(g.c)}" target="_blank" rel="noopener">${esc(clean(g.n).slice(0,70))}</a><small>${esc(fmtDay(dayKey(g.s)))}, ${fmtT(g.s)} · ${esc(g.v)} · ${g.j}/${g.cap} joined</small></li>`;
+async function render(D){
+ const w=W=build(D),t=text(w);
+ document.getElementById('range').textContent=`${fmtDay(w.from)} – ${fmtDay(w.to)} · updated ${new Date((D.updated?.meets||D.generated)*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`;
+ document.getElementById('main').innerHTML=`
+ <div class="card"><div class="tiles"><div class="tile"><b>${w.G.length}</b><span>games this week</span></div><div class="tile"><b>${w.joined}</b><span>players already in</span></div><div class="tile"><b>${w.spots}</b><span>spots still open</span></div><div class="tile"><b>${w.venues}</b><span>venues</span></div></div></div>
+ <div class="card"><h2>Share it</h2><p class="mute">Ready-made post for WhatsApp groups, plus a picture for status or Instagram. Numbers update every 5 to 15 minutes.</p>
+  <pre id="txt">${esc(t)}</pre>
+  <div class="btns"><button class="btn" id="copy">Copy text</button><a class="btn alt" id="wa" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Send on WhatsApp</a></div></div>
+ <div class="card"><h2>Picture</h2><img id="img" alt="This week in JB pickleball summary image"><div class="btns"><button class="btn" id="share" hidden>Share image</button><a class="btn alt" id="dl" download="jb-pickleball-this-week.png">Save image</a></div></div>
+ <div class="card"><h2>Story (Instagram / WhatsApp status)</h2><p class="mute">Tall picture of the 5 busiest games, sized for stories.</p><img id="simg" alt="Busiest games this week story image" style="max-width:270px"><div class="btns"><button class="btn" id="sshare" hidden>Share story</button><a class="btn alt" id="sdl" download="jb-pickleball-story.png">Save story</a></div></div>
+ <div class="card"><h2>🔥 Busiest games</h2><ol>${w.busiest.map(li).join('')}</ol></div>
+ <div class="card"><h2>👑 Most active clubs</h2><ol>${w.topClubs.map(c=>`<li>${esc(c.n)}<small>${c.games} game${c.games>1?'s':''} · ${c.j} players joined</small></li>`).join('')}</ol></div>
+ ${w.beginners.length?`<div class="card"><h2>🌱 Beginner-friendly</h2><ol>${w.beginners.map(li).join('')}</ol></div>`:''}
+ ${w.comps.length?`<div class="card"><h2>🏆 Coming up in Johor</h2><ol>${w.comps.map(c=>`<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.n)}</a><small>${esc(fmtDay(c.day||dayKey(c.s)))} · ${esc(c.v||'')}</small></li>`).join('')}</ol></div>`:''}
+ <p class="mute">Games from Reclub (training sessions left out). Weather forecast: MET Malaysia (data.gov.my, CC BY 4.0).</p>`;
+ document.getElementById('copy').onclick=async e=>{try{await navigator.clipboard.writeText(t);e.target.textContent='Copied ✓'}catch(_){const r=document.createRange();r.selectNodeContents(document.getElementById('txt'));getSelection().removeAllRanges();getSelection().addRange(r)}};
+ const sb=await story(w),su=URL.createObjectURL(sb),sf=new File([sb],'jb-pickleball-story.png',{type:'image/png'});document.getElementById('simg').src=su;document.getElementById('sdl').href=su;
+ if(navigator.canShare&&navigator.canShare({files:[sf]})){const s=document.getElementById('sshare');s.hidden=false;s.onclick=()=>navigator.share({files:[sf]}).catch(()=>{})}
+ const b=await image(w),u=URL.createObjectURL(b),file=new File([b],'jb-pickleball-this-week.png',{type:'image/png'});
+ document.getElementById('img').src=u;document.getElementById('dl').href=u;
+ if(navigator.canShare&&navigator.canShare({files:[file]})){const s=document.getElementById('share');s.hidden=false;s.onclick=()=>navigator.share({files:[file],text:'This week in JB pickleball 🏓 picklekaki.com'}).catch(()=>{})}
+}
+(async()=>{for(const u of SRC){try{const r=await fetch(u+'?t='+Date.now());if(r.ok){await render(await r.json());return}}catch(e){}}document.getElementById('main').innerHTML='<div class="card">Could not load the games right now. Please try again in a minute.</div>'})();
+</script>
+</body>
+</html>

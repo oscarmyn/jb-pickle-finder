@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pickle Kaki scoreboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@600;700&display=swap" rel="stylesheet">
+<!--
+  Scoreboard overlay for a stream. In PRISM: Widget → Web, paste
+    https://picklekaki.com/score.html?court=Apex%20Court&src=sportssync:510
+  set the widget to the full screen size (e.g. 1920×1080). The background is see-through.
+  Options: &pos=bl|br|tl|tr (corner, default bottom left), &src=demo to try it with a sample match.
+-->
+<style>
+html,body{margin:0;background:transparent;overflow:hidden}
+body{width:100vw;height:100vh;font-family:Inter,system-ui,sans-serif}
+#sb{position:absolute;display:none;min-width:420px;max-width:46vw;background:rgba(11,31,82,.92);color:#fff;border-radius:14px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:2.1vh}
+#sb.bl{left:3vh;bottom:3vh}#sb.br{right:3vh;bottom:3vh}#sb.tl{left:3vh;top:3vh}#sb.tr{right:3vh;top:3vh}
+.hd{display:flex;align-items:center;gap:.6em;background:#123a8f;padding:.45em .9em;font:800 1.5vh Archivo,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.hd .ct{color:#d7f23c}.hd .rd{color:#c9d6f5;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd .lv{display:inline-flex;align-items:center;gap:.35em;background:#e5372b;border-radius:99px;padding:.1em .6em;color:#fff}.hd .lv i{width:.55em;height:.55em;border-radius:50%;background:#fff}
+.r{display:flex;align-items:center;gap:.5em;padding:.4em .9em}.r+.r{border-top:1px solid rgba(255,255,255,.12)}
+.n{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:2.3vh}
+.g{min-width:1.4em;text-align:center;color:#c9d6f5;font-weight:600}.g.w{color:#d7f23c}
+.p{min-width:1.7em;text-align:center;background:#fff;color:#0b1f52;border-radius:8px;font:800 2.6vh Archivo,sans-serif;padding:.05em .25em}
+.ft{display:flex;justify-content:space-between;gap:1em;padding:.3em .9em;font-size:1.4vh;color:#c9d6f5;background:rgba(0,0,0,.18)}
+.ft b{color:#d7f23c;font-weight:700}
+</style>
+</head>
+<body>
+<div id="sb" class="bl"></div>
+<script src="scores.js"></script>
+<script>
+const q=new URLSearchParams(location.search),court=q.get('court')||'Court 1',src=q.get('src')||'',pos=q.get('pos')||'bl',el=document.getElementById('sb');
+el.className=['bl','br','tl','tr'].includes(pos)?pos:'bl';
+const E=PKScores.esc;
+async function tick(){let d=null;try{d=await PKScores.load(src,[court])}catch(e){}
+ const c=d&&d.courts&&d.courts[court],m=c&&c.now;
+ if(!m){el.style.display='none';return}  // nothing on court: hide, so the camera is clear
+ const G=PKScores.games(m),cur=G.slice(-1)[0]||[0,0],done=G.slice(0,-1);
+ const row=(name,side)=>`<div class="r"><span class="n">${E(name)}</span>${done.map(x=>`<span class="g${(side==='a'?x[0]>x[1]:x[1]>x[0])?' w':''}">${side==='a'?x[0]:x[1]}</span>`).join('')}<span class="p">${side==='a'?cur[0]:cur[1]}</span></div>`;
+ el.innerHTML=`<div class="hd"><span class="lv"><i></i>LIVE</span><span class="ct">${E(court)}</span><span class="rd">${E([m.cat,m.round].filter(Boolean).join(' · '))}</span></div>${row(m.a,'a')}${row(m.b,'b')}<div class="ft"><span>${c.next?`Next: ${E(c.next.a)} vs ${E(c.next.b)}`:''}</span><b>picklekaki.com</b></div>`;
+ el.style.display='block'}
+tick();setInterval(tick,8000);
+</script>
+</body>
+</html>

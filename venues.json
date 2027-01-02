@@ -1,0 +1,12 @@
+{
+  "note": "Venue booking phone numbers, from public venue listings (Pickleheads court pages, Seth Lui's JB court guide), checked 18 Dec 2026. 'match' is any lower-case piece of the venue name. Add or fix numbers here; the site and the venue pages pick them up.",
+  "venues": [
+    {"match": ["d pickle zone"], "wa": "60189798220", "src": "Pickleheads, Seth Lui"},
+    {"match": ["dewani"], "wa": "60199160031", "src": "Pickleheads"},
+    {"match": ["atp club"], "wa": "60106581919", "src": "Pickleheads (listed by ATP Club)"},
+    {"match": ["plentong", "pickle friends @ lotus"], "wa": "60197980045", "src": "Seth Lui"},
+    {"match": ["pickle connection"], "wa": "60162318816", "src": "Seth Lui"},
+    {"match": ["gotta"], "wa": "60139219834", "src": "Seth Lui"},
+    {"match": ["pickle madness"], "wa": "60167255660", "src": "Pickleheads"}
+  ]
+}
